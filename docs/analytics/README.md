@@ -89,7 +89,8 @@ Versión instalada: `posthog-js` **1.453.0** (`package.json` declara `"1"` de fo
 | `capture_pageleave` | `'if_capture_pageview'` | Empareja `$pageleave` con `$pageview` sin capturar salidas huérfanas. |
 | `capture_dead_clicks`, `rageclick` | `false` | No se miden clics muertos ni rabia: no aportan al plan y amplían la superficie de datos. |
 | `capture_exceptions` | `false` | Los errores técnicos ya los gestiona Sentry, con su propio consentimiento/base legal. |
-| `capture_heatmaps`, `capture_performance` | `false` | Sin mapas de calor ni métricas de rendimiento; se declara explícitamente para anular cualquier ajuste del proyecto. |
+| `capture_heatmaps` | `false` | Sin mapas de calor; se declara explícitamente para anular cualquier ajuste del proyecto. |
+| `capture_performance` | `{ web_vitals: true, network_timing: false, web_vitals_allowed_metrics: ['LCP','INP','CLS'] }` | Solo Core Web Vitals (`$web_vitals`). Sin temporización de red (va ligada a la grabación de sesión, desactivada). |
 | `disable_session_recording` | `true` | **Sin grabación de sesiones**, ni siquiera en modo anonimizado. |
 | `disable_surveys` | `true` | Sin encuestas del SDK (el feedback usa el catálogo: `feedback_rating`). |
 | `advanced_disable_flags` | `true` | Sin feature flags remotos: el comportamiento no depende del servicio de analítica. |

@@ -225,7 +225,11 @@ describe('analytics privacy lockdown', () => {
     expect(config.capture_exceptions).toBe(false);
     expect(config.rageclick).toBe(false);
     expect(config.capture_dead_clicks).toBe(false);
-    expect(config.capture_performance).toBe(false);
+    expect(config.capture_performance).toEqual({
+      web_vitals: true,
+      network_timing: false,
+      web_vitals_allowed_metrics: ['LCP', 'INP', 'CLS'],
+    });
     expect(config.advanced_disable_flags).toBe(true);
     expect(config.save_campaign_params).toBe(false);
     expect(config.save_referrer).toBe(false);

@@ -282,7 +282,13 @@ function buildPostHogConfig(runtime: PostHogRuntimeConfig): Partial<PostHogConfi
     rageclick: false,
     capture_exceptions: false,
     capture_heatmaps: false,
-    capture_performance: false,
+    // Only Core Web Vitals (`$web_vitals`: LCP, INP, CLS). Network timing is
+    // tied to session recording, which stays disabled.
+    capture_performance: {
+      web_vitals: true,
+      network_timing: false,
+      web_vitals_allowed_metrics: ['LCP', 'INP', 'CLS'],
+    },
     disable_session_recording: true,
     disable_surveys: true,
     logs: { captureConsoleLogs: false },

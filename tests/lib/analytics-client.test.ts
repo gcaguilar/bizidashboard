@@ -131,7 +131,11 @@ describe('PostHog client', () => {
     expect(config.capture_dead_clicks).toBe(false);
     expect(config.rageclick).toBe(false);
     expect(config.capture_heatmaps).toBe(false);
-    expect(config.capture_performance).toBe(false);
+    expect(config.capture_performance).toEqual({
+      web_vitals: true,
+      network_timing: false,
+      web_vitals_allowed_metrics: ['LCP', 'INP', 'CLS'],
+    });
     expect(config.disable_session_recording).toBe(true);
     expect(config.disable_surveys).toBe(true);
     expect(config.logs).toEqual({ captureConsoleLogs: false });

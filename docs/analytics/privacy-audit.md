@@ -34,7 +34,7 @@ Nota sobre terminología: `distinct_id`, `$device_id`, `$session_id` e `$insert_
 | `identify()` / `alias()` / perfiles de persona | No hay ninguna llamada en `src/`. `person_profiles: 'never'` y `$process_person_profile: false` antes de `before_send`. |
 | Grabación de sesiones | `disable_session_recording: true`. |
 | Mapas de calor | `capture_heatmaps: false`. |
-| Autocapture, clics muertos, rabia, excepciones, logs de consola, encuestas, flags, rendimiento | Todos desactivados explícitamente en la configuración. |
+| Autocapture, clics muertos, rabia, excepciones, logs de consola, encuestas, flags, temporización de red | Todos desactivados explícitamente en la configuración. Solo se miden los Core Web Vitals (`$web_vitals`: LCP, INP, CLS), que son métricas técnicas sin datos personales. |
 | Contenido de formularios y campos | Los builders solo aceptan tokens/enums; `sanitizeAnalyticsPayload` rechaza texto libre. |
 | Texto de búsqueda | Solo `query_present`, `query_length_bucket` y `result_count_bucket`. |
 | Correos, nombres, teléfonos u otros datos personales | `EMAIL_PATTERN`, `SUSPICIOUS_STRING_PATTERN`, `TOKEN_PREFIX_PATTERN`, `UUID_PATTERN` y `LONG_DIGITS_PATTERN` en `sanitizeAnalyticsPayload`. |
@@ -72,7 +72,8 @@ Versión instalada: **`posthog-js` 1.453.0**. `package.json` declara la dependen
 | `capture_pageleave` | `'if_capture_pageview'` | `$pageleave` emparejado con `$pageview`. |
 | `capture_dead_clicks`, `rageclick` | `false` | Sin clics muertos ni rabia. |
 | `capture_exceptions` | `false` | Sin excepciones del SDK (Sentry es el canal propio). |
-| `capture_heatmaps`, `capture_performance` | `false` | Sin mapas de calor ni rendimiento. |
+| `capture_heatmaps` | `false` | Sin mapas de calor. |
+| `capture_performance` | `{ web_vitals: true, network_timing: false, web_vitals_allowed_metrics: ['LCP','INP','CLS'] }` | Solo Core Web Vitals; sin temporización de red. |
 | `disable_session_recording` | `true` | Sin grabación de sesión. |
 | `disable_surveys` | `true` | Sin encuestas. |
 | `advanced_disable_flags` | `true` | Sin flags remotos. |
