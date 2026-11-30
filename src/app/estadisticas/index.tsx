@@ -90,7 +90,11 @@ function EstadisticasHubPage() {
       </section>
       <section>
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)] mb-3">Quiero ver evolución</p>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <TrackedLink href={appRoutes.statsEvolucion()} ctaEvent={{ source: 'stats_hub_evolution', ctaId: 'evolucion', destination: 'stats_evolucion', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-surface-block ui-surface-block-interactive block">
+            <p className="mt-2 text-base font-black text-[var(--foreground)]">Timelapse de la red</p>
+            <p className="mt-1 text-[11px] text-[var(--muted)]">Reproduce cómo cambia la disponibilidad de cada estación desde el inicio de los datos.</p>
+          </TrackedLink>
           <TrackedLink href={appRoutes.statsViajes()} ctaEvent={{ source: 'stats_hub_evolution', ctaId: 'viajes', destination: 'stats_viajes', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-surface-block ui-surface-block-interactive block">
             <p className="mt-2 text-base font-black text-[var(--foreground)]">Viajes e informes</p>
             <p className="mt-1 text-[11px] text-[var(--muted)]">Tendencias diarias, mensuales y archivo de informes.</p>

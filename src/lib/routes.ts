@@ -132,6 +132,7 @@ export const appRoutes = {
   statsHorarios: () => '/estadisticas/horarios',
   statsViajes: () => '/estadisticas/viajes',
   statsRedistribucion: () => '/estadisticas/redistribucion',
+  statsEvolucion: () => '/estadisticas/evolucion',
   dashboardStatus: () => '/dashboard/status',
   dashboardView: (mode: DashboardViewMode | string) =>
     `/dashboard/views/${encodeSegment(mode)}`,
@@ -406,6 +407,12 @@ export const INDEXABLE_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
     href: '/estadisticas/redistribucion',
     label: 'Redistribución',
     sitemap: { changeFrequency: 'daily', priority: 0.74 },
+  },
+  {
+    id: 'stats-evolucion',
+    href: appRoutes.statsEvolucion(),
+    label: 'Evolución de la red',
+    sitemap: { changeFrequency: 'weekly', priority: 0.82 },
   },
   {
     id: 'methodology',

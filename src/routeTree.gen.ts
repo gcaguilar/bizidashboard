@@ -61,6 +61,7 @@ import { Route as EstacionesStationIdRouteImport } from './app/estaciones/$stati
 import { Route as EstadisticasIndexRouteImport } from './app/estadisticas/index'
 import { Route as EstadisticasBarriosRouteRouteImport } from './app/estadisticas/barrios/route'
 import { Route as EstadisticasEstacionesRouteRouteImport } from './app/estadisticas/estaciones/route'
+import { Route as EstadisticasEvolucionRouteImport } from './app/estadisticas/evolucion'
 import { Route as EstadisticasHorariosRouteImport } from './app/estadisticas/horarios'
 import { Route as EstadisticasMapaRouteImport } from './app/estadisticas/mapa'
 import { Route as EstadisticasRedistribucionRouteImport } from './app/estadisticas/redistribucion'
@@ -387,6 +388,11 @@ const EstadisticasEstacionesRouteRoute =
     path: '/estaciones',
     getParentRoute: () => EstadisticasRouteRoute,
   } as any)
+const EstadisticasEvolucionRoute = EstadisticasEvolucionRouteImport.update({
+  id: '/evolucion',
+  path: '/evolucion',
+  getParentRoute: () => EstadisticasRouteRoute,
+} as any)
 const EstadisticasHorariosRoute = EstadisticasHorariosRouteImport.update({
   id: '/horarios',
   path: '/horarios',
@@ -737,6 +743,7 @@ export interface FileRoutesByFullPath {
   '/api/version': typeof ApiVersionRoute
   '/barrios/$districtSlug': typeof BarriosDistrictSlugRoute
   '/estaciones/$stationId': typeof EstacionesStationIdRoute
+  '/estadisticas/evolucion': typeof EstadisticasEvolucionRoute
   '/estadisticas/horarios': typeof EstadisticasHorariosRoute
   '/estadisticas/mapa': typeof EstadisticasMapaRoute
   '/estadisticas/redistribucion': typeof EstadisticasRedistribucionRoute
@@ -843,6 +850,7 @@ export interface FileRoutesByTo {
   '/api/version': typeof ApiVersionRoute
   '/barrios/$districtSlug': typeof BarriosDistrictSlugRoute
   '/estaciones/$stationId': typeof EstacionesStationIdRoute
+  '/estadisticas/evolucion': typeof EstadisticasEvolucionRoute
   '/estadisticas/horarios': typeof EstadisticasHorariosRoute
   '/estadisticas/mapa': typeof EstadisticasMapaRoute
   '/estadisticas/redistribucion': typeof EstadisticasRedistribucionRoute
@@ -955,6 +963,7 @@ export interface FileRoutesById {
   '/api/version': typeof ApiVersionRoute
   '/barrios/$districtSlug': typeof BarriosDistrictSlugRoute
   '/estaciones/$stationId': typeof EstacionesStationIdRoute
+  '/estadisticas/evolucion': typeof EstadisticasEvolucionRoute
   '/estadisticas/horarios': typeof EstadisticasHorariosRoute
   '/estadisticas/mapa': typeof EstadisticasMapaRoute
   '/estadisticas/redistribucion': typeof EstadisticasRedistribucionRoute
@@ -1068,6 +1077,7 @@ export interface FileRouteTypes {
     | '/api/version'
     | '/barrios/$districtSlug'
     | '/estaciones/$stationId'
+    | '/estadisticas/evolucion'
     | '/estadisticas/horarios'
     | '/estadisticas/mapa'
     | '/estadisticas/redistribucion'
@@ -1174,6 +1184,7 @@ export interface FileRouteTypes {
     | '/api/version'
     | '/barrios/$districtSlug'
     | '/estaciones/$stationId'
+    | '/estadisticas/evolucion'
     | '/estadisticas/horarios'
     | '/estadisticas/mapa'
     | '/estadisticas/redistribucion'
@@ -1285,6 +1296,7 @@ export interface FileRouteTypes {
     | '/api/version'
     | '/barrios/$districtSlug'
     | '/estaciones/$stationId'
+    | '/estadisticas/evolucion'
     | '/estadisticas/horarios'
     | '/estadisticas/mapa'
     | '/estadisticas/redistribucion'
@@ -1798,6 +1810,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EstadisticasEstacionesRouteRouteImport
       parentRoute: typeof EstadisticasRouteRoute
     }
+    '/estadisticas/evolucion': {
+      id: '/estadisticas/evolucion'
+      path: '/evolucion'
+      fullPath: '/estadisticas/evolucion'
+      preLoaderRoute: typeof EstadisticasEvolucionRouteImport
+      parentRoute: typeof EstadisticasRouteRoute
+    }
     '/estadisticas/horarios': {
       id: '/estadisticas/horarios'
       path: '/horarios'
@@ -2271,6 +2290,7 @@ const EstadisticasEstacionesRouteRouteWithChildren =
 interface EstadisticasRouteRouteChildren {
   EstadisticasBarriosRouteRoute: typeof EstadisticasBarriosRouteRouteWithChildren
   EstadisticasEstacionesRouteRoute: typeof EstadisticasEstacionesRouteRouteWithChildren
+  EstadisticasEvolucionRoute: typeof EstadisticasEvolucionRoute
   EstadisticasHorariosRoute: typeof EstadisticasHorariosRoute
   EstadisticasMapaRoute: typeof EstadisticasMapaRoute
   EstadisticasRedistribucionRoute: typeof EstadisticasRedistribucionRoute
@@ -2282,6 +2302,7 @@ const EstadisticasRouteRouteChildren: EstadisticasRouteRouteChildren = {
   EstadisticasBarriosRouteRoute: EstadisticasBarriosRouteRouteWithChildren,
   EstadisticasEstacionesRouteRoute:
     EstadisticasEstacionesRouteRouteWithChildren,
+  EstadisticasEvolucionRoute: EstadisticasEvolucionRoute,
   EstadisticasHorariosRoute: EstadisticasHorariosRoute,
   EstadisticasMapaRoute: EstadisticasMapaRoute,
   EstadisticasRedistribucionRoute: EstadisticasRedistribucionRoute,

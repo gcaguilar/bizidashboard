@@ -73,6 +73,7 @@ export const PUBLIC_STATS_NAV_ITEMS: PublicNavItem[] = [
   { id: 'horarios', label: 'Horarios', href: appRoutes.statsHorarios(), ctaId: 'horarios' },
   { id: 'viajes', label: 'Viajes', href: appRoutes.statsViajes(), ctaId: 'viajes' },
   { id: 'redistribucion-landing', label: 'Redistribución', href: appRoutes.statsRedistribucion(), ctaId: 'redistribucion_landing' },
+  { id: 'stats-evolucion', label: 'Evolución', href: appRoutes.statsEvolucion(), ctaId: 'stats_evolucion' },
 ];
 
 export const FOOTER_LEGAL_ITEMS: PublicNavItem[] = [
