@@ -416,6 +416,12 @@ export const INDEXABLE_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
     sitemap: { changeFrequency: 'weekly', priority: 0.82 },
   },
   {
+    id: 'wrapped',
+    href: appRoutes.wrapped(),
+    label: 'Bizi Wrapped 2026',
+    sitemap: { changeFrequency: 'weekly', priority: 0.8 },
+  },
+  {
     id: 'methodology',
     href: appRoutes.methodology(),
     label: 'Metodología',
