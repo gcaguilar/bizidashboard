@@ -84,6 +84,7 @@ export const appRoutes = {
   queAppBiciPublica: () => '/que-app-usar-bici-publica',
   comoFuncionaBizi: () => '/como-funciona-bizi-zaragoza',
   biciradar: () => '/biciradar',
+  wrapped: () => '/wrapped',
   planner: () => '/planificar',
   utilityLanding: () => '/estadisticas/mapa',
   insightsLanding: () => '/estadisticas',

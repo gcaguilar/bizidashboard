@@ -19,6 +19,28 @@ The frontend/server app runs on **TanStack Start + Vite + React 19**. Production
 
 ---
 
+## Bizi Wrapped 2026 (`/wrapped`)
+
+Experiencia narrativa fullscreen (mobile-first) que resume el año 2026 de Bizi
+Zaragoza. Vive en `src/app/wrapped.tsx`, con la lógica pura en `src/lib/wrapped/`
+y la interfaz en `src/app/_components/wrapped/`. No añade dependencias.
+
+- **Datos:** agregaciones ya existentes (`DailyStationStat`, `HourlyStationStat`,
+  `DailySystemStat`) leídas en `src/lib/wrapped/source.server.ts`, cacheadas una
+  hora en Redis. No hay migraciones ni escrituras nuevas.
+- **Honestidad:** el sistema no registra viajes. Todas las cifras son *movimientos
+  estimados* a partir de la variación de bicis y anclajes; la interfaz lo explica
+  en lenguaje llano, en pantalla y en la imagen compartible. La pantalla de
+  "impacto" se sustituye por una comparativa mensual y una nota metodológica, sin
+  atribuir coches evitados ni CO₂.
+- **Degradación:** si la fuente falla, se muestra una pantalla honesta sin
+  cifras. `WRAPPED_SAMPLE_DATA=true` sirve un fixture **marcado como datos de
+  ejemplo** solo para desarrollo.
+- **Compartir:** tarjeta 1080×1350 generada en canvas, Web Share API con imagen
+  cuando está disponible, descarga PNG, copia de enlace y WhatsApp.
+
+---
+
 ## Mobile App Integration
 
 This project exposes specialized analytical APIs that power the **[BiziMobile](https://github.com/gcaguilar/bizimobile)** application. When a station is empty, the mobile app uses our predictions and mobility signals to help users find the nearest available bike with high confidence using historical occupancy patterns.

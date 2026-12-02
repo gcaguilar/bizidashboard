@@ -52,6 +52,7 @@ import { Route as UsoBiziPorEstacionRouteImport } from './app/uso-bizi-por-estac
 import { Route as UsoBiziPorHoraRouteImport } from './app/uso-bizi-por-hora'
 import { Route as ViajesPorDiaZaragozaRouteImport } from './app/viajes-por-dia-zaragoza'
 import { Route as ViajesPorMesZaragozaRouteImport } from './app/viajes-por-mes-zaragoza'
+import { Route as WrappedRouteImport } from './app/wrapped'
 import { Route as ApiOpenapiDotjsonRouteImport } from './app/api/openapi[.]json'
 import { Route as ApiRelayRouteImport } from './app/api/relay'
 import { Route as ApiVersionRouteImport } from './app/api/version'
@@ -339,6 +340,11 @@ const ViajesPorDiaZaragozaRoute = ViajesPorDiaZaragozaRouteImport.update({
 const ViajesPorMesZaragozaRoute = ViajesPorMesZaragozaRouteImport.update({
   id: '/viajes-por-mes-zaragoza',
   path: '/viajes-por-mes-zaragoza',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WrappedRoute = WrappedRouteImport.update({
+  id: '/wrapped',
+  path: '/wrapped',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOpenapiDotjsonRoute = ApiOpenapiDotjsonRouteImport.update({
@@ -736,6 +742,7 @@ export interface FileRoutesByFullPath {
   '/uso-bizi-por-hora': typeof UsoBiziPorHoraRoute
   '/viajes-por-dia-zaragoza': typeof ViajesPorDiaZaragozaRoute
   '/viajes-por-mes-zaragoza': typeof ViajesPorMesZaragozaRoute
+  '/wrapped': typeof WrappedRoute
   '/estadisticas/barrios': typeof EstadisticasBarriosRouteRouteWithChildren
   '/estadisticas/estaciones': typeof EstadisticasEstacionesRouteRouteWithChildren
   '/api/openapi.json': typeof ApiOpenapiDotjsonRoute
@@ -845,6 +852,7 @@ export interface FileRoutesByTo {
   '/uso-bizi-por-hora': typeof UsoBiziPorHoraRoute
   '/viajes-por-dia-zaragoza': typeof ViajesPorDiaZaragozaRoute
   '/viajes-por-mes-zaragoza': typeof ViajesPorMesZaragozaRoute
+  '/wrapped': typeof WrappedRoute
   '/api/openapi.json': typeof ApiOpenapiDotjsonRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/version': typeof ApiVersionRoute
@@ -956,6 +964,7 @@ export interface FileRoutesById {
   '/uso-bizi-por-hora': typeof UsoBiziPorHoraRoute
   '/viajes-por-dia-zaragoza': typeof ViajesPorDiaZaragozaRoute
   '/viajes-por-mes-zaragoza': typeof ViajesPorMesZaragozaRoute
+  '/wrapped': typeof WrappedRoute
   '/estadisticas/barrios': typeof EstadisticasBarriosRouteRouteWithChildren
   '/estadisticas/estaciones': typeof EstadisticasEstacionesRouteRouteWithChildren
   '/api/openapi.json': typeof ApiOpenapiDotjsonRoute
@@ -1070,6 +1079,7 @@ export interface FileRouteTypes {
     | '/uso-bizi-por-hora'
     | '/viajes-por-dia-zaragoza'
     | '/viajes-por-mes-zaragoza'
+    | '/wrapped'
     | '/estadisticas/barrios'
     | '/estadisticas/estaciones'
     | '/api/openapi.json'
@@ -1179,6 +1189,7 @@ export interface FileRouteTypes {
     | '/uso-bizi-por-hora'
     | '/viajes-por-dia-zaragoza'
     | '/viajes-por-mes-zaragoza'
+    | '/wrapped'
     | '/api/openapi.json'
     | '/api/relay'
     | '/api/version'
@@ -1289,6 +1300,7 @@ export interface FileRouteTypes {
     | '/uso-bizi-por-hora'
     | '/viajes-por-dia-zaragoza'
     | '/viajes-por-mes-zaragoza'
+    | '/wrapped'
     | '/estadisticas/barrios'
     | '/estadisticas/estaciones'
     | '/api/openapi.json'
@@ -1402,6 +1414,7 @@ export interface RootRouteChildren {
   UsoBiziPorHoraRoute: typeof UsoBiziPorHoraRoute
   ViajesPorDiaZaragozaRoute: typeof ViajesPorDiaZaragozaRoute
   ViajesPorMesZaragozaRoute: typeof ViajesPorMesZaragozaRoute
+  WrappedRoute: typeof WrappedRoute
   ApiOpenapiDotjsonRoute: typeof ApiOpenapiDotjsonRoute
   ApiRelayRoute: typeof ApiRelayRoute
   ApiVersionRoute: typeof ApiVersionRoute
@@ -1745,6 +1758,13 @@ declare module '@tanstack/react-router' {
       path: '/viajes-por-mes-zaragoza'
       fullPath: '/viajes-por-mes-zaragoza'
       preLoaderRoute: typeof ViajesPorMesZaragozaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wrapped': {
+      id: '/wrapped'
+      path: '/wrapped'
+      fullPath: '/wrapped'
+      preLoaderRoute: typeof WrappedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/openapi.json': {
@@ -2372,6 +2392,7 @@ const rootRouteChildren: RootRouteChildren = {
   UsoBiziPorHoraRoute: UsoBiziPorHoraRoute,
   ViajesPorDiaZaragozaRoute: ViajesPorDiaZaragozaRoute,
   ViajesPorMesZaragozaRoute: ViajesPorMesZaragozaRoute,
+  WrappedRoute: WrappedRoute,
   ApiOpenapiDotjsonRoute: ApiOpenapiDotjsonRoute,
   ApiRelayRoute: ApiRelayRoute,
   ApiVersionRoute: ApiVersionRoute,

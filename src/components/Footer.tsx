@@ -128,6 +128,12 @@ export default function Footer({ footerData }: { footerData: FooterData | undefi
               Instagram
             </a>
             <a
+              href={appRoutes.wrapped()}
+              className="font-semibold text-[var(--primary)] hover:underline transition"
+            >
+              Bizi Wrapped 2026
+            </a>
+            <a
               href={`${GITHUB_REPO}/issues`}
               target="_blank"
               rel="noopener noreferrer"

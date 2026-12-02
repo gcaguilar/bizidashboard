@@ -22,6 +22,7 @@ import { appRoutes } from '@/lib/routes'
 import { INSTAGRAM_URL } from '@/lib/social-profiles'
 import { getGoogleSiteVerificationToken, getSiteUrl, INTER_FONT_PATH, SEO_SITE_NAME } from '@/lib/site'
 import { getFooterData } from '@/server-functions/footer'
+import { isWrappedPath } from '@/lib/wrapped/path'
 import { RouteErrorReporter } from '@/lib/route-error-reporting'
 import { getLocaleFromPathname, HTML_LANG } from '@/lib/i18n/locales'
 import { normalizeEnglishPublicHref } from '@/lib/i18n/locale-redirect'
@@ -105,6 +106,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   const location = useLocation()
   const locale = useLocale()
   const siteUrl = getSiteUrl()
+  const isFullscreen = isWrappedPath(location.pathname)
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -170,14 +172,17 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <script type="application/ld+json" suppressHydrationWarning>{JSON.stringify(structuredData)}</script>
         <HeadContent />
       </head>
-      <body className="font-sans antialiased [overflow-wrap:anywhere] selection:bg-[var(--selection-bg)]">
+      <body
+        className="font-sans antialiased [overflow-wrap:anywhere] selection:bg-[var(--selection-bg)]"
+        data-wrapped={isFullscreen ? 'true' : undefined}
+      >
         {location.pathname === '/dashboard' || location.pathname === '/dashboard/' ? (
           <h1 className="sr-only">Estado y análisis de Bizi Zaragoza: dashboard de la red</h1>
         ) : null}
-        <NavigationProgress />
-        <Header />
+        {isFullscreen ? null : <NavigationProgress />}
+        {isFullscreen ? null : <Header />}
         {children}
-        <Footer footerData={footerData} />
+        {isFullscreen ? null : <Footer footerData={footerData} />}
         <ConsentBanner posthog={posthogConfig} />
         {Devtools ? (
           <Suspense fallback={null}>
