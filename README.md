@@ -169,6 +169,7 @@ myth vs data, network figures) and is skipped when its theme lacks data.
   web/jobs containers' job).
 - **Environment**: `SOCIAL_ENABLED`, `SOCIAL_CITY`, `SOCIAL_TIMEZONE`,
   `SOCIAL_STATE_DB`, `SOCIAL_DRY_RUN`, `SOCIAL_CATCHUP_MINUTES`,
+  `SOCIAL_CATCHUP_SWEEP_MINUTES`,
   `BUFFER_API_KEY`, `BUFFER_CHANNEL_ID`, `TMPFILES_EXPIRE_SECONDS` (see
   `.env.example`). `SOCIAL_CITY` must match `CITY` and `SOCIAL_TIMEZONE` must be
   `Europe/Madrid`; the service refuses to start otherwise, because the Prisma
@@ -179,18 +180,24 @@ myth vs data, network figures) and is skipped when its theme lacks data.
   `utm_source=instagram&utm_medium=social&utm_campaign=<slot>` (plus
   `utm_content=<theme>` when the piece has one), so web analytics can separate
   Instagram traffic from direct visits.
-- **Status and audit**: `bun run social:status [--days 30] [--limit 200]` reads
-  the local SQLite and prints sent/skipped/error counts, repeated stations and
-  the districts shown. It never calls Buffer or Instagram.
+- **Status and audit**: `bun run social:status [--days 30] [--limit 200]
+  [--total-stations 276]` reads the local SQLite and prints sent/skipped/error
+  counts, repeated stations, daily station coverage and the districts shown. It
+  never calls Buffer or Instagram.
 - **Preview**: `bun run social:preview --slot morning|midday|afternoon|feature|weekly|monthly
-  [--date YYYY-MM-DD] [--out DIR]`. Images default to `.tmp/social`; the command
-  reads analytics but never uploads or publishes.
+  [--date YYYY-MM-DD] [--out DIR]`, or `bun run social:preview --day YYYY-MM-DD
+  [--out DIR]` to render morning, midday and afternoon in order with shared
+  same-day station rotation. Images default to `.tmp/social`; the command reads
+  analytics but never uploads, writes state or publishes.
 - **State**: SQLite in the `social-state` volume
   (`/app/data/social.sqlite`), single replica only. Analytics comes from
   Postgres read-only; the agent never writes to Postgres.
 - **Scheduling and catch-up**: all six cron jobs use `runOnInit: false`; on
-  startup a missed slot is recovered only within `SOCIAL_CATCHUP_MINUTES`
-  (120 by default) after its time.
+  startup and every `SOCIAL_CATCHUP_SWEEP_MINUTES` (15 by default) the agent
+  recovers missed slots only within `SOCIAL_CATCHUP_MINUTES` (120 by default)
+  after their time. Sweeps never overlap; terminal `error` records and stale
+  `publishing` records are never retried automatically (the latter require
+  manual review).
 - **Monitors**: `social-morning`, `social-midday`, `social-afternoon`,
   `social-feature`, `social-weekly` and `social-monthly` in Sentry. The alert
   rules are an operational step, not created by code.
