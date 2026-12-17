@@ -171,6 +171,18 @@ describe('social catch-up window', () => {
     expect(shouldRunCatchup({ ...base, record: record('error') })).toBe(false);
   });
 
+  it('never retries a publishing record automatically', () => {
+    const base = {
+      slot: 'morning' as const,
+      now: new Date('2026-10-27T08:45:00.000Z'),
+      catchupMinutes: 120,
+      timezone: TZ,
+    };
+
+    expect(shouldRunCatchup({ ...base, record: record('uploading') })).toBe(true);
+    expect(shouldRunCatchup({ ...base, record: record('publishing') })).toBe(false);
+  });
+
   it('does not recover a weekly or monthly slot outside its window', () => {
     const tuesday = new Date('2026-10-27T09:00:00.000Z');
     const firstOfMonth = new Date('2026-11-02T09:00:00.000Z');

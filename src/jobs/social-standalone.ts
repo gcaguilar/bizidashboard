@@ -44,8 +44,12 @@ import { runMiddaySlot } from './social/midday';
 import { runMonthlySlot } from './social/monthly';
 import { runMorningSlot } from './social/morning';
 import {
+  runDueCatchupSlots,
+  startCatchupSweep,
+  type SocialCatchupSweep,
+} from './social/catchup';
+import {
   SOCIAL_RECENT_CONTENT_LIMIT,
-  shouldRunCatchup,
   runSocialSlot,
   toSocialErrorMessage,
   type SocialSlotDataDeps,
@@ -62,6 +66,8 @@ type SocialSlotBuild = () => Promise<SocialStory | SocialCarousel | null>;
 
 let runtime: SocialRuntime | null = null;
 let cronJobs: CronJob[] = [];
+let catchupSweep: SocialCatchupSweep | null = null;
+let catchupSweepRunning = false;
 let started = false;
 let shuttingDown = false;
 
@@ -105,6 +111,8 @@ async function executeSlot(slot: SocialSlot, now: Date, config: SocialConfig): P
         query?.limit ?? SOCIAL_RECENT_CONTENT_LIMIT,
         query?.family
       ),
+    sameDayContent: (slotDateKey) =>
+      active.state.getSentContentForDate(slotDateKey),
   };
 
   await runSocialSlot({
@@ -121,45 +129,46 @@ async function executeSlot(slot: SocialSlot, now: Date, config: SocialConfig): P
 }
 
 /**
- * Recupera como maximo una ejecucion por slot si el arranque cae dentro de la
- * ventana de catch-up y el registro no es terminal. Un slot semanal/mensual ya
- * enviado o descartado esta identificado por su lunes/mes y no se repite.
+ * Recupera como maximo una ejecucion por slot vencido dentro de la ventana de
+ * catch-up. Nunca solapa dos barridos: el arranque y el intervalo comparten la
+ * misma guarda, y `runDueCatchupSlots` aisla el fallo de cada slot.
  */
-async function runCatchUp(config: SocialConfig, now: Date): Promise<void> {
+async function runCatchUpSweep(config: SocialConfig, now: Date): Promise<void> {
+  if (catchupSweepRunning) {
+    logger.info('social.catchup_sweep_skipped', { reason: 'in_progress' });
+    return;
+  }
+
   const active = runtime;
   if (!active) {
     return;
   }
 
-  for (const slot of SOCIAL_SLOTS) {
-    const dateKey = getSlotDateKey(slot, now, config.timezone);
-
-    try {
-      const record = await active.state.getBySlot(dateKey, slot);
-      if (
-        !shouldRunCatchup({
-          slot,
-          now,
-          catchupMinutes: config.catchupMinutes,
-          timezone: config.timezone,
-          record,
-        })
-      ) {
-        continue;
-      }
-
-      logger.info('social.catchup_started', { slot, dateKey });
-      await executeSlot(slot, now, config);
-      logger.info('social.catchup_finished', { slot, dateKey });
-    } catch (error) {
-      // `runSocialSlot` ya marco el error y lo envio a Sentry. El catch-up no
-      // debe impedir que arranquen los demas slots ni el proceso.
-      logger.warn('social.catchup_failed', {
-        slot,
-        dateKey,
-        error: toSocialErrorMessage(error),
-      });
-    }
+  catchupSweepRunning = true;
+  try {
+    await runDueCatchupSlots({
+      now,
+      config,
+      state: active.state,
+      execute: async (slot, dateKey) => {
+        logger.info('social.catchup_started', { slot, dateKey });
+        try {
+          await executeSlot(slot, now, config);
+          logger.info('social.catchup_finished', { slot, dateKey });
+        } catch (error) {
+          // `runSocialSlot` ya marco el error y lo envio a Sentry. El catch-up
+          // no debe impedir que se procesen los demas slots.
+          logger.warn('social.catchup_failed', {
+            slot,
+            dateKey,
+            error: toSocialErrorMessage(error),
+          });
+          throw error;
+        }
+      },
+    });
+  } finally {
+    catchupSweepRunning = false;
   }
 }
 
@@ -214,10 +223,23 @@ export async function startSocialJobs(): Promise<void> {
     slots: SOCIAL_SLOTS,
   });
 
-  await runCatchUp(config, new Date());
+  catchupSweep = startCatchupSweep({
+    intervalMs: config.catchupSweepMinutes * 60_000,
+    run: () => runCatchUpSweep(getSocialConfig(), new Date()),
+    onError: (error) => {
+      logger.error('social.catchup_sweep_failed', {
+        error: toSocialErrorMessage(error),
+      });
+    },
+  });
+
+  await runCatchUpSweep(config, new Date());
 }
 
 export async function stopSocialJobs(): Promise<void> {
+  catchupSweep?.stop();
+  catchupSweep = null;
+
   for (const job of cronJobs) {
     job.stop();
   }

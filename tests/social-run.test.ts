@@ -18,7 +18,11 @@ import type {
   SocialStory,
 } from '@/lib/social/types';
 
-import { runSocialSlot, toSocialErrorMessage } from '@/jobs/social/shared';
+import {
+  getSameDayStationIds,
+  runSocialSlot,
+  toSocialErrorMessage,
+} from '@/jobs/social/shared';
 
 vi.mock('@/lib/sentry-reporting', () => ({
   captureExceptionWithContext: vi.fn(),
@@ -46,6 +50,7 @@ function makeConfig(overrides: Partial<SocialConfig> = {}): SocialConfig {
     bufferChannelId: 'channel-1',
     tmpfilesExpireSeconds: 7200,
     catchupMinutes: 120,
+    catchupSweepMinutes: 15,
     ...overrides,
   };
 }
@@ -146,6 +151,10 @@ class RecordingState implements StateStore {
 
   getRecentContent(limit: number) {
     return this.inner.getRecentContent(limit);
+  }
+
+  getSentContentForDate(dateKey: string) {
+    return this.inner.getSentContentForDate(dateKey);
   }
 
   listRecentPosts(limit: number) {
@@ -696,5 +705,31 @@ describe('runSocialSlot', () => {
     expect(toSocialErrorMessage(new Error('x'.repeat(900))).length).toBe(501);
     expect(toSocialErrorMessage('  boom  ')).toBe('boom');
     expect(toSocialErrorMessage({ weird: true })).toBe('Unknown social slot error');
+  });
+});
+
+describe('same-day station ids', () => {
+  it('collects unique trimmed station ids from sent metadata for the requested date', async () => {
+    const calls: string[] = [];
+    const ids = await getSameDayStationIds(
+      {
+        sameDayContent: async (dateKey) => {
+          calls.push(dateKey);
+          return [
+            { stationIds: [' s1 ', 's2', ''] },
+            { districtNames: ['Centro'] },
+            { stationIds: ['s2', 's3'] },
+          ];
+        },
+      },
+      STORY_DATE_KEY
+    );
+
+    expect(calls).toEqual([STORY_DATE_KEY]);
+    expect(ids).toEqual(['s1', 's2', 's3']);
+  });
+
+  it('works without same-day state, as in the local preview', async () => {
+    expect(await getSameDayStationIds({}, STORY_DATE_KEY)).toEqual([]);
   });
 });

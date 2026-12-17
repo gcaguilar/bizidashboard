@@ -31,6 +31,7 @@ describe('parseSocialConfig', () => {
       bufferChannelId: null,
       tmpfilesExpireSeconds: 7200,
       catchupMinutes: 120,
+      catchupSweepMinutes: 15,
     });
   });
 
@@ -47,6 +48,7 @@ describe('parseSocialConfig', () => {
         BUFFER_CHANNEL_ID: 'channel',
         TMPFILES_EXPIRE_SECONDS: '900',
         SOCIAL_CATCHUP_MINUTES: '30',
+        SOCIAL_CATCHUP_SWEEP_MINUTES: '5',
       })
     ).toEqual({
       enabled: true,
@@ -59,7 +61,25 @@ describe('parseSocialConfig', () => {
       bufferChannelId: 'channel',
       tmpfilesExpireSeconds: 900,
       catchupMinutes: 30,
+      catchupSweepMinutes: 5,
     });
+  });
+
+  it('validates the periodic catch-up sweep interval', () => {
+    expect(parseSocialConfig({}).catchupSweepMinutes).toBe(15);
+    expect(
+      parseSocialConfig({ SOCIAL_CATCHUP_SWEEP_MINUTES: '1' }).catchupSweepMinutes
+    ).toBe(1);
+    expect(
+      parseSocialConfig({ SOCIAL_CATCHUP_SWEEP_MINUTES: '1440' })
+        .catchupSweepMinutes
+    ).toBe(1440);
+
+    for (const raw of ['0', '1441', '15.5', 'soon']) {
+      expect(() =>
+        parseSocialConfig({ SOCIAL_CATCHUP_SWEEP_MINUTES: raw })
+      ).toThrow(/SOCIAL_CATCHUP_SWEEP_MINUTES/);
+    }
   });
 
   it('accepts the usual false spellings and blanks as defaults', () => {

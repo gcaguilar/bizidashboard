@@ -11,6 +11,7 @@ import { TIMEZONE } from '@/lib/timezone';
 
 export const DEFAULT_SOCIAL_STATE_DB = '/app/data/social.sqlite';
 export const DEFAULT_SOCIAL_CATCHUP_MINUTES = 120;
+export const DEFAULT_SOCIAL_CATCHUP_SWEEP_MINUTES = 15;
 export const DEFAULT_TMPFILES_EXPIRE_SECONDS = 7200;
 
 export type SocialConfig = {
@@ -24,6 +25,7 @@ export type SocialConfig = {
   bufferChannelId: string | null;
   tmpfilesExpireSeconds: number;
   catchupMinutes: number;
+  catchupSweepMinutes: number;
 };
 
 type SocialEnv = Readonly<Record<string, string | undefined>>;
@@ -117,6 +119,12 @@ export function parseSocialConfig(env: SocialEnv = process.env): SocialConfig {
       'SOCIAL_CATCHUP_MINUTES',
       DEFAULT_SOCIAL_CATCHUP_MINUTES,
       { min: 0, max: 1440 }
+    ),
+    catchupSweepMinutes: readInteger(
+      env,
+      'SOCIAL_CATCHUP_SWEEP_MINUTES',
+      DEFAULT_SOCIAL_CATCHUP_SWEEP_MINUTES,
+      { min: 1, max: 1440 }
     ),
   };
 }
