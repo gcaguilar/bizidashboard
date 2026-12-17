@@ -83,6 +83,7 @@ docs/*
 !docs/i18n/
 !docs/i18n/english-version.md
 !docs/analytics/
+!docs/social/
 # Guía local de la integración con PostHog (no versionar)
 docs/POSTHOG.md
 PLAN.md
