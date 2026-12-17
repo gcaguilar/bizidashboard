@@ -6,9 +6,9 @@ import {
 import { toAbsoluteRouteUrl } from '@/lib/routes';
 import {
   DEFAULT_SOCIAL_IMAGE_HEIGHT,
-  DEFAULT_SOCIAL_IMAGE_PATH,
   DEFAULT_SOCIAL_IMAGE_WIDTH,
-  SEO_SITE_NAME,
+  getBrandName,
+  getOgImagePath,
 } from '@/lib/site';
 
 const SEO_LANGUAGE_ALTERNATES: Record<string, string> = {
@@ -84,8 +84,8 @@ export function buildPageMetadata({
     ...indexability,
   });
   const absoluteUrl = toAbsoluteRouteUrl(indexabilityDecision.canonicalPath);
-  const ogImageUrl = toAbsoluteRouteUrl(socialImagePath ?? DEFAULT_SOCIAL_IMAGE_PATH);
-  const twitterImageUrl = toAbsoluteRouteUrl(socialImagePath ?? DEFAULT_SOCIAL_IMAGE_PATH);
+  const ogImageUrl = toAbsoluteRouteUrl(socialImagePath ?? getOgImagePath());
+  const twitterImageUrl = toAbsoluteRouteUrl(socialImagePath ?? getOgImagePath());
   const fullTitle = buildSeoTitle(title);
   const imageAlt = socialImageAlt ?? fullTitle;
 
@@ -115,7 +115,7 @@ export function buildPageMetadata({
     },
     openGraph: {
       type: 'website',
-      siteName: SEO_SITE_NAME,
+      siteName: getBrandName(),
       title: fullTitle,
       description,
       url: absoluteUrl,

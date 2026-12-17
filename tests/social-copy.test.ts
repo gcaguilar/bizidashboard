@@ -34,7 +34,7 @@ describe('social copy guardrails', () => {
         { label: 'Horas sin bicis o sin huecos', value: formatFrictionFact(4, 2, 20) },
       ],
       context: 'La red cerró la semana con pocas bicis en dos distritos.',
-      cta: 'Explora tu barrio en datosbizi.com',
+      cta: 'Explora tu barrio en localhost:3000',
     });
 
     expect(caption).toContain('más uso');
@@ -45,13 +45,13 @@ describe('social copy guardrails', () => {
     expect(SOCIAL_FEED_DISCLAIMER).toContain('no viajes reales');
   });
 
-  it('uses the five required hashtags', () => {
+  it('uses five neutral default hashtags and accepts custom ones', () => {
     expect(buildHashtags()).toEqual([
-      '#BiziZaragoza',
-      '#Zaragoza',
       '#MovilidadSostenible',
       '#Bicicleta',
       '#DatosAbiertos',
+      '#Zaragoza',
+      '#bicipublica',
     ]);
     expect(SOCIAL_HASHTAGS).toHaveLength(5);
 
@@ -69,7 +69,7 @@ describe('social copy guardrails', () => {
         value: 'índice de actividad '.repeat(20),
       })),
       context: 'Contexto largo '.repeat(100),
-      cta: 'Explora tu barrio en datosbizi.com',
+      cta: 'Explora tu barrio en localhost:3000',
     });
 
     expect(caption.length).toBeLessThanOrEqual(SOCIAL_CAPTION_MAX_LENGTH);
@@ -84,12 +84,12 @@ describe('social copy guardrails', () => {
     const weekend = getDayFraming('2026-10-31');
 
     expect(weekday.isWeekend).toBe(false);
-    expect(weekday.morningKicker).toBe('Bizi esta mañana');
-    expect(weekday.afternoonKicker).toBe('Bizi esta tarde');
+    expect(weekday.morningKicker).toBe('bici pública esta mañana');
+    expect(weekday.afternoonKicker).toBe('bici pública esta tarde');
 
     expect(weekend.isWeekend).toBe(true);
-    expect(weekend.morningKicker).toBe('Bizi este fin de semana');
-    expect(weekend.afternoonKicker).toBe('Bizi este fin de semana · tarde');
+    expect(weekend.morningKicker).toBe('bici pública este fin de semana');
+    expect(weekend.afternoonKicker).toBe('bici pública este fin de semana · tarde');
 
     for (const framing of [weekday, weekend]) {
       expect(framing.morningKicker).not.toMatch(COMMUTE_TERM);
@@ -108,7 +108,7 @@ describe('social copy guardrails', () => {
     expect(text.length).toBeLessThanOrEqual(280);
     expect(text).toContain('Story de la mañana');
     expect(text).toContain('07:00–08:30');
-    expect(text).toContain('datosbizi.com');
+    expect(text).toContain('localhost:3000');
     expect(text).not.toContain('#');
     expect(text).toContain(
       'utm_source=instagram&utm_medium=social&utm_campaign=morning'
@@ -126,7 +126,7 @@ describe('social copy guardrails', () => {
     });
 
     expect(text).toContain(
-      'datosbizi.com/informes/2026-09?utm_source=instagram&utm_medium=social&utm_campaign=feature&utm_content=station'
+      'localhost:3000/informes/2026-09?utm_source=instagram&utm_medium=social&utm_campaign=feature&utm_content=station'
     );
     expect(text.length).toBeLessThanOrEqual(280);
 
@@ -175,7 +175,7 @@ describe('social copy guardrails', () => {
     expect(formatSocialWeekLabel('2026-12-28', '2027-01-03')).toBe(
       'semana del 28 de diciembre de 2026 al 3 de enero de 2027'
     );
-    expect(SOCIAL_STORY_FOOTER).toBe('datosbizi.com · datos abiertos de Bizi Zaragoza');
+    expect(SOCIAL_STORY_FOOTER).toBe('localhost:3000 · datos abiertos de bici pública Zaragoza');
   });
 });
 
@@ -184,7 +184,7 @@ describe('social attribution', () => {
     const url = buildSocialTrackingUrl({ slot: 'weekly' });
 
     expect(url).toBe(
-      'datosbizi.com/?utm_source=instagram&utm_medium=social&utm_campaign=weekly'
+      'localhost:3000/?utm_source=instagram&utm_medium=social&utm_campaign=weekly'
     );
   });
 
@@ -196,7 +196,7 @@ describe('social attribution', () => {
     });
 
     expect(url).toBe(
-      'datosbizi.com/informes/2026-09?utm_source=instagram&utm_medium=social&utm_campaign=feature&utm_content=station'
+      'localhost:3000/informes/2026-09?utm_source=instagram&utm_medium=social&utm_campaign=feature&utm_content=station'
     );
   });
 
@@ -204,7 +204,7 @@ describe('social attribution', () => {
     expect(
       buildSocialCta({ slot: 'monthly', path: '/informes/2026-09', label: 'Lee el informe completo en' })
     ).toBe(
-      'Lee el informe completo en datosbizi.com/informes/2026-09?utm_source=instagram&utm_medium=social&utm_campaign=monthly'
+      'Lee el informe completo en localhost:3000/informes/2026-09?utm_source=instagram&utm_medium=social&utm_campaign=monthly'
     );
   });
 });

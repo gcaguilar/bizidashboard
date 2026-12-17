@@ -30,7 +30,7 @@ import {
 } from '@/lib/map-colors';
 import { buildStationFeatureCollection } from '@/lib/map-features';
 import { MAP_FONT_STACK, resolveMapStyle } from '@/lib/map-style';
-import type { DashboardMapViewState } from '@/lib/map-view-state';
+import { getDefaultDashboardMapView, type DashboardMapViewState } from '@/lib/map-view-state';
 import { appRoutes } from '@/lib/routes';
 
 type StationTrend = 'up' | 'down' | 'flat';
@@ -52,11 +52,9 @@ type MapEngineProps = {
   onViewStateCommit?: (state: DashboardMapViewState) => void;
 };
 
-const DEFAULT_VIEW_STATE = {
-  latitude: 41.65,
-  longitude: -0.88,
-  zoom: 12,
-};
+function getDefaultViewState() {
+  return getDefaultDashboardMapView();
+}
 
 const FOCUS_ZOOM = 14.8;
 
@@ -470,9 +468,9 @@ export function MapEngine({
         onMoveEnd={commitMapViewState}
         interactiveLayerIds={['clusters', 'unclustered-points']}
         initialViewState={{
-          latitude: initialViewState?.latitude ?? DEFAULT_VIEW_STATE.latitude,
-          longitude: initialViewState?.longitude ?? DEFAULT_VIEW_STATE.longitude,
-          zoom: initialViewState?.zoom ?? DEFAULT_VIEW_STATE.zoom,
+          latitude: initialViewState?.latitude ?? getDefaultViewState().latitude,
+          longitude: initialViewState?.longitude ?? getDefaultViewState().longitude,
+          zoom: initialViewState?.zoom ?? getDefaultViewState().zoom,
         }}
         styleDiffing={false}
         style={{ width: '100%', height: '100%' }}
@@ -575,8 +573,8 @@ export function MapEngine({
         referencePoint={
           userLocation ??
           viewCenter ?? {
-            latitude: initialViewState?.latitude ?? DEFAULT_VIEW_STATE.latitude,
-            longitude: initialViewState?.longitude ?? DEFAULT_VIEW_STATE.longitude,
+            latitude: initialViewState?.latitude ?? getDefaultViewState().latitude,
+            longitude: initialViewState?.longitude ?? getDefaultViewState().longitude,
           }
         }
         onSelect={handleListSelect}

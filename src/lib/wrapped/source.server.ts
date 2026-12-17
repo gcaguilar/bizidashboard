@@ -2,7 +2,7 @@ import { coalesceSumDemand } from '@/analytics/queries/demand-sql';
 import { localHour } from '@/analytics/queries/local-time-sql';
 import { withCache } from '@/lib/cache/cache';
 import { prisma } from '@/lib/db';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 
 import { buildWrappedPayload } from './build';
 import type { WrappedPayload } from './types';
@@ -73,7 +73,7 @@ async function readWrappedSource() {
       SELECT
         ${localHour()} AS "hour",
         ${coalesceSumDemand()}::bigint AS "demand",
-        COUNT(DISTINCT ((("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${TIMEZONE}::text)::date))::int AS "activeDays"
+        COUNT(DISTINCT ((("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::date))::int AS "activeDays"
       FROM "HourlyStationStat"
       WHERE "bucketStart" >= ${`${yearStart}T00:00:00Z`}::timestamptz
         AND "bucketStart" < ${`${yearEnd}T00:00:00Z`}::timestamptz

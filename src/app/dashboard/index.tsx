@@ -11,6 +11,7 @@ import { appRoutes } from '@/lib/routes'
 import { dashboardSearchSchema } from '@/lib/dashboard-search'
 import { toJsonLdScript } from '@/lib/structured-data';
 import { RouteErrorReporter } from '@/lib/route-error-reporting';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 
 export const Route = createFileRoute('/dashboard/')({
   validateSearch: dashboardSearchSchema,
@@ -20,10 +21,10 @@ export const Route = createFileRoute('/dashboard/')({
   component: DashboardPage,
   head: () =>
     buildSeoHead({
-      title: 'Estado y análisis de Bizi Zaragoza | DatosBizi',
-      socialTitle: 'Dashboard Bizi Zaragoza - DatosBizi',
+      title: `Estado y análisis de ${getSystemName()} ${getCityName()} | ${getBrandName()}`,
+      socialTitle: `Dashboard ${getSystemName()} ${getCityName()} - ${getBrandName()}`,
       description:
-        'Dashboard operativo en tiempo real de Bizi Zaragoza con mapa de estaciones, alertas, flujo y lecturas del sistema actual.',
+        `Dashboard operativo en tiempo real de ${getSystemName()} ${getCityName()} con mapa de estaciones, alertas, flujo y lecturas del sistema actual.`,
       path: appRoutes.dashboard(),
     }),
 })

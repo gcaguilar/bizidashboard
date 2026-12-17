@@ -4,7 +4,7 @@ import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/brea
 import { normalizeMonthSearchParam, resolveActiveMonth } from '@/lib/months';
 import type { MobilityConclusionsPayload } from '@/lib/mobility-conclusions';
 import { appRoutes } from '@/lib/routes';
-import { getSiteUrl, SITE_NAME } from '@/lib/site';
+import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { toNumber } from '@/lib/format';
 import { fetchAvailableDataMonths } from '@/lib/api';
 import { getDailyMobilityConclusions, getMadridDateKey } from '@/lib/mobility-conclusions';
@@ -162,19 +162,19 @@ export const getDashboardConclusionsPageData = createServerFn({ method: 'GET' })
         buildBreadcrumbStructuredData(breadcrumbs),
         {
           '@type': 'Report',
-          name: 'Conclusiones de movilidad en Zaragoza',
+          name: `Conclusiones de movilidad en ${getCityName()}`,
           description: payload.summary,
           datePublished: payload.generatedAt,
           dateModified: payload.generatedAt,
           inLanguage: 'es',
           publisher: {
             '@type': 'Organization',
-            name: SITE_NAME,
+            name: getBrandName(),
             url: siteUrl,
           },
           about: {
             '@type': 'Dataset',
-            name: 'Movilidad urbana de Bizi Zaragoza',
+            name: `Movilidad urbana de ${getSystemName()} ${getCityName()}`,
             distribution: [
               { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${siteUrl}${appRoutes.api.history()}` },
             ],

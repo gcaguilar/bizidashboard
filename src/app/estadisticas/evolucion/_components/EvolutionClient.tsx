@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { MetricCard, MetricGrid } from '@/components/ui/metric-card';
 import { formatInteger } from '@/lib/format';
+import { getCityName, getSystemName } from '@/lib/site';
 import {
   EVOLUTION_ACTIVITY_LEGEND,
   EVOLUTION_AVAILABILITY_LEGEND,
@@ -292,7 +293,7 @@ export function EvolutionClient({ meta, initialSeries, initialParams }: Evolutio
       <header className="ui-page-hero">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Historial observado</p>
         <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          Evolución de la red Bizi Zaragoza
+          Evolución de la red {getSystemName()} {getCityName()}
         </h1>
         <p className="mt-3 max-w-3xl text-sm text-[var(--muted)] md:text-base">
           Reproduce día a día cómo cambian la disponibilidad y la rotación estimada de cada estación.

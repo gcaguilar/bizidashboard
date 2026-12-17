@@ -4,7 +4,7 @@ import type { AlertsResponse, RankingsResponse } from '@/lib/api-types';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import { appRoutes } from '@/lib/routes';
 import { captureExceptionWithContext } from '@/lib/sentry-reporting';
-import { getSiteUrl, SITE_NAME, SITE_TITLE } from '@/lib/site';
+import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site';
 import type { DashboardInitialData } from '@/app/dashboard/_components/DashboardClient';
 import { fetchAlerts, fetchSharedDatasetSnapshot, fetchRankings, fetchStations, fetchStatus } from '@/lib/api';
 import { buildFallbackStations } from '@/lib/shared-data-fallbacks';
@@ -163,21 +163,21 @@ export const getDashboardPageData = createServerFn({ method: 'GET' }).handler(as
       buildBreadcrumbStructuredData(breadcrumbs),
       {
         '@type': 'WebApplication',
-        name: `${SITE_TITLE} Dashboard`,
+        name: `${getBrandName()} ${getCityName()} Dashboard`,
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         url: `${siteUrl}${appRoutes.dashboard()}`,
         description:
-          'Panel principal de Bizi Zaragoza con estado del sistema, mapa en tiempo real, demanda, rankings y flujo urbano.',
+          `Panel principal de ${getSystemName()} ${getCityName()} con estado del sistema, mapa en tiempo real, demanda, rankings y flujo urbano.`,
         publisher: {
           '@type': 'Organization',
-          name: SITE_NAME,
+          name: getBrandName(),
           url: siteUrl,
         },
       },
       {
         '@type': 'Dataset',
-        name: 'Estado y analitica del sistema Bizi Zaragoza',
+        name: `Estado y analitica del sistema ${getSystemName()} ${getCityName()}`,
         description:
           'Datos agregados de estaciones, alertas, demanda, ocupacion y salud del sistema para el dashboard principal.',
         url: `${siteUrl}${appRoutes.dashboard()}`,

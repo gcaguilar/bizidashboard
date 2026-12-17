@@ -31,6 +31,7 @@ const runtime: PostHogRuntimeConfig = {
   key: 'ph_test',
   host: 'https://eu.i.posthog.com',
   uiHost: 'https://eu.posthog.com',
+  assetOrigin: 'https://eu-assets.i.posthog.com',
 };
 
 type ListenerEntry = [string, EventListenerOrEventListenerObject];

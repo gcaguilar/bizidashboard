@@ -81,7 +81,7 @@ export function DataModeView({
         <article className="ui-section-card">
           <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-[var(--foreground)]">Origen y método</h3>
           <p className="text-sm text-[var(--muted)]">
-            Los datos proceden del sistema oficial de Bizi Zaragoza y se resumen para crear listas, patrones y conclusiones.
+            Los datos proceden del sistema oficial y se resumen para crear listas, patrones y conclusiones.
           </p>
           <Button asChild variant="cta" size="sm" className="mt-auto">
             <TrackedLink

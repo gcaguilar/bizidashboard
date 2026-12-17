@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetInstanceConfig } from '@/lib/instance-config';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { StationSnapshot } from '@/lib/api-types';
 
@@ -43,6 +44,16 @@ const STATIONS: StationSnapshot[] = [
 ];
 
 describe('HomeLiveSection', () => {
+  beforeEach(() => {
+    vi.stubEnv('FEATURE_BICIRADAR_PROMO', 'true');
+    resetInstanceConfig();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetInstanceConfig();
+  });
+
   it('renders the search box, quick filters with counter, nearby chip and lazy map placeholder', () => {
     const html = renderToStaticMarkup(
       <HomeLiveSection

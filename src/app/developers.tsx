@@ -12,7 +12,7 @@ import { formatMonthLabel } from '@/lib/months';
 import { openApiDocument } from '@/lib/openapi-document';
 import { appRoutes } from '@/lib/routes';
 import { buildItemListStructuredData, toJsonLdScript } from '@/lib/structured-data';
-import { SEO_SITE_NAME } from '@/lib/site';
+import { getBrandName, getCityName, getSystemName, SEO_SITE_NAME } from '@/lib/site';
 import { PageShell } from '@/components/layout/page-shell';
 import { Card } from '@/components/ui/card';
 import {
@@ -52,8 +52,8 @@ function buildOpenApiCtaEvent(source: 'developers_hero' | 'developers_endpoints'
 export const Route = createFileRoute('/developers')({
   head: () =>
     buildSeoHead({
-      title: 'API y datos abiertos de Bizi Zaragoza',
-      description: 'API pública y datos abiertos de Bizi Zaragoza, con OpenAPI, ejemplos, descargas CSV y notas para entender de dónde sale cada dato.',
+      title: `API y datos abiertos de ${getSystemName()} ${getCityName()}`,
+      description: `API pública y datos abiertos de ${getSystemName()} ${getCityName()}, con OpenAPI, ejemplos, descargas CSV y notas para entender de dónde sale cada dato.`,
       path: appRoutes.developers(),
     }),
   loader: () => getDevelopersPageData(),
@@ -87,7 +87,7 @@ function DevelopersPage() {
               },
               {
                 '@type': 'Dataset',
-                name: `Dataset Bizi ${cityName}`,
+                name: `Dataset ${getSystemName()} ${cityName}`,
                 description:
                   'Datos actuales, histórico agregado y descargas CSV que alimentan el mapa avanzado, los informes y los rankings.',
                 url: `${siteUrl}${appRoutes.developers()}`,
@@ -441,7 +441,7 @@ print(len(res.json()["transfers"]))`}</code>
             <div className="ui-metric-card">
               <p className="stat-label">Cita sugerida</p>
               <p className="text-sm leading-relaxed text-[var(--foreground)]">
-                {`DatosBizi ${cityName}, datos históricos agregados (versión ${datasetVersion}), consultado el ${consultedAtLabel}. Fuente primaria: ${dataset.source.gbfsDiscoveryUrl}`}
+                {`${getBrandName()} ${cityName}, datos históricos agregados (versión ${datasetVersion}), consultado el ${consultedAtLabel}. Fuente primaria: ${dataset.source.gbfsDiscoveryUrl}`}
               </p>
             </div>
             <div className="ui-metric-card">

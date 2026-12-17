@@ -4,11 +4,12 @@ import { getRollupVersion, ROLLUP_SERIES_TTL_SECONDS } from '@/lib/cache/rollup-
 import { prisma } from '@/lib/db';
 import { toNumber } from '@/lib/format';
 import { logger } from '@/lib/logger';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
+import { getGbfsDiscoveryUrl } from '@/lib/instance-config';
 import type { CoverageSummary, HistoryMetadata, SharedDataSource } from './types';
 
 const CACHE_KEY = 'shared-data:coverage';
 const CACHE_TTL_SECONDS = 300;
-const GBFS_DISCOVERY_URL = 'https://zaragoza.publicbikesystem.net/customer/gbfs/v2/gbfs.json';
 
 type CoverageBoundsRow = {
   firstRecordedAt: Date | string | null;
@@ -41,8 +42,8 @@ function toIsoString(value: Date | string | null | undefined): string | null {
 
 export function getSharedDataSource(): SharedDataSource {
   return {
-    provider: 'Bizi Zaragoza GBFS',
-    gbfsDiscoveryUrl: GBFS_DISCOVERY_URL,
+    provider: `${getBrandName()} ${getSystemName()} ${getCityName()} GBFS`,
+    gbfsDiscoveryUrl: getGbfsDiscoveryUrl(),
   };
 }
 

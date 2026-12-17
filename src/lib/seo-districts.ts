@@ -4,7 +4,8 @@ import { fetchRankings, fetchStations } from '@/lib/api';
 import {
   buildStationDistrictMap,
   type DistrictCollection,
-  DISTRICTS_GEOJSON_URL,
+  getDistrictsGeojsonUrl,
+  getDistrictNameProperty,
   isDistrictCollection,
 } from '@/lib/districts';
 import { fetchDistrictCollection } from '@/lib/districts.server';
@@ -182,10 +183,15 @@ export const getDistrictSlugsFromGeoJson = cache(async (): Promise<string[]> => 
     import('node:path'),
   ]);
 
+  const districtsUrl = getDistrictsGeojsonUrl();
+  if (!districtsUrl) {
+    return [];
+  }
+
   const geoJsonPath = path.join(
     process.cwd(),
     'public',
-    DISTRICTS_GEOJSON_URL.replace(/^\/+/, '')
+    districtsUrl.replace(/^\/+/, '')
   );
 
   try {
@@ -195,8 +201,9 @@ export const getDistrictSlugsFromGeoJson = cache(async (): Promise<string[]> => 
       return [];
     }
 
+    const nameProperty = getDistrictNameProperty();
     return payload.features
-      .map((feature) => feature.properties?.distrito)
+      .map((feature) => feature.properties?.[nameProperty] ?? feature.properties?.distrito)
       .filter((name): name is string => typeof name === 'string' && name.length > 0)
       .map((name) => slugifyDistrictName(name));
   } catch {

@@ -44,13 +44,28 @@ export function monthlyReportPageUrl(monthKey: string): string {
 
 /** Hosts de analitica, que el render del informe no debe cargar. */
 function configuredAnalyticsHosts(): string[] {
+  const key = process.env.POSTHOG_KEY?.trim();
+  if (!key) {
+    return [];
+  }
+
   const host = process.env.POSTHOG_HOST?.trim() || 'https://eu.i.posthog.com';
+  const hosts: string[] = [];
 
   try {
-    return [new URL(host).host, 'eu-assets.i.posthog.com'];
+    const parsedHost = new URL(host);
+    hosts.push(parsedHost.host);
+    const explicitAssetOrigin = process.env.POSTHOG_ASSET_ORIGIN?.trim();
+    if (explicitAssetOrigin) {
+      hosts.push(new URL(explicitAssetOrigin).host);
+    } else if (parsedHost.origin === 'https://eu.i.posthog.com') {
+      hosts.push('eu-assets.i.posthog.com');
+    }
   } catch {
-    return ['eu.i.posthog.com', 'eu-assets.i.posthog.com'];
+    // Invalid hosts are not blocked; startup validation handles them.
   }
+
+  return [...new Set(hosts)];
 }
 
 export async function createReportPdfBrowser(): Promise<Browser> {

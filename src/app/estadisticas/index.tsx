@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { buildSeoHead } from '@/lib/seo-head'
 import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedLink } from '@/app/_components/TrackedLink';
@@ -10,8 +11,8 @@ import { toJsonLdScript } from '@/lib/structured-data';
 export const Route = createFileRoute('/estadisticas/')({
   head: () =>
     buildSeoHead({
-      title: 'Estadísticas Bizi Zaragoza - DatosBizi',
-      description: 'Explora estadísticas de Bizi Zaragoza: estaciones, barrios, horarios, viajes y más.',
+      title: `Estadísticas ${getSystemName()} ${getCityName()} - ${getBrandName()}`,
+      description: `Explora estadísticas de ${getSystemName()} ${getCityName()}: estaciones, barrios, horarios, viajes y más.`,
       path: appRoutes.statsHub(),
     }),
   component: EstadisticasHubPage,
@@ -26,8 +27,8 @@ function EstadisticasHubPage() {
       buildBreadcrumbStructuredData(breadcrumbs),
       {
         '@type': 'CollectionPage',
-        name: 'Estadísticas Bizi Zaragoza',
-        description: 'Estadísticas públicas de estaciones, barrios, horarios y evolución de Bizi Zaragoza.',
+        name: `Estadísticas ${getSystemName()} ${getCityName()}`,
+        description: `Estadísticas públicas de estaciones, barrios, horarios y evolución de ${getSystemName()} ${getCityName()}.`,
         url: toAbsoluteRouteUrl(canonicalPath),
       },
     ],
@@ -40,8 +41,8 @@ function EstadisticasHubPage() {
         <SiteBreadcrumbs items={breadcrumbs} />
       </div>
       <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Datos públicos de Bizi</p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">¿Qué quieres saber de Bizi Zaragoza?</h1>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Datos públicos de {getSystemName()}</p>
+        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">¿Qué quieres saber de {getSystemName()} {getCityName()}?</h1>
         <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
           Elige una entrada según lo que necesitas: encontrar bici, analizar problemas o revisar evolución histórica.
         </p>
@@ -79,7 +80,7 @@ function EstadisticasHubPage() {
             <p className="mt-1 text-[11px] text-[var(--muted)]">Detecta estaciones con más actividad o más horas con problemas.</p>
           </TrackedLink>
           <TrackedLink href={appRoutes.statsBarrios()} ctaEvent={{ source: 'stats_hub_analyze', ctaId: 'districts', destination: 'stats_barrios', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-surface-block ui-surface-block-interactive block">
-            <p className="mt-2 text-base font-black text-[var(--foreground)]">Barrios de Zaragoza</p>
+            <p className="mt-2 text-base font-black text-[var(--foreground)]">Barrios de {getCityName()}</p>
             <p className="mt-1 text-[11px] text-[var(--muted)]">Compara actividad y disponibilidad por zona.</p>
           </TrackedLink>
           <TrackedLink href={appRoutes.statsHorarios()} ctaEvent={{ source: 'stats_hub_analyze', ctaId: 'horarios', destination: 'stats_horarios', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-surface-block ui-surface-block-interactive block">

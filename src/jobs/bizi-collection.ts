@@ -28,6 +28,7 @@ import {
   updateExecutionContext,
 } from '@/lib/request-context';
 import { createCollectionPipeline, type CollectionPipelineResult } from '@/lib/collection-pipeline';
+import { getGbfsDiscoveryUrl } from '@/lib/instance-config';
 import { defineCronJob } from './cron-job';
 
 /**
@@ -65,7 +66,6 @@ type RunCollectionOptions = {
 const COLLECTION_LOCK_TTL_MS = 10 * 60 * 1000;
 const COLLECTION_LOCK_NAME = 'gbfs-collection';
 const COLLECTION_CRON_SCHEDULE = '*/2 * * * *';
-const DEFAULT_GBFS_SOURCE_URL = 'https://zaragoza.publicbikesystem.net/customer/gbfs/v2/gbfs.json';
 
 // Job state tracking
 const jobState: JobState = {
@@ -93,8 +93,7 @@ async function executeCollection(
 ): Promise<CollectionResult> {
   const startTime = Date.now();
   const collectionId = `col-${Date.now()}-${randomUUID().slice(0, 8)}`;
-  const sourceUrl =
-    process.env.GBFS_URL ?? process.env.GBFS_DISCOVERY_URL ?? DEFAULT_GBFS_SOURCE_URL;
+  const sourceUrl = getGbfsDiscoveryUrl();
 
   updateExecutionContext({
     requestId,

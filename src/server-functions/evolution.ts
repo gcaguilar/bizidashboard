@@ -9,7 +9,7 @@ import {
 } from '@/lib/evolution-model';
 import { loadEvolutionMeta, loadEvolutionSeries, type EvolutionMeta } from '@/lib/evolution-series';
 import { appRoutes, toAbsoluteRouteUrl } from '@/lib/routes';
-import { getSiteUrl, SITE_NAME } from '@/lib/site';
+import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { captureExceptionWithContext } from '@/lib/sentry-reporting';
 import { isValidMonthKey } from '@/lib/months';
 import { inputValidator } from '@/server-functions/input-validator';
@@ -93,25 +93,25 @@ export const getEvolutionPageData = createServerFn({ method: 'GET' })
         buildBreadcrumbStructuredData(breadcrumbs),
         {
           '@type': 'WebPage',
-          name: 'Evolución de la red Bizi Zaragoza',
+          name: `Evolución de la red ${getSystemName()} ${getCityName()}`,
           description:
-            'Timelapse interactivo de la red Bizi Zaragoza: disponibilidad, ocupación y rotación estimada de cada estación día a día.',
+            `Timelapse interactivo de la red de ${getSystemName()} ${getCityName()}: disponibilidad, ocupación y rotación estimada de cada estación día a día.`,
           url: toAbsoluteRouteUrl(canonicalPath),
           dateModified: meta.generatedAt,
-          isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: siteUrl },
+          isPartOf: { '@type': 'WebSite', name: getBrandName(), url: siteUrl },
         },
         ...(meta.firstDay && meta.lastDay
           ? [
               {
                 '@type': 'Dataset',
-                name: 'Evolución diaria por estación de Bizi Zaragoza',
+                name: `Evolución diaria por estación de ${getSystemName()} ${getCityName()}`,
                 description:
-                  'Agregados diarios por estación derivados de los snapshots públicos de Bizi Zaragoza.',
+                  `Agregados diarios por estación derivados de los snapshots públicos de ${getSystemName()} ${getCityName()}.`,
                 url: toAbsoluteRouteUrl(canonicalPath),
                 temporalCoverage: `${meta.firstDay}/${meta.lastDay}`,
                 spatialCoverage: {
                   '@type': 'Place',
-                  name: 'Zaragoza, España',
+                  name: `${getCityName()}, España`,
                 },
                 distribution: [
                   {

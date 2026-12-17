@@ -1,3 +1,4 @@
+import { getInstanceConfig } from '@/lib/instance-config';
 export const BICIRADAR_BANNER_DISMISSED_STORAGE_KEY = 'bizidashboard-beta-banner-dismissed';
 export const BICIRADAR_WELCOME_MODAL_DISMISSED_STORAGE_KEY =
   'bizidashboard-biciradar-welcome-dismissed';
@@ -5,7 +6,6 @@ export const FEEDBACK_BANNER_DISMISSED_STORAGE_KEY = 'bizidashboard-feedback-ban
 export const FEEDBACK_MODAL_LAST_DISMISSED_VISIT_STORAGE_KEY =
   'bizidashboard-feedback-modal-last-dismissed-visit';
 export const FEEDBACK_VISIT_COUNT_STORAGE_KEY = 'bizidashboard-feedback-visit-count';
-export const DEFAULT_FEEDBACK_URL = 'https://tally.so/r/ZjRAXz';
 export const FEEDBACK_MODAL_FIRST_ELIGIBLE_VISIT = 2;
 export const FEEDBACK_MODAL_REAPPEAR_INTERVAL = 5;
 
@@ -201,10 +201,19 @@ export function markFeedbackModalSeenForCurrentVisit(): void {
 }
 
 export function getFeedbackUrl(): string | null {
-  const feedbackUrl =
+  const configured =
+    (typeof process !== 'undefined' && process.env.FEEDBACK_URL?.trim()) ||
     import.meta.env.VITE_FEEDBACK_URL?.trim() ||
     (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_FEEDBACK_URL?.trim());
-  return feedbackUrl || DEFAULT_FEEDBACK_URL;
+  if (configured) {
+    return configured;
+  }
+  try {
+    const instance = getInstanceConfig();
+    return instance.features.feedback ? instance.links.feedbackUrl : null;
+  } catch {
+    return null;
+  }
 }
 
 export function isFeedbackEnabled(): boolean {

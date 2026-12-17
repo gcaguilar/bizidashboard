@@ -99,6 +99,7 @@ describe('feedback entry points', () => {
 
   it('renders the dashboard feedback CTA as an in-app dialog trigger on every viewport', () => {
     vi.stubEnv('NEXT_PUBLIC_FEEDBACK_URL', '');
+    vi.stubEnv('FEEDBACK_URL', 'https://tally.so/r/ZjRAXz');
 
     const html = renderNode(<DashboardHeader {...dashboardHeaderProps} />);
 
@@ -110,6 +111,7 @@ describe('feedback entry points', () => {
 
   it('exposes explicit feedback copy in the help support block', () => {
     vi.stubEnv('NEXT_PUBLIC_FEEDBACK_URL', '');
+    vi.stubEnv('FEEDBACK_URL', 'https://tally.so/r/ZjRAXz');
 
     const html = renderNode(
       <HelpCenterClient

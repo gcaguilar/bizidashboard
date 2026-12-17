@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { buildSeoHead } from '@/lib/seo-head'
 import { fetchSeoLandingData } from '@/server-functions/seo-landing';
 import { PageShell } from '@/components/layout/page-shell';
@@ -23,7 +24,7 @@ export const Route = createFileRoute('/estadisticas/redistribucion')({
   loader: () => fetchSeoLandingData({ data: { slug: 'redistribucion' } }),
   head: ({ loaderData }) =>
     buildSeoHead({
-      title: 'Redistribución Bizi Zaragoza - DatosBizi',
+      title: `Redistribución ${getSystemName()} ${getCityName()} - ${getBrandName()}`,
       description: 'Consulta qué estaciones muestran falta o exceso de bicis y dónde conviene revisar el equilibrio de la red.',
       path: appRoutes.statsRedistribucion(),
       robots: loaderData?.indexability.indexable ? undefined : 'noindex, follow',

@@ -1,25 +1,37 @@
-export const TIMEZONE = "Europe/Madrid";
+import { getInstanceTimezone } from './instance-config';
 
-const OFFSET_CET_MINUTES = 60;
-const OFFSET_CEST_MINUTES = 120;
+export const TIMEZONE = getInstanceTimezone();
 
-const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: TIMEZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
+function makeDateTimeFormatter(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+}
 
-const offsetFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: TIMEZONE,
-  timeZoneName: "shortOffset",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+function makeOffsetFormatter(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    timeZoneName: "shortOffset",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function makeShortNameFormatter(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    timeZoneName: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 type NullableDate = Date | null | undefined;
 
@@ -53,14 +65,11 @@ const parseOffsetMinutes = (value: string): number => {
   return sign * (hours * 60 + minutes);
 };
 
-const getEuropeMadridParts = (date: Date): Intl.DateTimeFormatPart[] =>
-  dateTimeFormatter.formatToParts(date);
-
 const getPart = (parts: Intl.DateTimeFormatPart[], type: string): string =>
   parts.find((part) => part.type === type)?.value ?? "";
 
-const formatDateTime = (date: Date): string => {
-  const parts = getEuropeMadridParts(date);
+const formatDateTime = (date: Date, timeZone: string): string => {
+  const parts = makeDateTimeFormatter(timeZone).formatToParts(date);
   const year = getPart(parts, "year");
   const month = getPart(parts, "month");
   const day = getPart(parts, "day");
@@ -75,23 +84,44 @@ const formatDateTime = (date: Date): string => {
   return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
 };
 
-const getOffsetFromFormatter = (date: Date): number => {
-  const parts = offsetFormatter.formatToParts(date);
+const getOffsetFromFormatter = (date: Date, timeZone: string): number => {
+  const parts = makeOffsetFormatter(timeZone).formatToParts(date);
   const tzName = getPart(parts, "timeZoneName");
   return parseOffsetMinutes(tzName);
 };
 
-const getAbbreviation = (offsetMinutes: number): string => {
-  if (offsetMinutes === OFFSET_CET_MINUTES) {
-    return "CET";
-  }
-
-  if (offsetMinutes === OFFSET_CEST_MINUTES) {
-    return "CEST";
-  }
-
-  return "";
+const getShortName = (date: Date, timeZone: string): string => {
+  const parts = makeShortNameFormatter(timeZone).formatToParts(date);
+  return getPart(parts, "timeZoneName");
 };
+
+export function getTimezoneOffset(date: NullableDate, timeZone: string = getInstanceTimezone()): number {
+  if (!date || !isValidDate(date)) {
+    return Number.NaN;
+  }
+
+  return getOffsetFromFormatter(date, timeZone);
+}
+
+export function getEuropeMadridOffset(
+  date: NullableDate,
+  timeZone: string = getInstanceTimezone()
+): number {
+  return getTimezoneOffset(date, timeZone);
+}
+
+export function isDST(date: NullableDate, timeZone: string = getInstanceTimezone()): boolean {
+  if (!date || !isValidDate(date)) {
+    return false;
+  }
+
+  const year = date.getUTCFullYear();
+  const januaryOffset = getOffsetFromFormatter(new Date(Date.UTC(year, 0, 1)), timeZone);
+  const julyOffset = getOffsetFromFormatter(new Date(Date.UTC(year, 6, 1)), timeZone);
+  const standardOffset = Math.min(januaryOffset, julyOffset);
+
+  return getTimezoneOffset(date, timeZone) > standardOffset;
+}
 
 export function toUTC(date: NullableDate): Date {
   if (!date || !isValidDate(date)) {
@@ -101,15 +131,18 @@ export function toUTC(date: NullableDate): Date {
   return new Date(date.toISOString());
 }
 
-export function toEuropeMadrid(date: NullableDate): string {
+export function toZonedDateTime(
+  date: NullableDate,
+  timeZone: string = getInstanceTimezone()
+): string {
   if (!date || !isValidDate(date)) {
     return "Invalid date";
   }
 
-  const offsetMinutes = getEuropeMadridOffset(date);
+  const offsetMinutes = getTimezoneOffset(date, timeZone);
   const offset = formatOffset(offsetMinutes);
-  const abbreviation = getAbbreviation(offsetMinutes);
-  const formatted = formatDateTime(date);
+  const abbreviation = getShortName(date, timeZone);
+  const formatted = formatDateTime(date, timeZone);
 
   if (!formatted) {
     return "Invalid date";
@@ -121,14 +154,9 @@ export function toEuropeMadrid(date: NullableDate): string {
   return `${formatted}${zoneSuffix}${offsetSuffix}`.trim();
 }
 
-export function getEuropeMadridOffset(date: NullableDate): number {
-  if (!date || !isValidDate(date)) {
-    return Number.NaN;
-  }
-
-  return getOffsetFromFormatter(date);
-}
-
-export function isDST(date: NullableDate): boolean {
-  return getEuropeMadridOffset(date) === OFFSET_CEST_MINUTES;
+export function toEuropeMadrid(
+  date: NullableDate,
+  timeZone: string = getInstanceTimezone()
+): string {
+  return toZonedDateTime(date, timeZone);
 }

@@ -4,8 +4,13 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { buildCtaClickEvent, buildWorkflowEvent, trackEvent } from '@/lib/analytics';
+import { getInstanceConfig } from '@/lib/instance-config';
 
-export const MCP_SERVER_URL = 'https://mcp.datosbizi.com/mcp';
+function configuredMcpServerUrl(): string {
+  return getInstanceConfig().links.mcpServerUrl ?? '';
+}
+
+export const MCP_SERVER_URL = configuredMcpServerUrl();
 export const MCP_CLIENT_ID = 'K2oblTaeUOJrP7mH6z97BSj0J2qcHaFX';
 export const MCP_SCOPES = ['read:dashboard', 'read:exports'] as const;
 export const MCP_CALLBACK_URLS = [
@@ -13,8 +18,8 @@ export const MCP_CALLBACK_URLS = [
   'https://chatgpt.com/connector_platform_oauth_redirect',
 ] as const;
 export const CHATGPT_PLUGINS_URL = 'https://chatgpt.com/plugins';
-export const CLAUDE_CODE_COMMAND = `claude mcp add --transport http bizidashboard ${MCP_SERVER_URL}`;
-export const CLAUDE_CONNECTOR_URL = `https://claude.ai/customize/connectors?connectorName=BiziDashboard&connectorUrl=${encodeURIComponent(MCP_SERVER_URL)}&modal=add-custom-connector`;
+export const CLAUDE_CODE_COMMAND = `claude mcp add --transport http ${getInstanceConfig().brandName.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'bizidashboard'} ${configuredMcpServerUrl()}`;
+export const CLAUDE_CONNECTOR_URL = `https://claude.ai/customize/connectors?connectorName=${encodeURIComponent(getInstanceConfig().brandName)}&connectorUrl=${encodeURIComponent(configuredMcpServerUrl())}&modal=add-custom-connector`;
 
 type Notice =
   | { kind: 'success'; text: string }
@@ -54,7 +59,7 @@ async function copyText(value: string): Promise<boolean> {
 
 /** Copies the public endpoint, including browsers without navigator.clipboard. */
 export async function copyMcpServerUrl(): Promise<boolean> {
-  return copyText(MCP_SERVER_URL);
+  return copyText(configuredMcpServerUrl());
 }
 
 /** Copies the public OAuth client ID. */
@@ -83,19 +88,19 @@ const INSTALL_STEPS = {
     'Abre Claude y ve a Personalizar → Conectores.',
     'Pulsa «Añadir conector personalizado».',
     'Pega la dirección de arriba y pulsa Continuar.',
-    'Pulsa Conectar, inicia sesión con tu cuenta de DatosBizi y acepta el permiso.',
+    'Pulsa Conectar, inicia sesión con tu cuenta del servicio y acepta el permiso.',
   ],
   chatgpt: [
     'Abre chatgpt.com/plugins y pulsa para añadir un servidor MCP personalizado.',
     `Escribe un nombre (por ejemplo, BiziDashboard) y, en Conexión, deja «URL del servidor» y pega ${MCP_SERVER_URL}.`,
     'En Autenticación deja OAuth.',
     'Marca «Lo entiendo y quiero continuar» y pulsa «Crear como complemento».',
-    'Inicia sesión con tu cuenta de DatosBizi y acepta el permiso.',
+    'Inicia sesión con tu cuenta del servicio y acepta el permiso.',
   ],
   claudeCode: [
     'Pega este comando en tu terminal.',
     'Abre Claude Code, escribe /mcp, elige bizidashboard y pulsa Autenticar.',
-    'Inicia sesión con tu cuenta de DatosBizi y acepta el permiso.',
+    'Inicia sesión con tu cuenta del servicio y acepta el permiso.',
   ],
 } as const;
 
@@ -106,11 +111,11 @@ const TROUBLESHOOTING = [
   },
   {
     problem: '«Unknown client» o error 400',
-    fix: 'Tu asistente todavía no está dado de alta en DatosBizi. Escribe a soporte.',
+    fix: 'Tu asistente todavía no está dado de alta en el servicio. Escribe a soporte.',
   },
   {
     problem: 'Conecta, pero no devuelve datos',
-    fix: 'Tu cuenta aún no tiene acceso a esos datos. Pídeselo a tu administrador de DatosBizi.',
+    fix: 'Tu cuenta aún no tiene acceso a esos datos. Pídeselo a tu administrador del servicio.',
   },
 ] as const;
 
@@ -201,7 +206,7 @@ export function McpInstallGuide() {
               Lo único que necesitas es esta dirección
             </h3>
             <p className="text-sm leading-6 text-[var(--muted)]">
-              Tu asistente se encarga del resto y tú solo inicias sesión con tu cuenta de DatosBizi.
+              Tu asistente se encarga del resto y tú solo inicias sesión con tu cuenta del servicio.
             </p>
           </div>
 
@@ -230,7 +235,7 @@ export function McpInstallGuide() {
             <p className="stat-label">Conector</p>
             <h3 id="claude-title" className="text-xl font-black text-[var(--foreground)]">Claude</h3>
             <p className="text-sm leading-6 text-[var(--muted)]">
-              Añade DatosBizi como conector personalizado y consulta el estado de Bizi desde Claude.
+              Añadel servicio como conector personalizado y consulta el estado de Bizi desde Claude.
             </p>
             <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-[var(--muted)]">
               {INSTALL_STEPS.claude.map((step) => <li key={step}>{step}</li>)}
@@ -292,7 +297,7 @@ export function McpInstallGuide() {
                 </code>
               </li>
               <li>Abre Claude Code, escribe /mcp, elige bizidashboard y pulsa Autenticar.</li>
-              <li>Inicia sesión con tu cuenta de DatosBizi y acepta el permiso.</li>
+              <li>Inicia sesión con tu cuenta del servicio y acepta el permiso.</li>
             </ol>
             <Button
               variant="outline"
@@ -346,7 +351,7 @@ export function McpInstallGuide() {
           ))}
         </dl>
         <p className="text-sm leading-6 text-[var(--muted)]">
-          Cualquier otro problema: contacta con soporte de DatosBizi. Nunca compartas tu contraseña con nadie.
+          Cualquier otro problema: contacta con soporte del servicio. Nunca compartas tu contraseña con nadie.
         </p>
       </section>
 
@@ -356,7 +361,7 @@ export function McpInstallGuide() {
           <h2 id="connection-title" className="mt-1 text-2xl font-black text-[var(--foreground)]">Tu cuenta está segura</h2>
         </div>
         <p className="text-sm leading-6 text-[var(--muted)]">
-          Tu asistente nunca ve tu contraseña. El inicio de sesión se hace en la ventana segura de DatosBizi y puedes quitar el acceso cuando quieras desde la configuración del conector.
+          Tu asistente nunca ve tu contraseña. El inicio de sesión se hace en la ventana segura del servicio y puedes quitar el acceso cuando quieras desde la configuración del conector.
         </p>
       </section>
 

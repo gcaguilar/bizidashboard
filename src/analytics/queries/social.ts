@@ -9,7 +9,7 @@
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db';
 import { getCompletedWeeksRange } from '@/lib/social/data';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 
 import { sumDemand } from './demand-sql';
 import { localHour } from './local-time-sql';
@@ -21,7 +21,7 @@ const DEFAULT_FRICTION_WEEKS = 2;
 
 /** `EXTRACT(ISODOW ...)` local: 1 = lunes ... 7 = domingo. */
 function localIsoDow(column = 'bucketStart'): Prisma.Sql {
-  return Prisma.sql`EXTRACT(ISODOW FROM ((${Prisma.raw(`"${column}"`)} AT TIME ZONE 'UTC') AT TIME ZONE ${TIMEZONE}::text))::int`;
+  return Prisma.sql`EXTRACT(ISODOW FROM ((${Prisma.raw(`"${column}"`)} AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text))::int`;
 }
 
 function toIsoString(value: unknown): string {

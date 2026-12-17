@@ -3,7 +3,7 @@ import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { getMonthBounds, isValidMonthKey } from '@/lib/months';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 import { coalesceSumDemand } from './demand-sql';
 import { toSerializableNumber } from './serialize';
 
@@ -74,17 +74,17 @@ export async function getMonthlyStationMetrics(monthKey: string): Promise<Monthl
       COUNT(*) FILTER (WHERE "bikesAvg" <= 1) AS "emptyHours",
       COUNT(*) FILTER (WHERE "anchorsAvg" <= 1) AS "fullHours",
       COUNT(*) AS "totalHours",
-      COUNT(DISTINCT ((("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${TIMEZONE}::text)::date)) AS "activeDays",
+      COUNT(DISTINCT ((("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::date)) AS "activeDays",
       COUNT(*) FILTER (
-        WHERE EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${TIMEZONE}::text)::int BETWEEN 7 AND 9
+        WHERE EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::int BETWEEN 7 AND 9
           AND "bikesAvg" <= 1
       ) AS "morningEmptyHours",
       COUNT(*) FILTER (
-        WHERE EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${TIMEZONE}::text)::int BETWEEN 7 AND 9
+        WHERE EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::int BETWEEN 7 AND 9
           AND "anchorsAvg" <= 1
       ) AS "morningFullHours",
       COUNT(*) FILTER (
-        WHERE EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${TIMEZONE}::text)::int BETWEEN 7 AND 9
+        WHERE EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::int BETWEEN 7 AND 9
       ) AS "morningHours"
     FROM "HourlyStationStat"
     WHERE "bucketStart" >= ${start}::timestamp
@@ -453,8 +453,8 @@ export async function getMonthlyNetworkHeatmap(monthKey: string): Promise<Monthl
     Array<{ dayOfWeek: unknown; hour: unknown; occupancyAvg: unknown; sampleCount: unknown }>
   >`
     SELECT
-      EXTRACT(DOW FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${TIMEZONE}::text)::int AS "dayOfWeek",
-      EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${TIMEZONE}::text)::int AS hour,
+      EXTRACT(DOW FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::int AS "dayOfWeek",
+      EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::int AS hour,
       COALESCE(AVG("occupancyAvg"), 0) AS "occupancyAvg",
       COALESCE(SUM("sampleCount"), 0) AS "sampleCount"
     FROM "HourlyStationStat"

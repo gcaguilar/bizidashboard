@@ -7,7 +7,7 @@ import { ShareButton } from '@/app/_components/ShareButton'
 import { buildBreadcrumbStructuredData } from '@/lib/breadcrumbs'
 import { formatHourRange, formatPercent } from '@/lib/format'
 import { appRoutes } from '@/lib/routes'
-import { getSiteUrl, DEFAULT_SOCIAL_IMAGE_HEIGHT, DEFAULT_SOCIAL_IMAGE_WIDTH } from '@/lib/site'
+import { getSiteUrl, getBrandName, DEFAULT_SOCIAL_IMAGE_HEIGHT, DEFAULT_SOCIAL_IMAGE_WIDTH } from '@/lib/site'
 import { getPublicStationPageData } from '@/server-functions/seo-details'
 import { PageShell } from '@/components/layout/page-shell'
 import { StationFavoriteButton } from '@/components/StationFavoriteButton'
@@ -68,7 +68,7 @@ export const Route = createFileRoute('/estadisticas/estaciones/$stationId')({
         { property: 'og:title', content: title },
         { property: 'og:description', content: description },
         { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: 'DatosBizi' },
+        { property: 'og:site_name', content: getBrandName() },
         ...buildOgLocaleMeta(stationPath, locale),
         { property: 'og:url', content: stationUrl },
         { property: 'og:image', content: stationOgImage },

@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { getInstanceConfig } from '@/lib/instance-config';
 import { consentMessages } from './consent';
 import { homeMessages } from './home';
 import { methodologyMessages } from './methodology';
@@ -49,10 +50,24 @@ function interpolate(template: string, params?: MessageParams): string {
   );
 }
 
+function defaultMessageParams(): MessageParams {
+  try {
+    const config = getInstanceConfig();
+    return {
+      brand: config.brandName,
+      city: config.cityName,
+      system: config.systemName,
+      sourceUrl: config.gbfsDiscoveryUrl,
+    };
+  } catch {
+    return { brand: 'BiciDashboard', city: 'Zaragoza', system: 'bici pública', sourceUrl: '' };
+  }
+}
+
 /** Translates `key`; a missing English entry falls back to Spanish. */
 export function translate(locale: Locale, key: MessageKey, params?: MessageParams): string {
   const template = CATALOGS[locale][key] ?? spanish[key];
-  return interpolate(template, params);
+  return interpolate(template, { ...defaultMessageParams(), ...params });
 }
 
 export type Translator = (key: MessageKey, params?: MessageParams) => string;

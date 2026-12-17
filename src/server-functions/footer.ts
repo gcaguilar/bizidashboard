@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { resolvePostHogRuntimeConfig, type PostHogRuntimeConfig } from '@/lib/analytics'
+import { getPublicInstanceConfig, type PublicInstanceConfig } from '@/lib/instance-config'
 
 export type FooterVersionInfo = {
   gitSha: string
@@ -10,6 +11,7 @@ export type FooterVersionInfo = {
 export type FooterData = {
   version: FooterVersionInfo | null
   posthog: PostHogRuntimeConfig | null
+  instance: PublicInstanceConfig
 }
 
 let cachedGitSha: string | null = null
@@ -41,5 +43,6 @@ export const getFooterData = createServerFn({ method: 'GET' }).handler(async ():
   return {
     version,
     posthog: resolvePostHogRuntimeConfig(process.env),
+    instance: getPublicInstanceConfig(),
   }
 })

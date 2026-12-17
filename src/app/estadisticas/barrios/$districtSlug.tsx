@@ -6,7 +6,7 @@ import { TrackedLink } from '@/app/_components/TrackedLink';
 import { buildBreadcrumbStructuredData, createDistrictBreadcrumb } from '@/lib/breadcrumbs'
 import { formatDecimal } from '@/lib/format'
 import { appRoutes } from '@/lib/routes'
-import { getSiteUrl, DEFAULT_SOCIAL_IMAGE_HEIGHT, DEFAULT_SOCIAL_IMAGE_PATH, DEFAULT_SOCIAL_IMAGE_WIDTH } from '@/lib/site'
+import { getSiteUrl, getBrandName, getCityName, getSystemName, DEFAULT_SOCIAL_IMAGE_HEIGHT, DEFAULT_SOCIAL_IMAGE_PATH, DEFAULT_SOCIAL_IMAGE_WIDTH } from '@/lib/site'
 import { buildItemListStructuredData, toJsonLdScript } from '@/lib/structured-data'
 import { getPublicDistrictPageData } from '@/server-functions/seo-details'
 import { PageShell } from '@/components/layout/page-shell'
@@ -24,8 +24,8 @@ export const Route = createFileRoute('/estadisticas/barrios/$districtSlug')({
     const districtPath = appRoutes.districtDetail(slug)
     const readableSlug = slug.replace(/-/g, ' ')
     const districtName = loaderData?.district?.name ?? readableSlug
-    const title = `Bizi en ${districtName}, Zaragoza | DatosBizi`
-    const description = `Consulta estaciones, bicis disponibles y actividad de Bizi en ${districtName}, Zaragoza.`
+    const title = `${getSystemName()} en ${districtName}, ${getCityName()} | ${getBrandName()}`
+    const description = `Consulta estaciones, bicis disponibles y actividad de ${getSystemName()} en ${districtName}, ${getCityName()}.`
     return {
       meta: [
         { title },
@@ -35,7 +35,7 @@ export const Route = createFileRoute('/estadisticas/barrios/$districtSlug')({
         { property: 'og:title', content: title },
         { property: 'og:description', content: description },
         { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: 'DatosBizi' },
+        { property: 'og:site_name', content: getBrandName() },
         { property: 'og:locale', content: 'es_ES' },
         { property: 'og:url', content: `${getSiteUrl()}${districtPath}` },
         { property: 'og:image', content: `${getSiteUrl()}${DEFAULT_SOCIAL_IMAGE_PATH}` },
@@ -113,7 +113,7 @@ function DistrictPage() {
       {
         '@type': 'WebPage',
         name: `${district.name}: uso de Bizi, estaciones y actividad en Zaragoza`,
-    description: `Analiza el uso de Bizi en ${district.name}, descubre sus estaciones más activas y compara la actividad del barrio con Zaragoza.`,
+    description: `Analiza el uso de ${getSystemName()} en ${district.name}, descubre sus estaciones más activas y compara la actividad del barrio con ${getCityName()}.`,
         url: `${siteUrl}/estadisticas/barrios/${district.slug}`,
         inLanguage: 'es',
       },
@@ -144,7 +144,7 @@ function DistrictPage() {
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Ficha pública de barrio</p>
         <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">Bizi en {district.name}</h1>
         <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          Mira cuántas estaciones, bicis y huecos hay en el barrio y compáralo con el resto de Zaragoza.
+          Mira cuántas estaciones, bicis y huecos hay en el barrio y compáralo con el resto de {getCityName()}.
         </p>
       </header>
       <section className="grid gap-4 md:grid-cols-4">

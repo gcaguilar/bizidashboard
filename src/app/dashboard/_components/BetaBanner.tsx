@@ -17,6 +17,7 @@ import {
   type FeedbackBannerState,
   type FeedbackModalState,
 } from '@/lib/feedback';
+import { useInstanceConfig } from '@/lib/instance-context';
 import {
   buildCtaClickEvent,
   buildPanelCloseEvent,
@@ -243,6 +244,7 @@ function renderBiciRadarBanner(onOpen: () => void, onDismiss: () => void) {
 }
 
 export function BetaBanner() {
+  const instance = useInstanceConfig();
   const pathname = useLocation().pathname;
   const routeKey = resolveRouteKeyFromPathname(pathname);
   const [{ variant, visitCount }] = useState(getInitialBannerState);
@@ -392,10 +394,16 @@ export function BetaBanner() {
     };
   }, [feedbackModalOpen, welcomeModalOpen, closeFeedbackModal, closeWelcomeModal]);
 
+  const showBiciRadar = instance.features.biciradarPromo;
+  const showFeedback = instance.features.feedback && Boolean(instance.links.feedbackUrl);
+  const showWelcomeModal = welcomeModalOpen && showBiciRadar;
+  const showFeedbackModal = !showWelcomeModal && feedbackModalOpen && showFeedback;
+  const showBanner = bannerVariant !== 'hidden' && (bannerVariant === 'biciradar' ? showBiciRadar : showFeedback);
+
   return (
     <>
-      {welcomeModalOpen ? <WelcomeModal onOpen={openBiciRadarFromModal} onClose={closeWelcomeModal} /> : null}
-      {!welcomeModalOpen && feedbackModalOpen ? (
+      {showWelcomeModal ? <WelcomeModal onOpen={openBiciRadarFromModal} onClose={closeWelcomeModal} /> : null}
+      {showFeedbackModal ? (
         <FeedbackDialog
           open
           onOpenChange={(nextOpen) => {
@@ -408,7 +416,7 @@ export function BetaBanner() {
         />
       ) : null}
 
-      {bannerVariant !== 'hidden' ? (
+      {showBanner ? (
         <div className="mb-2 w-full animate-[fadeSlideIn_0.3s_ease-out]">
           {bannerVariant === 'biciradar' ? (
             renderBiciRadarBanner(openBiciRadarFromBanner, dismissBanner)

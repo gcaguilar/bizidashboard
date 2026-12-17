@@ -1,3 +1,5 @@
+import { getInstanceConfig, type ServiceCalendarConfig } from '@/lib/instance-config';
+
 export type ServiceCauseKind = 'holiday' | 'event' | 'strike' | 'works' | 'weather';
 
 export type ServiceCause = {
@@ -17,28 +19,6 @@ type CuratedServiceEvent = {
   kind: ServiceCauseKind;
   label: string;
 };
-
-const FIXED_HOLIDAYS: ReadonlyArray<{ month: number; day: number; label: string }> = [
-  { month: 1, day: 1, label: 'Año Nuevo' },
-  { month: 1, day: 6, label: 'Día de Reyes' },
-  { month: 5, day: 1, label: 'Día del Trabajo' },
-  { month: 8, day: 15, label: 'Asunción de la Virgen' },
-  { month: 10, day: 12, label: 'Fiesta Nacional y del Pilar' },
-  { month: 11, day: 1, label: 'Todos los Santos' },
-  { month: 12, day: 6, label: 'Día de la Constitución' },
-  { month: 12, day: 8, label: 'Inmaculada Concepción' },
-  { month: 12, day: 25, label: 'Navidad' },
-];
-
-/**
- * Eventos conocidos que condicionan el uso del servicio (huelgas, obras o
- * episodios de meteo adversa). Lista curada y mantenible: añade aquí un rango
- * de fechas cuando se confirme un evento. Se comprueba antes que los festivos.
- */
-const CURATED_SERVICE_EVENTS: ReadonlyArray<CuratedServiceEvent> = [
-  // Ejemplo:
-  // { from: '2026-05-12', to: '2026-05-14', kind: 'strike', label: 'Huelga de transporte urbano' },
-];
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -101,8 +81,8 @@ function getEasterSunday(year: number): Date {
   return new Date(Date.UTC(year, month - 1, day));
 }
 
-function findCuratedCause(dateKey: string): CuratedServiceEvent | null {
-  for (const event of CURATED_SERVICE_EVENTS) {
+function findCuratedCause(dateKey: string, events: readonly CuratedServiceEvent[]): CuratedServiceEvent | null {
+  for (const event of events) {
     const to = event.to ?? event.from;
 
     if (dateKey >= event.from && dateKey <= to) {
@@ -113,30 +93,28 @@ function findCuratedCause(dateKey: string): CuratedServiceEvent | null {
   return null;
 }
 
-export function getServiceCause(dateKey: string): ServiceCause | null {
+export function getServiceCause(
+  dateKey: string,
+  calendar: ServiceCalendarConfig = getInstanceConfig().serviceCalendar
+): ServiceCause | null {
   const parsed = parseDateKey(dateKey);
 
   if (!parsed) {
     return null;
   }
 
-  const curated = findCuratedCause(dateKey);
+  const curated = findCuratedCause(dateKey, calendar.events);
 
   if (curated) {
     return { kind: curated.kind, label: curated.label };
   }
 
-  const fixed = FIXED_HOLIDAYS.find(
+  const fixed = calendar.holidays.find(
     (holiday) => holiday.month === parsed.month && holiday.day === parsed.day
   );
 
   if (fixed) {
     return { kind: 'holiday', label: fixed.label };
-  }
-
-  // Semana grande de Zaragoza: afluencia muy superior a la habitual.
-  if (parsed.month === 10 && parsed.day >= 10 && parsed.day <= 13) {
-    return { kind: 'event', label: 'Fiestas del Pilar' };
   }
 
   const easter = getEasterSunday(parsed.year);

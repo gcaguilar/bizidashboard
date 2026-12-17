@@ -6,6 +6,7 @@ import { PUBLIC_SEARCHABLE_PAGE_ITEMS } from '@/lib/public-navigation';
 import { appRoutes } from '@/lib/routes';
 import { getDistrictSeoRows } from '@/lib/seo-districts';
 import { getSeoPageConfig, PRIMARY_SEO_PAGE_SLUGS } from '@/lib/seo-pages';
+import { getCityName, getSystemName } from '@/lib/site';
 
 type GlobalSearchGroupId = 'stations' | 'districts' | 'reports' | 'pages' | 'api';
 
@@ -189,7 +190,7 @@ const getGlobalSearchEntries = cache(async (): Promise<GlobalSearchEntry[]> => {
     {
       id: 'page:utility-landing',
       group: 'pages',
-      title: 'Mapa y estaciones Bizi Zaragoza en tiempo real',
+      title: `Mapa y estaciones de ${getSystemName()} ${getCityName()} en tiempo real`,
       description:
         'Landing de utilidad inmediata para revisar disponibilidad y abrir el mapa en vivo.',
       href: appRoutes.utilityLanding(),
@@ -199,7 +200,7 @@ const getGlobalSearchEntries = cache(async (): Promise<GlobalSearchEntry[]> => {
     {
       id: 'page:insights-landing',
       group: 'pages',
-      title: 'Estadísticas y ranking de Bizi Zaragoza',
+      title: `Estadísticas y ranking de ${getSystemName()} ${getCityName()}`,
       description:
         'Landing de descubrimiento para entrar por informes, rankings y barrios.',
       href: appRoutes.insightsLanding(),

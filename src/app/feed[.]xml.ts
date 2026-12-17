@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { fetchAvailableDataMonths } from '@/lib/api'
 import { formatMonthLabel } from '@/lib/months'
 import { appRoutes } from '@/lib/routes'
-import { getSiteUrl, SEO_SITE_DESCRIPTION, SEO_SITE_NAME } from '@/lib/site'
+import { getSiteUrl, getSeoDescription, getBrandName, getCityName, getSystemName } from '@/lib/site'
 
 function escapeXml(value: string): string {
   return value
@@ -20,6 +20,9 @@ function monthPubDate(month: string): string {
 
 export async function buildReportsFeed(): Promise<string> {
   const siteUrl = getSiteUrl()
+  const brand = getBrandName()
+  const city = getCityName()
+  const system = getSystemName()
   const response = await fetchAvailableDataMonths().catch(() => ({ months: [] as string[] }))
   const months = Array.from(new Set(response.months ?? []))
     .filter((month) => /^\d{4}-\d{2}$/.test(month))
@@ -32,12 +35,12 @@ export async function buildReportsFeed(): Promise<string> {
       const url = `${siteUrl}${appRoutes.reportMonth(month)}`
       return [
         '    <item>',
-        `      <title>Informe ${escapeXml(label)} de Bizi Zaragoza</title>`,
+        `      <title>Informe ${escapeXml(label)} de ${escapeXml(system)} ${escapeXml(city)}</title>`,
         `      <link>${escapeXml(url)}</link>`,
         `      <guid isPermaLink="true">${escapeXml(url)}</guid>`,
         `      <pubDate>${monthPubDate(month)}</pubDate>`,
         `      <description>${escapeXml(
-          `Informe mensual de Bizi Zaragoza para ${label}: resumen ejecutivo, evolución, barrios y problemas recurrentes.`
+          `Informe mensual de ${system} ${city} para ${label}: resumen ejecutivo, evolución, barrios y problemas recurrentes.`
         )}</description>`,
         '    </item>',
       ].join('\n')
@@ -48,9 +51,9 @@ export async function buildReportsFeed(): Promise<string> {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
     '  <channel>',
-    `    <title>${escapeXml(`${SEO_SITE_NAME} · Informes mensuales de Bizi Zaragoza`)}</title>`,
+    `    <title>${escapeXml(`${brand} · Informes mensuales de ${system} ${city}`)}</title>`,
     `    <link>${escapeXml(`${siteUrl}${appRoutes.reports()}`)}</link>`,
-    `    <description>${escapeXml(SEO_SITE_DESCRIPTION)}</description>`,
+    `    <description>${escapeXml(getSeoDescription())}</description>`,
     '    <language>es-ES</language>',
     `    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>`,
     `    <atom:link href="${escapeXml(`${siteUrl}${appRoutes.feed()}`)}" rel="self" type="application/rss+xml" />`,

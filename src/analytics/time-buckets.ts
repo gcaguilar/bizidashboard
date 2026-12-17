@@ -1,8 +1,8 @@
 import { DayType } from '@/analytics/types';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 
 const bucketFormatter = new Intl.DateTimeFormat('en-GB', {
-  timeZone: TIMEZONE,
+  timeZone: getInstanceTimezone(),
   weekday: 'short',
   hour: '2-digit',
   hourCycle: 'h23',

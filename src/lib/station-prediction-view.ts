@@ -10,7 +10,7 @@ import {
   type PredictionConfidenceLevel,
 } from '@/lib/station-prediction-copy';
 import { isBacktestReliable } from '@/lib/prediction-backtest';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 
 export type StationPredictionRow = {
   horizonMinutes: number;
@@ -34,7 +34,7 @@ export type StationPredictionView = {
 };
 
 const timeFormatter = new Intl.DateTimeFormat('es-ES', {
-  timeZone: TIMEZONE,
+  timeZone: getInstanceTimezone(),
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',

@@ -111,7 +111,7 @@ describe('seo navigation contract', () => {
     expect(source).toContain("'@type': 'AboutPage'");
     expect(source).toContain("publisher: { '@id': `${getSiteUrl()}/#organization` }");
     expect(source).toContain('buildBreadcrumbStructuredData(breadcrumbs)');
-    expect(source).toContain('Qué ofrece DatosBizi');
+    expect(source).toContain('Qué ofrece {brand}');
   });
 
   it('keeps the report archive labels correctly accented', () => {
@@ -196,9 +196,9 @@ describe('seo navigation contract', () => {
     const twitterImageAlt = head.meta.find((entry) => entry.name === 'twitter:image:alt');
 
     expect(ogImage?.content).toContain('/og-image.png');
-    expect(ogImageAlt?.content).toContain('Bizi Zaragoza');
+    expect(ogImageAlt?.content).toContain('Zaragoza');
     expect(twitterImage?.content).toContain('/og-image.png');
-    expect(twitterImageAlt?.content).toContain('Bizi Zaragoza');
+    expect(twitterImageAlt?.content).toContain('Zaragoza');
   });
 
   it('uses permanent redirects for legacy SEO aliases', () => {

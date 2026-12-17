@@ -21,6 +21,7 @@ import {
   type TextStyle,
 } from '@/lib/social/layout';
 import { escapeSvgText } from '@/lib/og-cards';
+import { getSocialCopyContext } from '@/lib/social/copy';
 import type {
   SocialBar,
   SocialCarousel,
@@ -434,7 +435,8 @@ function buildCardSvg(content: CardContent, spec: CardSpec): string {
 
   // Pie: el texto de la izquierda cede espacio a la marca de la derecha.
   const footerText = normalizeText(content.footer);
-  const brandWidth = measureTextWidth('datosbizi.com', {
+  const brandLabel = getSocialCopyContext().siteHost;
+  const brandWidth = measureTextWidth(brandLabel, {
     size: spec.footer.brandSize,
     weight: 900,
   });
@@ -454,7 +456,7 @@ function buildCardSvg(content: CardContent, spec: CardSpec): string {
       size: footerSize,
       fill: spec.muted,
     }),
-    textElement('datosbizi.com', {
+    textElement(brandLabel, {
       x: TEXT_RIGHT,
       y: spec.footer.textY,
       size: spec.footer.brandSize,
@@ -479,7 +481,7 @@ function buildCardSvg(content: CardContent, spec: CardSpec): string {
 export function buildStorySvg(story: SocialStory): string {
   return buildCardSvg(
     {
-      kicker: story.kicker ?? 'DatosBizi',
+      kicker: story.kicker ?? getSocialCopyContext().brandName,
       headline: story.headline,
       facts: story.facts,
       footer: story.footer,

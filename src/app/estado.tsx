@@ -8,7 +8,7 @@ import { TrackedLink } from '@/app/_components/TrackedLink';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import { formatMonthLabel } from '@/lib/months';
 import { appRoutes } from '@/lib/routes';
-import { getCityName } from '@/lib/site';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import {
   formatStatusDateTime,
   formatStatusNumber,
@@ -29,9 +29,9 @@ import { toJsonLdScript } from '@/lib/structured-data';
 export const Route = createFileRoute('/estado')({
   head: () =>
     buildSeoHead({
-      title: 'Cobertura y estado de datos de Bizi Zaragoza',
-      description: 'Comprueba si los datos de Bizi Zaragoza están frescos, qué cobertura tienen y si hay incidencias que afecten al mapa avanzado, la API o los informes.',
-      socialDescription: 'Comprueba si los datos de Bizi Zaragoza están frescos, qué cobertura tienen y si hay incidencias activas.',
+      title: `Cobertura y estado de datos de ${getBrandName()} · ${getCityName()}`,
+      description: `Comprueba si los datos de ${getSystemName()} ${getCityName()} están frescos, qué cobertura tienen y si hay incidencias que afecten al mapa avanzado, la API o los informes.`,
+      socialDescription: `Comprueba si los datos de ${getSystemName()} ${getCityName()} están frescos, qué cobertura tienen y si hay incidencias activas.`,
       path: appRoutes.status(),
     }),
   loader: () => getSystemStatusPageData(),

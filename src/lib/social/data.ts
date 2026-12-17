@@ -11,7 +11,7 @@ import { distanceMeters } from '@/lib/nearest-station';
 import { median } from '@/lib/stats';
 import { isValidMonthKey, previousMonthKey } from '@/lib/months';
 import { SOCIAL_FEATURE_THEMES } from '@/lib/social/types';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 import type {
   SocialDistrictDemandRow,
   SocialDistrictFrictionRow,
@@ -29,7 +29,7 @@ import type {
   SocialWeekRange,
 } from '@/lib/social/types';
 
-export const SOCIAL_TIMEZONE = TIMEZONE;
+export const SOCIAL_TIMEZONE = getInstanceTimezone();
 export const SOCIAL_ANOMALY_Z_THRESHOLD = 2.5;
 export const SOCIAL_ANOMALY_FALLBACK_RATIO = 0.35;
 export const SOCIAL_ANOMALY_MIN_SAMPLES = 3;
@@ -86,7 +86,7 @@ function readPart(parts: Intl.DateTimeFormatPart[], type: string): number {
 }
 
 /** Partes de calendario/reloj en la zona indicada. */
-export function getZonedParts(date: Date, timeZone: string = SOCIAL_TIMEZONE): ZonedDateParts {
+export function getZonedParts(date: Date, timeZone: string = getInstanceTimezone()): ZonedDateParts {
   const parts = getZonedFormatter(timeZone).formatToParts(date);
 
   return {
@@ -104,7 +104,7 @@ function pad2(value: number): string {
 }
 
 /** `YYYY-MM-DD` en la zona indicada (no en UTC). */
-export function toDateKey(date: Date, timeZone: string = SOCIAL_TIMEZONE): string {
+export function toDateKey(date: Date, timeZone: string = getInstanceTimezone()): string {
   const parts = getZonedParts(date, timeZone);
   return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
 }
@@ -159,7 +159,7 @@ export function zonedTimeToUtc(
   dateKey: string,
   hour: number,
   minute: number,
-  timeZone: string = SOCIAL_TIMEZONE
+  timeZone: string = getInstanceTimezone()
 ): Date {
   const date = parseDateKey(dateKey);
   const localMs = Date.UTC(
@@ -193,7 +193,7 @@ function getTimeZoneOffsetMs(date: Date, timeZone: string): number {
 /** Semana completa (lunes 00:00 a lunes siguiente 00:00) que contiene la fecha. */
 export function getWeekRange(
   dateKey: string,
-  timeZone: string = SOCIAL_TIMEZONE
+  timeZone: string = getInstanceTimezone()
 ): SocialWeekRange {
   const weekStart = startOfWeek(dateKey);
   const nextWeekStart = addDaysToDateKey(weekStart, 7);
@@ -209,7 +209,7 @@ export function getWeekRange(
 /** Ultima semana completa anterior a la que contiene `now`. */
 export function getPreviousWeekRange(
   now: Date,
-  timeZone: string = SOCIAL_TIMEZONE
+  timeZone: string = getInstanceTimezone()
 ): SocialWeekRange {
   const current = getWeekRange(toDateKey(now, timeZone), timeZone);
   return getWeekRange(addDaysToDateKey(current.weekStart, -7), timeZone);
@@ -219,7 +219,7 @@ export function getPreviousWeekRange(
 export function getCompletedWeeksRange(
   now: Date,
   weeks: number,
-  timeZone: string = SOCIAL_TIMEZONE
+  timeZone: string = getInstanceTimezone()
 ): SocialPeriodRange {
   const safeWeeks = Math.max(1, Math.trunc(weeks));
   const current = getWeekRange(toDateKey(now, timeZone), timeZone);
@@ -234,19 +234,19 @@ export function getCompletedWeeksRange(
 }
 
 /** `YYYY-MM` en la zona indicada. */
-export function getMonthKey(date: Date, timeZone: string = SOCIAL_TIMEZONE): string {
+export function getMonthKey(date: Date, timeZone: string = getInstanceTimezone()): string {
   const parts = getZonedParts(date, timeZone);
   return `${parts.year}-${pad2(parts.month)}`;
 }
 
-export function getPreviousMonthKey(date: Date, timeZone: string = SOCIAL_TIMEZONE): string {
+export function getPreviousMonthKey(date: Date, timeZone: string = getInstanceTimezone()): string {
   return previousMonthKey(getMonthKey(date, timeZone)) ?? '';
 }
 
 /** Rango del mes natural completo en la zona indicada. */
 export function getMonthRange(
   monthKey: string,
-  timeZone: string = SOCIAL_TIMEZONE
+  timeZone: string = getInstanceTimezone()
 ): SocialPeriodRange {
   if (!isValidMonthKey(monthKey)) {
     throw new Error(`Invalid social month key: ${monthKey}`);
@@ -269,7 +269,7 @@ export function getMonthRange(
 export function getSlotDateKey(
   slot: SocialSlot,
   now: Date,
-  timeZone: string = SOCIAL_TIMEZONE
+  timeZone: string = getInstanceTimezone()
 ): string {
   if (slot === 'weekly') {
     return startOfWeek(toDateKey(now, timeZone));
@@ -287,7 +287,7 @@ export function getSlotDateKey(
 export function getSlotDueAt(
   slot: SocialSlot,
   now: Date,
-  timeZone: string = SOCIAL_TIMEZONE
+  timeZone: string = getInstanceTimezone()
 ): Date {
   const schedule = SOCIAL_SLOT_SCHEDULE[slot];
   const dateKey =
@@ -305,7 +305,7 @@ export function isSocialSlotDue(
   slot: SocialSlot,
   now: Date,
   catchupMinutes: number,
-  timeZone: string = SOCIAL_TIMEZONE
+  timeZone: string = getInstanceTimezone()
 ): boolean {
   const dueAt = getSlotDueAt(slot, now, timeZone);
   const elapsedMs = now.getTime() - dueAt.getTime();

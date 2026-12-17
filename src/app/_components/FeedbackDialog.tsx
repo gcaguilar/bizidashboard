@@ -5,6 +5,7 @@ import { useLocation } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { buildTallyEmbedUrl, getFeedbackUrl, type FeedbackRating } from '@/lib/feedback';
+import { getBrandName } from '@/lib/site';
 import {
   buildCtaClickEvent,
   buildFeedbackRatingEvent,
@@ -28,17 +29,23 @@ const RATING_OPTIONS: Array<{ value: FeedbackRating; label: string; emoji: strin
   { value: 'negative', label: 'No me gusta', emoji: '👎' },
 ];
 
-const STAGE_TITLES: Record<FeedbackStage, string> = {
-  rating: '¿Cómo va DatosBizi?',
-  thanks: 'Gracias por tu respuesta',
-  details: 'Cuéntanos un poco más',
-};
+function getStageTitle(stage: FeedbackStage): string {
+  switch (stage) {
+    case 'rating':
+      return `¿Cómo va ${getBrandName()}?`;
+    case 'thanks':
+      return 'Gracias por tu respuesta';
+    case 'details':
+      return 'Cuéntanos un poco más';
+  }
+}
 
 export function FeedbackDialog({ open, onOpenChange, source, module }: FeedbackDialogProps) {
   const pathname = useLocation().pathname;
   const routeKey = resolveRouteKeyFromPathname(pathname);
   const surface = pathname?.startsWith('/dashboard') ? 'dashboard' : 'public';
   const feedbackUrl = getFeedbackUrl();
+  const brandName = getBrandName();
 
   const [stage, setStage] = useState<FeedbackStage>('rating');
   const [rating, setRating] = useState<FeedbackRating | null>(null);
@@ -131,7 +138,7 @@ export function FeedbackDialog({ open, onOpenChange, source, module }: FeedbackD
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{STAGE_TITLES[stage]}</DialogTitle>
+          <DialogTitle>{getStageTitle(stage)}</DialogTitle>
         </DialogHeader>
 
         {stage === 'rating' ? (
@@ -192,7 +199,7 @@ export function FeedbackDialog({ open, onOpenChange, source, module }: FeedbackD
           <div className="mt-4 space-y-3">
             {embedUrl ? (
               <iframe
-                title="Formulario de feedback de DatosBizi"
+                title={`Formulario de feedback de ${brandName}`}
                 src={embedUrl}
                 loading="lazy"
                 className="h-[60vh] w-full rounded-xl border border-[var(--border)] bg-white"

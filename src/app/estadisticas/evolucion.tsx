@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { z } from 'zod';
 import { buildSeoHead } from '@/lib/seo-head';
 import { PageShell } from '@/components/layout/page-shell';
@@ -36,9 +37,9 @@ export const Route = createFileRoute('/estadisticas/evolucion')({
     }),
   head: () =>
     buildSeoHead({
-      title: 'Evolución de Bizi Zaragoza | Timelapse de la red | DatosBizi',
+      title: `Evolución de ${getSystemName()} ${getCityName()} | Timelapse de la red | ${getBrandName()}`,
       description:
-        'Timelapse interactivo de la red Bizi Zaragoza: explora cómo cambian la disponibilidad, la ocupación y la rotación estimada de cada estación a lo largo del tiempo.',
+        `Timelapse interactivo de la red de ${getSystemName()} ${getCityName()}: explora cómo cambian la disponibilidad, la ocupación y la rotación estimada de cada estación a lo largo del tiempo.`,
       path: appRoutes.statsEvolucion(),
     }),
   component: EvolutionPage,

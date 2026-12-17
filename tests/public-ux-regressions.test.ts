@@ -59,7 +59,7 @@ describe('public UX regressions', () => {
 
   it('about page is user-focused and not tech-stack oriented', () => {
     const source = readSource('src/app/about.tsx');
-    expect(source).toContain('datos claros sobre Bizi Zaragoza');
+    expect(source).toContain('datos claros sobre {system} {city}');
     expect(source).not.toMatch(/TanStack Start|TanStack Router|TanStack Query|Prisma|Sentry/);
   });
 
@@ -329,7 +329,7 @@ describe('public UX regressions', () => {
   it('footer clarifies data freshness timestamp', () => {
     const source = readSource('src/components/Footer.tsx');
     expect(source).toContain("t('footer.lastSample'");
-    expect(MESSAGE_CATALOGS.es['footer.lastSample']).toContain('Última muestra de datos Bizi');
+    expect(MESSAGE_CATALOGS.es['footer.lastSample']).toContain('Última muestra de datos de {system}');
     expect(source).not.toContain('Última actualización:');
   });
 
@@ -377,8 +377,8 @@ describe('public UX regressions', () => {
 
     expect(source).toContain("t('home.hero.eyebrow'");
     expect(source).toContain("t('home.hero.title'");
-    expect(MESSAGE_CATALOGS.es['home.hero.eyebrow']).toBe('Datos públicos de Bizi {city}');
-    expect(MESSAGE_CATALOGS.es['home.hero.title']).toBe('Entiende cómo está Bizi {city} ahora');
+    expect(MESSAGE_CATALOGS.es['home.hero.eyebrow']).toBe('Datos públicos de {system} {city}');
+    expect(MESSAGE_CATALOGS.es['home.hero.title']).toBe('Entiende cómo está {system} {city} ahora');
     expect(source).toContain('<HomeStatusHero');
     expect(source).toContain('<HomeLiveSection');
     expect(mapSection).toContain('biciradar_handoff_clicked');
@@ -421,7 +421,7 @@ describe('public UX regressions', () => {
     const source = readSource('src/app/developers.tsx');
     expect(source).toContain('API pública');
     expect(source).toContain('Histórico, CSV y versiones de datos');
-    expect(source).toContain('DatosBizi');
+    expect(source).toContain('getBrandName()');
     expect(source).not.toMatch(/API publica|La documentacion|historico agregado|BiziDashboard|Version API|Ultima generacion|Limites y politicas|Licencia del codigo/);
   });
 
@@ -453,7 +453,7 @@ describe('public UX regressions', () => {
     const routeSource = readSource('src/app/dashboard/estaciones/$stationId.tsx');
     const panelSource = readSource('src/app/dashboard/_components/StationDetailPanel.tsx');
 
-    expect(routeSource).toContain('const title = `Estación ${stationId} - DatosBizi`');
+    expect(routeSource).toContain('const title = `Estación ${stationId} - ${getBrandName()}`');
     expect(routeSource).toContain('title,');
     expect(panelSource).toContain('<h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)]">{station.name}</h1>');
   });

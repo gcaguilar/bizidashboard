@@ -20,9 +20,12 @@ afterEach(() => {
 
 describe('parseSocialConfig', () => {
   it('uses the spec defaults', () => {
-    expect(parseSocialConfig({})).toEqual({
+    expect(parseSocialConfig({})).toMatchObject({
       enabled: false,
       city: 'zaragoza',
+      cityName: 'Zaragoza',
+      systemName: 'bici pública',
+      brandName: 'BiciDashboard',
       timezone: 'Europe/Madrid',
       stateDbPath: '/app/data/social.sqlite',
       dryRun: false,
@@ -33,6 +36,7 @@ describe('parseSocialConfig', () => {
       catchupMinutes: 120,
       catchupSweepMinutes: 15,
     });
+    expect(parseSocialConfig({}).hashtags).toHaveLength(5);
   });
 
   it('reads explicit overrides', () => {
@@ -50,9 +54,12 @@ describe('parseSocialConfig', () => {
         SOCIAL_CATCHUP_MINUTES: '30',
         SOCIAL_CATCHUP_SWEEP_MINUTES: '5',
       })
-    ).toEqual({
+    ).toMatchObject({
       enabled: true,
       city: 'zaragoza',
+      cityName: 'Zaragoza',
+      systemName: 'bici pública',
+      brandName: 'BiciDashboard',
       timezone: 'Europe/Madrid',
       stateDbPath: '/tmp/social.sqlite',
       dryRun: true,
@@ -80,6 +87,18 @@ describe('parseSocialConfig', () => {
         parseSocialConfig({ SOCIAL_CATCHUP_SWEEP_MINUTES: raw })
       ).toThrow(/SOCIAL_CATCHUP_SWEEP_MINUTES/);
     }
+  });
+
+  it('ignores a blank FEATURE_SOCIAL alias so SOCIAL_ENABLED still applies', () => {
+    expect(
+      parseSocialConfig({ FEATURE_SOCIAL: '', SOCIAL_ENABLED: '1' }).enabled
+    ).toBe(true);
+    expect(
+      parseSocialConfig({ FEATURE_SOCIAL: '   ', SOCIAL_ENABLED: '1' }).enabled
+    ).toBe(true);
+    expect(
+      parseSocialConfig({ FEATURE_SOCIAL: 'false', SOCIAL_ENABLED: '1' }).enabled
+    ).toBe(false);
   });
 
   it('accepts the usual false spellings and blanks as defaults', () => {
@@ -171,5 +190,14 @@ describe('validateSocialRuntimeConfig', () => {
         { CITY: 'zaragoza' }
       )
     ).toThrow(/SOCIAL_TIMEZONE/);
+  });
+
+  it('accepts a Canary Islands timezone when the instance uses it', () => {
+    expect(() =>
+      validateSocialRuntimeConfig(
+        { city: 'las_palmas', timezone: 'Atlantic/Canary' },
+        { CITY: 'las_palmas', TIMEZONE: 'Atlantic/Canary' }
+      )
+    ).not.toThrow();
   });
 });

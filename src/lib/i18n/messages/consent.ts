@@ -6,7 +6,7 @@ export const consentMessages = defineArea({
     'consent.banner.ariaLabel': 'Preferencias de analítica',
     'consent.banner.title': 'Tu privacidad importa',
     'consent.banner.description':
-      'Usamos analítica anónima y agregada para entender cómo se usa DatosBizi. No recogemos correos, nombres ni el contenido de búsquedas o formularios. Puedes cambiar tu decisión cuando quieras.',
+      'Usamos analítica anónima y agregada para entender cómo se usa {brand}. No recogemos correos, nombres ni el contenido de búsquedas o formularios. Puedes cambiar tu decisión cuando quieras.',
     'consent.banner.accept': 'Aceptar analítica',
     'consent.banner.reject': 'Rechazar analítica',
     'consent.banner.settings': 'Configurar',
@@ -25,7 +25,7 @@ export const consentMessages = defineArea({
     'consent.banner.ariaLabel': 'Analytics preferences',
     'consent.banner.title': 'Your privacy matters',
     'consent.banner.description':
-      'We use anonymous, aggregated analytics to understand how DatosBizi is used. We do not collect emails, names, or the content of searches and forms. You can change your choice at any time.',
+      'We use anonymous, aggregated analytics to understand how {brand} is used. We do not collect emails, names, or the content of searches and forms. You can change your choice at any time.',
     'consent.banner.accept': 'Accept analytics',
     'consent.banner.reject': 'Reject analytics',
     'consent.banner.settings': 'Configure',

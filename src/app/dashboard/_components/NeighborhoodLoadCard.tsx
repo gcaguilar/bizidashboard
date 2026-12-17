@@ -7,6 +7,7 @@ import type { StationSnapshot } from '@/lib/api-types';
 import {
   buildStationDistrictMap,
   districtCollectionQueryOptions,
+  getDistrictNameProperty,
 } from '@/lib/districts';
 import { appRoutes } from '@/lib/routes';
 import { getCategoricalColor } from '@/lib/chart-palette';
@@ -56,7 +57,8 @@ export function NeighborhoodLoadCard({ stations }: NeighborhoodLoadCardProps) {
     const counter = new Map<string, number>();
 
     for (const feature of districts?.features ?? []) {
-      const district = feature.properties?.distrito ?? 'Distrito sin nombre';
+      const rawDistrict = feature.properties?.[getDistrictNameProperty()] ?? feature.properties?.distrito;
+      const district = typeof rawDistrict === 'string' && rawDistrict.length > 0 ? rawDistrict : 'Distrito sin nombre';
       if (!counter.has(district)) {
         counter.set(district, 0);
       }

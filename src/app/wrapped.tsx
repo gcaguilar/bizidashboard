@@ -1,21 +1,21 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { WrappedExperience } from '@/app/_components/wrapped/WrappedExperience';
 import { appRoutes } from '@/lib/routes';
 import { buildSeoHead } from '@/lib/seo-head';
 import { getWrappedPageData } from '@/server-functions/wrapped';
+import { getInstanceConfig } from '@/lib/instance-config';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 
 import wrappedCss from './_components/wrapped/wrapped.css?url';
 
-const WRAPPED_DESCRIPTION =
-  'Bizi Wrapped 2026: la historia de cómo Zaragoza se ha movido en bici este año, contada con datos reales del observatorio de Bizi Zaragoza.';
 
 export const Route = createFileRoute('/wrapped')({
   head: () => {
     const seo = buildSeoHead({
-      title: 'Bizi Wrapped 2026 · Zaragoza, este año tampoco has parado | DatosBizi',
-      description: WRAPPED_DESCRIPTION,
-      socialTitle: 'Bizi Wrapped 2026',
-      socialDescription: 'Zaragoza, este año tampoco has parado.',
+      title: `Bici Wrapped · ${getCityName()} | ${getBrandName()}`,
+      description: `Resumen anual de ${getSystemName()} en ${getCityName()} con datos reales del observatorio.`,
+      socialTitle: 'Bici Wrapped',
+      socialDescription: `${getCityName()}, este año en datos.`,
       path: appRoutes.wrapped(),
     });
     return {
@@ -23,7 +23,12 @@ export const Route = createFileRoute('/wrapped')({
       links: [...seo.links, { rel: 'stylesheet', href: wrappedCss }],
     };
   },
-  loader: () => getWrappedPageData(),
+  loader: () => {
+    if (!getInstanceConfig().features.wrapped) {
+      throw redirect({ to: appRoutes.home(), replace: true, statusCode: 308 });
+    }
+    return getWrappedPageData();
+  },
   component: WrappedPage,
   // Declarado al final para preservar la inferencia de loaderData en TanStack.
   headers: () => ({

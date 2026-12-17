@@ -1,5 +1,7 @@
 import { ALERT_THRESHOLDS, ANALYTICS_WINDOWS } from '@/analytics/types';
 import { appRoutes } from '@/lib/routes';
+import { getCityName, getSystemName } from '@/lib/site';
+import { getGbfsDiscoveryUrl } from '@/lib/instance-config';
 
 export type FaqItem = {
   id: string;
@@ -240,7 +242,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'Datos',
     question: '¿De dónde salen los datos de estaciones?',
     answer:
-      'La fuente principal es el feed GBFS oficial de Bizi Zaragoza: https://zaragoza.publicbikesystem.net/customer/gbfs/v2/gbfs.json. A partir de ese discovery se consultan station_information y station_status de forma periódica, y luego se validan y agregan para analítica.',
+      `La fuente principal es el feed GBFS oficial de ${getSystemName()} ${getCityName()}: ${getGbfsDiscoveryUrl()}. A partir de ese discovery se consultan station_information y station_status de forma periódica, y luego se validan y agregan para analítica.`,
   },
   {
     id: 'sin-datos',

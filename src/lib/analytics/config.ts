@@ -10,10 +10,12 @@ export type PostHogRuntimeConfig = {
   key: string;
   host: string;
   uiHost: string;
+  assetOrigin: string | null;
 };
 
 export const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
 export const DEFAULT_POSTHOG_UI_HOST = 'https://eu.posthog.com';
+export const DEFAULT_POSTHOG_ASSET_ORIGIN = 'https://eu-assets.i.posthog.com';
 
 function resolveHttpsOrigin(value: string | undefined, fallback: string): string | null {
   const candidate = value?.trim() || fallback;
@@ -46,5 +48,12 @@ export function resolvePostHogRuntimeConfig(
     return null;
   }
 
-  return { key, host, uiHost };
+  const explicitAssetOrigin = env.POSTHOG_ASSET_ORIGIN?.trim();
+  const assetOrigin = explicitAssetOrigin
+    ? resolveHttpsOrigin(explicitAssetOrigin, DEFAULT_POSTHOG_ASSET_ORIGIN)
+    : host === new URL(DEFAULT_POSTHOG_HOST).origin
+      ? DEFAULT_POSTHOG_ASSET_ORIGIN
+      : null;
+
+  return { key, host, uiHost, assetOrigin };
 }

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { buildSeoHead } from '@/lib/seo-head'
 import { z } from 'zod';
 import { PublicSearchForm } from '@/app/_components/PublicSearchForm';
@@ -23,9 +24,9 @@ export const Route = createFileRoute('/comparar')({
   }),
   head: () =>
     buildSeoHead({
-      title: 'Comparar estaciones y barrios de Bizi Zaragoza',
-      socialTitle: 'Comparador de Bizi Zaragoza | DatosBizi',
-      description: 'Compara estaciones, barrios, meses y horarios para entender cómo cambia la disponibilidad y la actividad de Bizi Zaragoza.',
+      title: `Comparar estaciones y barrios de ${getSystemName()} ${getCityName()}`,
+      socialTitle: `Comparador de ${getSystemName()} ${getCityName()} | ${getBrandName()}`,
+      description: `Compara estaciones, barrios, meses y horarios para entender cómo cambia la disponibilidad y la actividad de ${getSystemName()} ${getCityName()}.`,
       path: appRoutes.compare(),
       robots: 'noindex, follow',
     }),
@@ -89,7 +90,7 @@ function ComparePage() {
             </h1>
             <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
               Elige dos estaciones, barrios o periodos y lee una conclusión clara sobre la
-              disponibilidad de Bizi. Sin registro: tus estaciones guardadas se quedan en este
+              disponibilidad de {getSystemName()}. Sin registro: tus estaciones guardadas se quedan en este
               dispositivo.
             </p>
           </div>

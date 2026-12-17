@@ -1,14 +1,21 @@
+import { getInstanceConfig } from '@/lib/instance-config';
+
 export type DashboardMapViewState = {
   latitude: number;
   longitude: number;
   zoom: number;
 };
 
-export const DEFAULT_DASHBOARD_MAP_VIEW: DashboardMapViewState = {
-  latitude: 41.65,
-  longitude: -0.88,
-  zoom: 12,
-};
+export function getDefaultDashboardMapView(): DashboardMapViewState {
+  const map = getInstanceConfig().map;
+  return {
+    latitude: map.center.latitude,
+    longitude: map.center.longitude,
+    zoom: map.zoom,
+  };
+}
+
+export const DEFAULT_DASHBOARD_MAP_VIEW: DashboardMapViewState = getDefaultDashboardMapView();
 
 function roundCoordinate(value: number): number {
   return Math.round(value * 10000) / 10000;

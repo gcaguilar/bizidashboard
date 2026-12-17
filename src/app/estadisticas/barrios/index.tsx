@@ -11,13 +11,14 @@ import { appRoutes, toAbsoluteRouteUrl } from '@/lib/routes';
 import { Card } from '@/components/ui/card';
 import { toJsonLdScript } from '@/lib/structured-data';
 import { resolveRouteKeyFromPathname } from '@/lib/analytics/events';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 
 export const Route = createFileRoute('/estadisticas/barrios/')({
   loader: () => fetchSeoLandingData({ data: { slug: 'barrios-bizi-zaragoza' } }),
   head: ({ loaderData }) =>
     buildSeoHead({
-      title: 'Barrios Bizi Zaragoza - DatosBizi',
-      description: 'Compara barrios de Zaragoza por estaciones Bizi, actividad y disponibilidad.',
+      title: `Barrios ${getSystemName()} ${getCityName()} - ${getBrandName()}`,
+      description: `Compara barrios de ${getCityName()} por estaciones de ${getSystemName()}, actividad y disponibilidad.`,
       path: appRoutes.statsBarrios(),
       robots: loaderData?.indexability.indexable ? undefined : 'noindex, follow',
     }),

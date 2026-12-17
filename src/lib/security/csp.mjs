@@ -1,5 +1,6 @@
 // PostHog Cloud EU serves SDK assets from a dedicated CDN host. Allow both the
-// configured ingestion host and this asset host only when a key is configured.
+// configured ingestion host and its asset host only when a key is configured.
+const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
 const DEFAULT_POSTHOG_ASSET_ORIGIN = 'https://eu-assets.i.posthog.com';
 
 const DEFAULT_CONNECT_URLS = [
@@ -7,13 +8,6 @@ const DEFAULT_CONNECT_URLS = [
   // Estilo vectorial oscuro (style.json, teselas y glifos) sin clave ni
   // registro. Ver `src/lib/map-style.ts`.
   'https://tiles.openfreemap.org',
-];
-
-// Tally es el proveedor incrustable por defecto del formulario de feedback
-// (`FeedbackDialog`). Sin `frame-src` explícito, `default-src 'self'` bloquea
-// el iframe y el formulario se queda en blanco.
-const DEFAULT_FRAME_URLS = [
-  'https://tally.so',
 ];
 
 function readFirst(env, names) {
@@ -53,16 +47,17 @@ function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
+function resolveFeedbackUrl(env) {
+  return readFirst(env, ['FEEDBACK_URL', 'VITE_FEEDBACK_URL', 'NEXT_PUBLIC_FEEDBACK_URL']);
+}
+
 /**
  * Devuelve el origin del formulario de feedback configurado, o cadena vacía si
- * no está definido o no es una URL http(s) válida. Un valor inválido nunca debe
+ * no esta definido o no es una URL http(s) valida. Un valor invalido nunca debe
  * impedir el arranque del servidor: el fallback externo sigue disponible.
  */
 function resolveFeedbackFrameOrigin(env) {
-  const feedbackUrl = readFirst(env, [
-    'VITE_FEEDBACK_URL',
-    'NEXT_PUBLIC_FEEDBACK_URL',
-  ]);
+  const feedbackUrl = resolveFeedbackUrl(env);
 
   if (!feedbackUrl) {
     return '';
@@ -75,32 +70,100 @@ function resolveFeedbackFrameOrigin(env) {
   }
 }
 
+function resolvePostHogAssetOrigin(env, posthogHost) {
+  const explicitAssetOrigin = readFirst(env, ['POSTHOG_ASSET_ORIGIN']);
+  if (explicitAssetOrigin) {
+    try {
+      return parseHttpUrl(explicitAssetOrigin, 'POSTHOG_ASSET_ORIGIN').origin;
+    } catch {
+      return '';
+    }
+  }
+
+  try {
+    return new URL(posthogHost).origin === new URL(DEFAULT_POSTHOG_HOST).origin
+      ? DEFAULT_POSTHOG_ASSET_ORIGIN
+      : '';
+  } catch {
+    return DEFAULT_POSTHOG_ASSET_ORIGIN;
+  }
+}
+
+function resolveMapOrigins(env) {
+  const origins = DEFAULT_CONNECT_URLS.map((value) => new URL(value).origin);
+  const urlLists = [
+    ['MAP_TILE_URLS_LIGHT', 'VITE_MAP_TILE_URLS_LIGHT'],
+    ['MAP_TILE_URLS_DARK', 'VITE_MAP_TILE_URLS_DARK'],
+  ];
+  const singleUrls = [
+    ['MAP_STYLE_URL_DARK', 'VITE_MAP_STYLE_URL_DARK'],
+    ['MAP_GLYPHS_URL', 'VITE_MAP_GLYPHS_URL'],
+  ];
+
+  for (const names of urlLists) {
+    const raw = readFirst(env, names);
+    if (!raw) continue;
+    for (const entry of raw.split(',').map((value) => value.trim()).filter(Boolean)) {
+      try {
+        origins.push(new URL(entry).origin);
+      } catch {
+        // Invalid map URLs are ignored here; startup validation reports them.
+      }
+    }
+  }
+
+  for (const names of singleUrls) {
+    const raw = readFirst(env, names);
+    if (!raw) continue;
+    try {
+      origins.push(new URL(raw).origin);
+    } catch {
+      // Ignore invalid URLs here; startup validation reports them.
+    }
+  }
+
+  return unique(origins);
+}
+
 export function resolveExternalServiceConfig(env = process.env) {
   const posthogKey = readFirst(env, ['POSTHOG_KEY']);
-  const posthogHost = readFirst(env, ['POSTHOG_HOST']) || 'https://eu.i.posthog.com';
+  const posthogHost = readFirst(env, ['POSTHOG_HOST']) || DEFAULT_POSTHOG_HOST;
+  const posthogAssetOrigin = posthogKey
+    ? resolvePostHogAssetOrigin(env, posthogHost)
+    : '';
   const sentryDsn = readFirst(env, [
     'SENTRY_DSN',
     'VITE_SENTRY_DSN',
     'NEXT_PUBLIC_SENTRY_DSN',
   ]);
+  const feedbackUrl = resolveFeedbackUrl(env);
+  const feedbackFrameOrigin = resolveFeedbackFrameOrigin(env);
 
   return {
     posthogKey,
     posthogHost,
+    posthogAssetOrigin,
     sentryDsn,
+    feedbackUrl,
+    feedbackFrameOrigin,
   };
 }
 
 export function buildContentSecurityPolicy(env = process.env) {
   const config = resolveExternalServiceConfig(env);
   const scriptOrigins = [];
-  const connectOrigins = DEFAULT_CONNECT_URLS.map((value) => new URL(value).origin);
-  const frameOrigins = DEFAULT_FRAME_URLS.map((value) => new URL(value).origin);
+  const connectOrigins = resolveMapOrigins(env);
+  const frameOrigins = [];
 
   if (config.posthogKey) {
     const posthogOrigin = parseHttpUrl(config.posthogHost, 'POSTHOG_HOST').origin;
-    scriptOrigins.push(posthogOrigin, new URL(DEFAULT_POSTHOG_ASSET_ORIGIN).origin);
-    connectOrigins.push(posthogOrigin, new URL(DEFAULT_POSTHOG_ASSET_ORIGIN).origin);
+    scriptOrigins.push(posthogOrigin);
+    connectOrigins.push(posthogOrigin);
+    if (config.posthogAssetOrigin) {
+      const assetOrigin = parseHttpUrl(config.posthogAssetOrigin, 'POSTHOG_ASSET_ORIGIN').origin;
+      scriptOrigins.push(assetOrigin);
+      connectOrigins.push(assetOrigin);
+    }
   }
   if (config.sentryDsn) {
     connectOrigins.push(parseHttpUrl(config.sentryDsn, 'SENTRY_DSN').origin);
@@ -112,7 +175,7 @@ export function buildContentSecurityPolicy(env = process.env) {
 
   scriptOrigins.push(...parseOriginList(env.CSP_SCRIPT_SRC_ORIGINS, 'CSP_SCRIPT_SRC_ORIGINS'));
   connectOrigins.push(...parseOriginList(env.CSP_CONNECT_SRC_ORIGINS, 'CSP_CONNECT_SRC_ORIGINS'));
-  frameOrigins.push(resolveFeedbackFrameOrigin(env));
+  frameOrigins.push(config.feedbackFrameOrigin);
   frameOrigins.push(...parseOriginList(env.CSP_FRAME_SRC_ORIGINS, 'CSP_FRAME_SRC_ORIGINS'));
 
   return [

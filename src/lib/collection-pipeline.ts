@@ -6,7 +6,7 @@
  * state tracking — those live in `bizi-collection.ts`.
  */
 
-import type { StationInformation } from '@/schemas/gbfs';
+import type { GBFSDiscovery, GBFSResponse, StationInformation } from '@/schemas/gbfs';
 import type { DataObservabilityMetrics } from '@/lib/observability';
 import { fetchDiscovery, fetchStationInformation, fetchStationStatus } from '@/services/gbfs-client';
 import { validateAndStore } from '@/services/data-validator';
@@ -21,29 +21,8 @@ import { logger } from '@/lib/logger';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-interface DiscoveryResponse {
-  version: string;
-  data: Record<string, { feeds: Array<{ name: string; url: string }> }>;
-}
-
-interface StationStatusResponse {
-  last_updated: number;
-  ttl: number;
-  version: string;
-  data: {
-    stations: Array<{
-      station_id: string;
-      num_bikes_available: number;
-      num_docks_available: number;
-      num_bikes_disabled?: number;
-      num_docks_disabled?: number;
-      is_installed?: boolean;
-      is_renting?: boolean;
-      is_returning?: boolean;
-      last_reported?: number;
-    }>;
-  };
-}
+type DiscoveryResponse = GBFSDiscovery;
+type StationStatusResponse = GBFSResponse;
 
 /**
  * Adapter for fetching GBFS data.
@@ -246,6 +225,10 @@ export class CollectionPipeline {
       }
 
       // ── Step 5: Validate and store ────────────────────────────────────
+      const missingDockStations = stationStatusResponse.data.stations.filter(
+        (station) => station.__missingDocks === true
+      ).length;
+
       const validationResult = await this._validation.validateAndStore(stationStatusResponse, {
         sourceUrl: this._config.sourceUrl,
         collectionId,
@@ -256,6 +239,11 @@ export class CollectionPipeline {
       result.recordedAt = validationResult.metrics?.freshness.lastUpdated ?? new Date();
       result.quality = validationResult.metrics;
       result.warnings = [...validationResult.warnings];
+      if (missingDockStations > 0) {
+        result.warnings.push(
+          `${missingDockStations} stations do not report num_docks_available; using 0 for free docks.`
+        );
+      }
 
       if (validationResult.errors.length > 0) {
         result.warnings.push(...validationResult.errors);

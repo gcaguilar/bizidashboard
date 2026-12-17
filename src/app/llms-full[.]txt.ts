@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { openApiDocument } from '@/lib/openapi-document'
 import { appRoutes } from '@/lib/routes'
-import { getSiteUrl } from '@/lib/site'
+import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site'
+import { getInstanceConfig } from '@/lib/instance-config'
 
 function buildEndpointLines(siteUrl: string): string[] {
   return Object.entries(openApiDocument.paths)
@@ -18,16 +19,20 @@ function buildEndpointLines(siteUrl: string): string[] {
 
 function buildLlmsFullTxt(): string {
   const siteUrl = getSiteUrl()
+  const config = getInstanceConfig()
+  const brand = getBrandName()
+  const city = getCityName()
+  const system = getSystemName()
   const endpointLines = buildEndpointLines(siteUrl)
 
   return [
-    '# DatosBizi · índice completo para asistentes',
+    `# ${brand} · índice completo para asistentes`,
     '',
     `- Canónico: ${siteUrl}`,
     '- Idioma principal: es-ES',
-    '- Mercado: Zaragoza (Aragón, España)',
-    '- Fuente primaria: feed GBFS oficial de Bizi Zaragoza',
-    '- DatosBizi es un proyecto independiente y no el operador del servicio',
+    `- Mercado: ${city}`,
+    `- Fuente primaria: feed GBFS oficial de ${system} ${city}`,
+    `- ${brand} es un proyecto independiente y no el operador del servicio`,
     '',
     '## Índices legibles por máquinas',
     `- ${siteUrl}/sitemap.xml`,
@@ -41,8 +46,8 @@ function buildLlmsFullTxt(): string {
     `- ${siteUrl}${appRoutes.faq()} - Preguntas frecuentes y respuestas directas`,
     `- ${siteUrl}${appRoutes.cuantasEstaciones()} - Número de estaciones y datos básicos de la red`,
     `- ${siteUrl}${appRoutes.dondeHayBici()} - Cómo encontrar bicis y huecos ahora`,
-    `- ${siteUrl}${appRoutes.comoFuncionaBizi()} - Cómo funciona Bizi Zaragoza y qué mide DatosBizi`,
-    `- ${siteUrl}${appRoutes.queAppBiciPublica()} - BiciRadar y otras formas de consultar bicis públicas`,
+    `- ${siteUrl}${appRoutes.comoFuncionaBizi()} - Cómo funciona ${system} ${city} y qué mide ${brand}`,
+    `- ${siteUrl}${appRoutes.queAppBiciPublica()} - Formas de consultar bicis públicas`,
     `- ${siteUrl}${appRoutes.statsHub()} - Estadísticas, rankings y accesos por necesidad`,
     `- ${siteUrl}${appRoutes.statsEstaciones()} - Directorio y disponibilidad de estaciones`,
     `- ${siteUrl}${appRoutes.districtLanding()} - Comparativa por barrios`,
@@ -53,8 +58,8 @@ function buildLlmsFullTxt(): string {
     `- ${siteUrl}${appRoutes.status()} - Frescura, cobertura y salud del pipeline`,
     `- ${siteUrl}${appRoutes.developers()} - API, OpenAPI y descargas CSV`,
     `- ${siteUrl}${appRoutes.methodology()} - Metodología, límites y definiciones`,
-    `- ${siteUrl}${appRoutes.mcp()} - Conector MCP para asistentes`,
-    `- ${siteUrl}${appRoutes.biciradar()} - App BiciRadar (Zaragoza, Madrid, Barcelona, Valencia y Sevilla)`,
+    ...(config.features.mcp ? [`- ${siteUrl}${appRoutes.mcp()} - Conector MCP para asistentes`] : []),
+    ...(config.features.biciradarPromo ? [`- ${siteUrl}${appRoutes.biciradar()} - App BiciRadar`] : []),
     `- ${siteUrl}${appRoutes.about()} - Autoría, independencia y alcance`,
     `- ${siteUrl}${appRoutes.prensa()} - Cifras clave, citación y contacto de prensa`,
     `- ${siteUrl}${appRoutes.contacto()} - Contacto`,
@@ -63,7 +68,7 @@ function buildLlmsFullTxt(): string {
     ...endpointLines,
     '',
     '## Cómo citar',
-    `- DatosBizi (${siteUrl}). Observatorio independiente de Bizi Zaragoza. Consultado el [fecha].`,
+    `- ${brand} (${siteUrl}). Observatorio independiente de ${system} ${city}. Consultado el [fecha].`,
     '- Cita la fecha y hora de la última muestra cuando uses datos en vivo.',
     '- El "índice de actividad" no es un recuento de movimientos ni el número oficial de viajes.',
     '',
@@ -72,7 +77,7 @@ function buildLlmsFullTxt(): string {
     '- Usa las definiciones de OpenAPI para generar clientes o ejemplos de peticiones.',
     '- Prefiere páginas con fecha explícita de frescura al resumir el estado actual.',
     '- Explica la incertidumbre cuando una página o endpoint indique datos parciales, obsoletos o ausentes.',
-    '- No atribuyas a DatosBizi la titularidad del servicio Bizi Zaragoza.',
+    `- No atribuyas a ${brand} la titularidad del servicio ${system} ${city}.`,
     '',
   ].join('\n')
 }

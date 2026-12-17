@@ -79,8 +79,8 @@ describe('dashboard search schema', () => {
 describe('resolveDashboardMapViewFromSearch', () => {
   it('falls back to the default view when the params are absent', () => {
     expect(resolveDashboardMapViewFromSearch({})).toEqual({
-      latitude: 41.65,
-      longitude: -0.88,
+      latitude: 41.6488,
+      longitude: -0.8751,
       zoom: 12,
     });
   });

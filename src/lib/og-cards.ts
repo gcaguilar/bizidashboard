@@ -3,6 +3,8 @@ import { Resvg } from '@resvg/resvg-js';
 import type { StationSnapshot } from '@/lib/api-types';
 import { getCitizenStatus } from '@/lib/map-colors';
 import { getNetworkBalanceSummary } from '@/lib/product-copy';
+import { getInstanceConfig } from '@/lib/instance-config';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 
 export const OG_CARD_WIDTH = 1200;
 export const OG_CARD_HEIGHT = 630;
@@ -35,9 +37,10 @@ type CardInput = {
   badge: string;
   stats: Array<{ label: string; value: string }>;
   footer: string;
+  siteHost: string;
 };
 
-function renderCard({ eyebrow, title, accent, badge, stats, footer }: CardInput): string {
+function renderCard({ eyebrow, title, accent, badge, stats, footer, siteHost }: CardInput): string {
   const statBlocks = stats
     .slice(0, 3)
     .map((stat, index) => {
@@ -59,15 +62,24 @@ function renderCard({ eyebrow, title, accent, badge, stats, footer }: CardInput)
     `<text x="110" y="281" font-size="30" font-weight="700" fill="#ffffff">${escapeSvgText(badge)}</text>`,
     statBlocks,
     `<text x="80" y="570" font-size="26" fill="#64748b">${escapeSvgText(footer)}</text>`,
-    `<text x="1120" y="570" font-size="30" font-weight="900" text-anchor="end" fill="#0f172a">datosbizi.com</text>`,
+    `<text x="1120" y="570" font-size="30" font-weight="900" text-anchor="end" fill="#0f172a">${escapeSvgText(siteHost)}</text>`,
     '</svg>',
   ].join('');
+}
+
+function siteHost(): string {
+  try {
+    return new URL(getInstanceConfig().siteUrl).host;
+  } catch {
+    return getInstanceConfig().siteUrl;
+  }
 }
 
 export function buildStationOgCard(station: StationSnapshot): string {
   const status = getCitizenStatus(station);
   return renderCard({
-    eyebrow: 'Bizi Zaragoza · ahora',
+    siteHost: siteHost(),
+    eyebrow: `${getSystemName()} ${getCityName()} · ahora`,
     title: truncate(station.name, 34),
     accent: status.color,
     badge: `${status.icon} ${status.label}`,
@@ -86,8 +98,9 @@ export function buildNetworkOgCard(stations: StationSnapshot[]): string {
     summary.state === 'tense' ? '#b45309' : summary.state === 'balanced' ? '#0f766e' : '#64748b';
   const bikes = stations.reduce((total, station) => total + station.bikesAvailable, 0);
   return renderCard({
-    eyebrow: 'Estado de la red Bizi',
-    title: 'Bizi Zaragoza ahora',
+    siteHost: siteHost(),
+    eyebrow: `Estado de la red ${getSystemName()}`,
+    title: `${getSystemName()} ${getCityName()} ahora`,
     accent,
     badge: `Red ${summary.label}`.slice(0, 40),
     stats: [
@@ -101,12 +114,13 @@ export function buildNetworkOgCard(stations: StationSnapshot[]): string {
 
 export function buildFallbackOgCard(): string {
   return renderCard({
-    eyebrow: 'DatosBizi',
-    title: 'Bizi Zaragoza en datos',
+    siteHost: siteHost(),
+    eyebrow: getBrandName(),
+    title: `${getSystemName()} ${getCityName()} en datos`,
     accent: '#64748b',
     badge: 'Sin datos ahora',
     stats: [],
-    footer: 'Disponibilidad y estadísticas de Bizi Zaragoza',
+    footer: `Disponibilidad y estadísticas de ${getSystemName()} ${getCityName()}`,
   });
 }
 

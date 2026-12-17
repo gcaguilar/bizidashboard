@@ -1,5 +1,5 @@
 import { Prisma } from '@/generated/prisma/client';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 
 /**
  * Hora y dia de la semana locales (Europe/Madrid) de una columna `timestamp`
@@ -12,7 +12,7 @@ import { TIMEZONE } from '@/lib/timezone';
  * que agrupar por posicion (`GROUP BY 1, 2`), nunca repitiendo el fragmento.
  */
 function localTimestamp(column: string): Prisma.Sql {
-  return Prisma.sql`((${Prisma.raw(`"${column}"`)} AT TIME ZONE 'UTC') AT TIME ZONE ${TIMEZONE}::text)`;
+  return Prisma.sql`((${Prisma.raw(`"${column}"`)} AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)`;
 }
 
 /** `EXTRACT(HOUR FROM <columna en hora de Madrid>)::int`. */

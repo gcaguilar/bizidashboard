@@ -1,5 +1,5 @@
 import type { DashboardViewMode } from '@/lib/dashboard-modes';
-import { DEFAULT_SOCIAL_IMAGE_PATH, getSiteUrl } from '@/lib/site';
+import { DEFAULT_SOCIAL_IMAGE_PATH, getBrandName, getCityName, getSiteUrl, getSystemName } from '@/lib/site';
 
 export const CITY_SEGMENTS = ['zaragoza', 'madrid', 'barcelona'] as const;
 
@@ -268,7 +268,7 @@ export const INDEXABLE_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
   {
     id: 'about',
     href: appRoutes.about(),
-    label: 'Sobre DatosBizi',
+    label: `Sobre ${getBrandName()}`,
     sitemap: {
       changeFrequency: 'monthly',
       priority: 0.5,
@@ -304,7 +304,7 @@ export const INDEXABLE_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
   {
     id: 'cuantas-estaciones',
     href: appRoutes.cuantasEstaciones(),
-    label: 'Cuántas estaciones tiene Bizi Zaragoza',
+    label: `Cuántas estaciones tiene ${getSystemName()} ${getCityName()}`,
     sitemap: {
       changeFrequency: 'weekly',
       priority: 0.75,
@@ -313,7 +313,7 @@ export const INDEXABLE_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
   {
     id: 'donde-hay-bici',
     href: appRoutes.dondeHayBici(),
-    label: 'Dónde hay bici en Zaragoza',
+    label: `Dónde hay bici en ${getCityName()}`,
     sitemap: {
       changeFrequency: 'daily',
       priority: 0.8,
@@ -331,7 +331,7 @@ export const INDEXABLE_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
   {
     id: 'como-funciona-bizi',
     href: appRoutes.comoFuncionaBizi(),
-    label: 'Cómo funciona Bizi Zaragoza',
+    label: `Cómo funciona ${getSystemName()} ${getCityName()}`,
     sitemap: {
       changeFrequency: 'monthly',
       priority: 0.65,

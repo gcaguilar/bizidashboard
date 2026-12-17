@@ -19,7 +19,7 @@ import { formatPercent } from '@/lib/format';
 import { formatDistanceMeters, haversineDistanceMeters, type Coordinates } from '@/lib/geo';
 import { captureExceptionWithContext } from '@/lib/sentry-reporting';
 import { formatStatusDateTime } from '@/lib/system-status';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 import { mobilityQueryOptions } from './mobility-api';
 
 type StationDetailPanelProps = {
@@ -47,11 +47,11 @@ function toOccupancy(station: StationSnapshot | null): number {
 
 function getDayTypeForToday(): string {
   const day = Number(
-    new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short' })
+    new Intl.DateTimeFormat('en-GB', { timeZone: getInstanceTimezone(), weekday: 'short' })
       .formatToParts(new Date())
       .find((part) => part.type === 'weekday')?.value === 'Sun'
       ? 0
-      : new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short' })
+      : new Intl.DateTimeFormat('en-GB', { timeZone: getInstanceTimezone(), weekday: 'short' })
           .formatToParts(new Date())
           .find((part) => part.type === 'weekday')?.value === 'Sat'
         ? 6
@@ -62,7 +62,7 @@ function getDayTypeForToday(): string {
 
 function getCurrentHour(): number {
   const hour = new Intl.DateTimeFormat('en-GB', {
-    timeZone: TIMEZONE,
+    timeZone: getInstanceTimezone(),
     hour: '2-digit',
     hourCycle: 'h23',
   }).format(new Date());

@@ -1,9 +1,10 @@
 import {
   DEFAULT_SOCIAL_IMAGE_HEIGHT,
-  DEFAULT_SOCIAL_IMAGE_PATH,
   DEFAULT_SOCIAL_IMAGE_WIDTH,
   getSiteUrl,
-  SEO_SITE_NAME,
+  getBrandName,
+  getCityName,
+  getOgImagePath,
 } from '@/lib/site';
 import { DEFAULT_LOCALE, OG_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { buildLocaleAlternates, buildOgLocaleMeta, localizedUrl } from '@/lib/i18n/seo';
@@ -44,7 +45,7 @@ export function buildSeoHead({
   socialDescription,
   robots = DEFAULT_ROBOTS,
   extraMeta = [],
-  socialImagePath = DEFAULT_SOCIAL_IMAGE_PATH,
+  socialImagePath = getOgImagePath(),
   locale = DEFAULT_LOCALE,
 }: SeoHeadOptions): {
   meta: MetaEntry[];
@@ -52,6 +53,8 @@ export function buildSeoHead({
   title: string;
 } {
   const url = path ? localizedUrl(path, locale) : null;
+  const brand = getBrandName();
+  const city = getCityName();
   const socialImageUrl = `${getSiteUrl()}${socialImagePath}`;
   const resolvedSocialTitle = socialTitle ?? title;
   const resolvedSocialDescription = socialDescription ?? description;
@@ -65,18 +68,18 @@ export function buildSeoHead({
       { property: 'og:title', content: resolvedSocialTitle },
       { property: 'og:description', content: resolvedSocialDescription },
       { property: 'og:type', content: 'website' },
-      { property: 'og:site_name', content: SEO_SITE_NAME },
+      { property: 'og:site_name', content: brand },
       ...(path ? buildOgLocaleMeta(path, locale) : [{ property: 'og:locale', content: OG_LOCALE[locale] }]),
       { property: 'og:image', content: socialImageUrl },
       { property: 'og:image:type', content: 'image/png' },
       { property: 'og:image:width', content: String(DEFAULT_SOCIAL_IMAGE_WIDTH) },
       { property: 'og:image:height', content: String(DEFAULT_SOCIAL_IMAGE_HEIGHT) },
-      { property: 'og:image:alt', content: `${SEO_SITE_NAME} · Bizi Zaragoza` },
+      { property: 'og:image:alt', content: `${brand} · ${city}` },
       ...(url ? [{ property: 'og:url', content: url }] : []),
       { name: 'robots', content: robots },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:image', content: socialImageUrl },
-      { name: 'twitter:image:alt', content: `${SEO_SITE_NAME} · Bizi Zaragoza` },
+      { name: 'twitter:image:alt', content: `${brand} · ${city}` },
       { name: 'twitter:title', content: resolvedSocialTitle },
       { name: 'twitter:description', content: resolvedSocialDescription },
       ...extraMeta,

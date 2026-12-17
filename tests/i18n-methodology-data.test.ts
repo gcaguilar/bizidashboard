@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FAQ_ITEMS } from '@/app/dashboard/ayuda/_components/help-center-content';
-import { MESSAGE_CATALOGS, type MessageKey } from '@/lib/i18n/messages';
+import { MESSAGE_CATALOGS, translate, type MessageKey } from '@/lib/i18n/messages';
 import { getSiteUrl } from '@/lib/site';
 import { formatMonthLabel } from '@/lib/months';
 import { getCoverageLabel, getHealthLabel, getObservedCadenceLabel } from '@/lib/system-status';
@@ -37,8 +37,8 @@ describe('methodology FAQ', () => {
   it('keeps the Spanish dictionary identical to FAQ_ITEMS', () => {
     for (const id of FAQ_IDS) {
       const source = FAQ_ITEMS.find((item) => item.id === id)!;
-      expect(MESSAGE_CATALOGS.es[`methodology.faq.${id}.question` as MessageKey]).toBe(source.question);
-      expect(MESSAGE_CATALOGS.es[`methodology.faq.${id}.answer` as MessageKey]).toBe(source.answer);
+      expect(translate('es', `methodology.faq.${id}.question` as MessageKey)).toBe(source.question);
+      expect(translate('es', `methodology.faq.${id}.answer` as MessageKey)).toBe(source.answer);
     }
   });
 
@@ -68,7 +68,7 @@ describe('methodology loader', () => {
     expect(data.breadcrumbs.map((item) => item.label)).toEqual(['Inicio', 'Metodología']);
     const graph = data.structuredData as unknown as Graph;
     expect(node(graph, 'TechArticle').inLanguage).toBe('es-ES');
-    expect(node(graph, 'Dataset').name).toMatch(/^Dataset Bizi /);
+    expect(node(graph, 'Dataset').name).toMatch(/^Dataset bici pública /);
     expect((node(graph, 'BreadcrumbList').itemListElement as Array<{ item: string }>)[1].item).toBe(
       `${getSiteUrl()}/metodologia`,
     );
@@ -83,7 +83,7 @@ describe('methodology loader', () => {
     const data = content('en');
     expect(data.breadcrumbs.map((item) => item.label)).toEqual(['Home', 'Methodology']);
     const graph = data.structuredData as unknown as Graph;
-    expect(node(graph, 'TechArticle').headline).toMatch(/^Methodology and data quality of Bizi /);
+    expect(node(graph, 'TechArticle').headline).toMatch(/^Methodology and data quality of bici pública /);
     const crumbs = node(graph, 'BreadcrumbList').itemListElement as Array<{ name: string; item: string }>;
     expect(crumbs.map((crumb) => crumb.name)).toEqual(['Home', 'Methodology']);
     expect(crumbs.map((crumb) => crumb.item)).toEqual([`${getSiteUrl()}/en`, `${getSiteUrl()}/en/metodologia`]);

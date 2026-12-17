@@ -1,7 +1,8 @@
 import type { DataState } from '@/lib/data-state';
 import { appRoutes } from '@/lib/routes';
+import { getBrandName } from '@/lib/site';
 
-export const SEO_BRAND_NAME = 'DatosBizi';
+export const SEO_BRAND_NAME = getBrandName();
 
 export type SeoPageType =
   | 'marketing'

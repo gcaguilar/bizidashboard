@@ -1,5 +1,6 @@
 'use client';
 
+import { useInstanceConfig } from '@/lib/instance-context';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import type { StationSnapshot } from '@/lib/api-types';
@@ -51,6 +52,7 @@ export function HomeMapSection({
   onToggleFavorite,
   className,
 }: HomeMapSectionProps) {
+  const instance = useInstanceConfig();
   const { locale, t } = useT();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const [isMapVisible, setIsMapVisible] = useState(false);
@@ -131,17 +133,19 @@ export function HomeMapSection({
           <MapLoadingSkeleton />
         )}
 
-        <TrackedLink
-          href={appRoutes.biciradar()}
-          trackingEvent={buildObservatoryEvent('biciradar_handoff_clicked', {
-            surface: 'public',
-            routeKey: 'home',
-            source: 'home_map_floating_cta',
-          })}
-          className="ui-primary-button shadow-lg absolute bottom-4 right-4 z-20"
-        >
-          {t('home.map.cta')}
-        </TrackedLink>
+        {instance.features.biciradarPromo ? (
+          <TrackedLink
+            href={appRoutes.biciradar()}
+            trackingEvent={buildObservatoryEvent('biciradar_handoff_clicked', {
+              surface: 'public',
+              routeKey: 'home',
+              source: 'home_map_floating_cta',
+            })}
+            className="ui-primary-button shadow-lg absolute bottom-4 right-4 z-20"
+          >
+            {t('home.map.cta')}
+          </TrackedLink>
+        ) : null}
       </div>
     </div>
   );

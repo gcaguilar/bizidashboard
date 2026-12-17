@@ -4,19 +4,30 @@ import { useEffect, useState } from 'react'
 import { TrackedLink } from '@/app/_components/TrackedLink'
 import { openAnalyticsPreferences } from '@/lib/analytics'
 import { appRoutes } from '@/lib/routes'
-import { INSTAGRAM_URL } from '@/lib/social-profiles'
-import { FOOTER_LEGAL_ITEMS, FOOTER_NAV_GROUPS } from '@/lib/public-navigation'
+import { FOOTER_LEGAL_ITEMS, FOOTER_NAV_GROUPS, type PublicNavItem } from '@/lib/public-navigation'
 import { formatDateLabel } from '@/lib/format'
 import { translateNavLabel } from '@/lib/i18n/nav-labels'
 import { useT } from '@/lib/i18n/use-locale'
+import { useInstanceConfig } from '@/lib/instance-context'
 import type { FooterData } from '@/server-functions/footer'
 
-const GITHUB_REPO = 'https://github.com/gcaguilar/bizidashboard'
+function isFooterLinkVisible(link: PublicNavItem, config: ReturnType<typeof useInstanceConfig>): boolean {
+  if (link.id === 'biciradar') return config.features.biciradarPromo
+  if (link.id === 'mcp') return config.features.mcp
+  if (link.id === 'barrios') return Boolean(config.districts)
+  return true
+}
 
 export default function Footer({ footerData }: { footerData: FooterData | undefined }) {
   const { locale, t } = useT()
+  const instance = footerData?.instance
+  const contextInstance = useInstanceConfig()
+  const config = instance ?? contextInstance
   const [lastUpdatedIso, setLastUpdatedIso] = useState<string | null>(null)
   const version = footerData?.version ?? null
+  const visibleGroups = FOOTER_NAV_GROUPS.map((group) =>
+    group.filter((link) => isFooterLinkVisible(link, config))
+  ).filter((group) => group.length > 0)
 
   useEffect(() => {
     let cancelled = false
@@ -39,22 +50,17 @@ export default function Footer({ footerData }: { footerData: FooterData | undefi
   }, [])
 
   const lastUpdated = lastUpdatedIso ? formatDateLabel(lastUpdatedIso) : null
+  const repositoryUrl = config.links.repositoryUrl
+  const instagramUrl = config.links.instagramUrl
 
   return (
     <footer className="border-t border-[var(--border)] bg-[var(--background)] py-8">
       <div className="mx-auto max-w-[1280px] px-4">
         <div className="flex flex-col items-center gap-6">
           <div className="flex flex-col items-center gap-2">
-            <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[var(--muted)]">
-              {FOOTER_NAV_GROUPS[0].map(link => (
-                <TrackedLink key={link.href} href={link.href} ctaEvent={{ source: 'footer', ctaId: link.ctaId, destination: link.ctaId, sourceRole: 'utility', destinationRole: 'hub', transitionKind: 'within_public' }} className="hover:text-[var(--foreground)] transition">
-                  {translateNavLabel(locale, link)}
-                </TrackedLink>
-              ))}
-            </nav>
-            {FOOTER_NAV_GROUPS.slice(1).map((group, index) => (
+            {visibleGroups.map((group, index) => (
               <nav key={index} className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[var(--muted)]">
-                {group.map(link => (
+                {group.map((link) => (
                   <TrackedLink key={link.href} href={link.href} ctaEvent={{ source: 'footer', ctaId: link.ctaId, destination: link.ctaId, sourceRole: 'utility', destinationRole: 'hub', transitionKind: 'within_public' }} className="hover:text-[var(--foreground)] transition">
                     {translateNavLabel(locale, link)}
                   </TrackedLink>
@@ -62,7 +68,7 @@ export default function Footer({ footerData }: { footerData: FooterData | undefi
               </nav>
             ))}
             <nav aria-label={t('nav.legalAriaLabel')} className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-[var(--border)] pt-2 text-xs text-[var(--muted)]">
-              {FOOTER_LEGAL_ITEMS.map(link => (
+              {FOOTER_LEGAL_ITEMS.map((link) => (
                 <TrackedLink key={link.href} href={link.href} ctaEvent={{ source: 'footer', ctaId: link.ctaId, destination: link.ctaId, sourceRole: 'utility', destinationRole: 'hub', transitionKind: 'within_public' }} className="hover:text-[var(--foreground)] transition">
                   {translateNavLabel(locale, link)}
                 </TrackedLink>
@@ -86,61 +92,79 @@ export default function Footer({ footerData }: { footerData: FooterData | undefi
             {version && (
               <p className="text-[10px] text-[var(--muted)]">
                 {t('footer.build')}{' '}
-                <a
-                  href={`${GITHUB_REPO}/commit/${version.gitSha}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-mono underline hover:text-[var(--foreground)]"
-                >
-                  {version.gitSha.substring(0, 7)}
-                </a>
+                {repositoryUrl ? (
+                  <a
+                    href={`${repositoryUrl}/commit/${version.gitSha}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono underline hover:text-[var(--foreground)]"
+                  >
+                    {version.gitSha.substring(0, 7)}
+                  </a>
+                ) : (
+                  <span className="font-mono">{version.gitSha.substring(0, 7)}</span>
+                )}
                 {version.buildDate && <> · {formatDateLabel(version.buildDate)}</>}
               </p>
             )}
-            <p>
-              {t('footer.madeWith')}{' '}
-              <a
-                href="https://www.linkedin.com/in/guillermocastella/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline underline-offset-2 hover:text-[var(--foreground)]"
-              >
-                Guillermo Castella
-              </a>
-            </p>
+            {config.links.ownerName ? (
+              <p>
+                {t('footer.madeWith')}{' '}
+                {config.links.ownerUrl ? (
+                  <a
+                    href={config.links.ownerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-[var(--foreground)]"
+                  >
+                    {config.links.ownerName}
+                  </a>
+                ) : (
+                  <span>{config.links.ownerName}</span>
+                )}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-4 text-xs text-[var(--muted)]">
-            <a
-              href={GITHUB_REPO}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[var(--foreground)] transition"
-            >
-              GitHub
-            </a>
-            <a
-              href={INSTAGRAM_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[var(--foreground)] transition"
-            >
-              Instagram
-            </a>
-            <a
-              href={appRoutes.wrapped()}
-              className="font-semibold text-[var(--primary)] hover:underline transition"
-            >
-              Bizi Wrapped 2026
-            </a>
-            <a
-              href={`${GITHUB_REPO}/issues`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[var(--foreground)] transition"
-            >
-              {t('footer.reportIssue')}
-            </a>
+            {repositoryUrl ? (
+              <a
+                href={repositoryUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[var(--foreground)] transition"
+              >
+                GitHub
+              </a>
+            ) : null}
+            {instagramUrl ? (
+              <a
+                href={instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[var(--foreground)] transition"
+              >
+                Instagram
+              </a>
+            ) : null}
+            {config.features.wrapped ? (
+              <a
+                href={appRoutes.wrapped()}
+                className="font-semibold text-[var(--primary)] hover:underline transition"
+              >
+                Bici Wrapped
+              </a>
+            ) : null}
+            {repositoryUrl ? (
+              <a
+                href={`${repositoryUrl}/issues`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[var(--foreground)] transition"
+              >
+                {t('footer.reportIssue')}
+              </a>
+            ) : null}
           </div>
 
           <p className="text-xs text-[var(--muted)]">

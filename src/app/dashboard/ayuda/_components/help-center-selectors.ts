@@ -1,6 +1,6 @@
 import { CATEGORY_PRIORITY, FAQ_ITEMS, FAQ_PRIORITY_IDS } from './help-center-content';
 import type { FaqItem } from './help-center-content';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 
 const CATEGORY_PRIORITY_MAP = new Map<string, number>(
   CATEGORY_PRIORITY.map((category, index) => [category, index])
@@ -58,7 +58,7 @@ export function formatDateTime(value: string | null | undefined): string {
     return 'Sin datos';
   }
 
-  return parsed.toLocaleString('es-ES', { timeZone: TIMEZONE });
+  return parsed.toLocaleString('es-ES', { timeZone: getInstanceTimezone() });
 }
 
 export function getHelpCenterCategories(): string[] {

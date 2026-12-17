@@ -12,6 +12,7 @@ import { useT } from '@/lib/i18n/use-locale';
 import { appRoutes } from '@/lib/routes';
 import { PUBLIC_MAIN_NAV_ITEMS, PUBLIC_MORE_NAV_ITEMS, PUBLIC_NAV_ITEMS } from '@/lib/public-navigation';
 import { useDismissOnOutsideClick } from '@/lib/use-dismiss-on-outside-click';
+import { useInstanceConfig } from '@/lib/instance-context';
 
 function buildNavEvent(source: string, ctaId: string) {
   return {
@@ -26,6 +27,15 @@ function buildNavEvent(source: string, ctaId: string) {
 
 export default function Header() {
   const { locale, t } = useT();
+  const instance = useInstanceConfig();
+  const visibleMainNav = PUBLIC_MAIN_NAV_ITEMS.filter((link) => link.id !== 'biciradar' || instance.features.biciradarPromo);
+  const visibleMoreNav = PUBLIC_MORE_NAV_ITEMS.filter((link) => link.id !== 'mcp' || instance.features.mcp);
+  const visibleNav = PUBLIC_NAV_ITEMS.filter((link) => {
+    if (link.id === 'biciradar') return instance.features.biciradarPromo;
+    if (link.id === 'mcp') return instance.features.mcp;
+    if (link.id === 'barrios') return Boolean(instance.districts);
+    return true;
+  });
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -39,14 +49,14 @@ export default function Header() {
           href={appRoutes.home()}
           className="shrink-0 whitespace-nowrap text-lg font-bold text-[var(--foreground)]"
         >
-          DatosBizi
+          {instance.brandName}
         </TrackedLink>
 
         <nav
           aria-label={t('nav.mainAriaLabel')}
           className="hidden min-w-0 flex-1 items-center gap-x-3 text-sm md:flex"
         >
-          {PUBLIC_MAIN_NAV_ITEMS.map((link) => (
+          {visibleMainNav.map((link) => (
             <TrackedLink
               key={link.href}
               href={link.href}
@@ -74,7 +84,7 @@ export default function Header() {
                 role="menu"
                 className="absolute right-0 top-full mt-2 flex min-w-[10rem] flex-col gap-1 rounded-xl border border-[var(--border)] bg-[var(--card)] p-2 shadow-lg"
               >
-                {PUBLIC_MORE_NAV_ITEMS.map((link) => (
+                {visibleMoreNav.map((link) => (
                   <TrackedLink
                     key={link.href}
                     href={link.href}
@@ -119,7 +129,7 @@ export default function Header() {
             aria-label={t('nav.mainAriaLabel')}
             className="mx-auto grid max-w-[1280px] grid-cols-2 gap-1 px-3 py-3 text-sm"
           >
-            {PUBLIC_NAV_ITEMS.map((link) => (
+            {visibleNav.map((link) => (
               <TrackedLink
                 key={link.href}
                 href={link.href}

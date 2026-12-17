@@ -36,6 +36,7 @@ import { DashboardPageViewTracker } from '@/app/dashboard/_components/DashboardP
 import { GitHubRepoButton } from '@/app/dashboard/_components/GitHubRepoButton';
 import { PageHeaderCard } from '@/components/layout/page-header-card';
 import { FAQ_ITEMS } from './help-center-content';
+import { getCityName, getSystemName } from '@/lib/site';
 
 // Dashboard sections contract: dashboard, stations, flow, conclusions, redistribucion, help.
 import {
@@ -179,7 +180,7 @@ export function HelpCenterClient({ historyMeta }: HelpCenterClientProps) {
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)] text-white">
                 B
               </div>
-              <h2 className="text-lg font-bold text-[var(--foreground)]">Bizi Zaragoza</h2>
+              <h2 className="text-lg font-bold text-[var(--foreground)]">{getSystemName()} {getCityName()}</h2>
             </div>
           </div>
 
@@ -239,7 +240,7 @@ export function HelpCenterClient({ historyMeta }: HelpCenterClientProps) {
               Preguntas frecuentes
             </h1>
             <p className="mt-4 text-lg text-[var(--muted)]">
-              Explora nuestra metodología y resuelve dudas sobre como procesamos los datos de Bizi Zaragoza en tiempo real.
+              Explora nuestra metodología y resuelve dudas sobre cómo procesamos los datos de {getSystemName()} {getCityName()} en tiempo real.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--muted)]">
               <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1">
@@ -299,7 +300,7 @@ export function HelpCenterClient({ historyMeta }: HelpCenterClientProps) {
                   {historyMeta?.coverage?.totalStations ?? 0}
                 </p>
                 <p className="mt-3 text-xs text-[var(--muted)]">
-                  Fuente: {historyMeta?.source?.provider ?? 'Bizi Zaragoza GBFS'}
+                  Fuente: {historyMeta?.source?.provider ?? `${getSystemName()} ${getCityName()} GBFS`}
                 </p>
                 <TrackedAnchor
                   href={historyMeta?.source?.gbfsDiscoveryUrl ?? 'https://zaragoza.publicbikesystem.net/customer/gbfs/v2/gbfs.json'}

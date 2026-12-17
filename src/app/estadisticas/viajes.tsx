@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { buildSeoHead } from '@/lib/seo-head'
 import { fetchSeoLandingData } from '@/server-functions/seo-landing';
 import { PageShell } from '@/components/layout/page-shell';
@@ -16,8 +17,8 @@ export const Route = createFileRoute('/estadisticas/viajes')({
   loader: () => fetchSeoLandingData({ data: { slug: 'viajes-por-mes-zaragoza' } }),
   head: ({ loaderData }) =>
     buildSeoHead({
-      title: 'Actividad y viajes estimados de Bizi Zaragoza | DatosBizi',
-      description: 'Consulta la evolución diaria y mensual de la actividad estimada de Bizi Zaragoza. No representa viajes oficiales individuales.',
+      title: `Actividad y viajes estimados de ${getSystemName()} ${getCityName()} | ${getBrandName()}`,
+      description: `Consulta la evolución diaria y mensual de la actividad estimada de ${getSystemName()} ${getCityName()}. No representa viajes oficiales individuales.`,
       path: appRoutes.statsViajes(),
       robots: loaderData?.indexability.indexable ? undefined : 'noindex, follow',
     }),

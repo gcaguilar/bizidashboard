@@ -8,6 +8,7 @@
  * cubrirla sin mocks.
  */
 
+import { getInstanceTimezone } from '@/lib/instance-config';
 import { ANALYTICS_WINDOWS } from '@/analytics/types';
 import type { StationDailyDemandRow } from '@/analytics/queries/read';
 import type { CriticalEpisodeRow } from '@/analytics/queries/rebalancing';
@@ -23,7 +24,6 @@ import type { NetworkHealth } from '@/lib/network-health';
 import type { ServiceCause } from '@/lib/service-calendar';
 import {
   getIsoWeekday,
-  SOCIAL_TIMEZONE,
   toDateKey,
   type HourlyActivitySample,
   type RobustAnomaly,
@@ -308,7 +308,7 @@ export function sumLatestHourActivity(
 /** Dia ISO y hora local del bucket mas reciente, para la referencia horaria. */
 export function getLatestBucketContext(
   rows: readonly LatestHourMobilityRow[],
-  timeZone: string = SOCIAL_TIMEZONE
+  timeZone: string = getInstanceTimezone()
 ): { weekday: number; hour: number } | null {
   const latestStart = getLatestMobilityBucketStart(rows);
   if (!latestStart) {

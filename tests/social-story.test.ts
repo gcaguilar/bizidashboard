@@ -104,7 +104,7 @@ describe('morning story', () => {
 
     expect(story).not.toBeNull();
     expect(story?.headline).toBe('2 estaciones que suelen vaciarse, sin bicis');
-    expect(story?.kicker).toBe('Bizi esta mañana · 08:30');
+    expect(story?.kicker).toBe('bici pública esta mañana · 08:30');
     expect(story?.facts.map((fact) => fact.label)).toEqual(
       expect.arrayContaining(['Estaciones sin bicis', 'En toda la red'])
     );
@@ -127,7 +127,7 @@ describe('morning story', () => {
       dataWindow: '08:29',
     });
 
-    expect(story?.kicker).toBe('Bizi esta mañana · 08:29');
+    expect(story?.kicker).toBe('bici pública esta mañana · 08:29');
     expect(story?.caption).toContain('08:29');
     expect(story?.altText).toContain('Datos de las 08:29.');
   });
@@ -152,7 +152,7 @@ describe('morning story', () => {
     });
 
     expect(story?.headline).toBe('Hay bicis en las estaciones que suelen vaciarse');
-    expect(story?.kicker).toBe('Bizi este fin de semana · 08:30');
+    expect(story?.kicker).toBe('bici pública este fin de semana · 08:30');
     expect(story?.kicker).not.toMatch(COMMUTE_TERM);
   });
 
@@ -533,7 +533,7 @@ describe('afternoon story priority', () => {
     });
 
     // Sin causa, un pico suelto no se cuenta: cae al resumen por distritos.
-    expect(withoutCause.headline).toBe('Más uso de la Bizi en Centro');
+    expect(withoutCause.headline).toBe('Más uso de bici pública en Centro');
     expect(withoutCause.facts.map((fact) => fact.value).join(' ')).not.toContain(
       'Fiestas del Pilar'
     );
@@ -557,8 +557,8 @@ describe('afternoon story priority', () => {
       },
     });
 
-    expect(story.headline).toBe('Más uso de la Bizi en Centro');
-    expect(story.kicker).toBe('Bizi esta tarde · 17:00–18:30');
+    expect(story.headline).toBe('Más uso de bici pública en Centro');
+    expect(story.kicker).toBe('bici pública esta tarde · 17:00–18:30');
     expect(story.facts[0]).toEqual({ label: 'Más uso', value: 'Centro' });
     expect(story.facts[1]).toEqual({ label: 'Segundo', value: 'Delicias' });
     expect(story.bars?.[0]).toEqual({ label: 'Centro', value: 150 });
@@ -652,7 +652,7 @@ describe('afternoon story priority', () => {
       network: { ...network, totalStations: 0, criticalStationsCount: 0 },
     });
 
-    expect(story.kicker).toBe('Bizi este fin de semana · tarde · 17:00–18:30');
+    expect(story.kicker).toBe('bici pública este fin de semana · tarde · 17:00–18:30');
     expect(story.kicker).not.toMatch(COMMUTE_TERM);
     expect(story.facts.length).toBeGreaterThan(0);
   });
@@ -677,7 +677,7 @@ describe('afternoon "where to leave the bike" branch', () => {
     });
 
     expect(story.headline).toBe('2 estaciones que suelen llenarse, sin huecos');
-    expect(story.kicker).toBe('Bizi esta tarde · 17:00–18:30');
+    expect(story.kicker).toBe('bici pública esta tarde · 17:00–18:30');
     expect(story.facts).toEqual(
       expect.arrayContaining([
         { label: 'Estaciones sin huecos', value: 'Plaza España · Independencia' },
@@ -757,7 +757,7 @@ describe('afternoon "where to leave the bike" branch', () => {
   it('falls through to the district pulse when no station is full', () => {
     const story = buildAfternoonStory({ ...base, fullStations: selection('none', []) });
 
-    expect(story.headline).toBe('Más uso de la Bizi en Centro');
+    expect(story.headline).toBe('Más uso de bici pública en Centro');
   });
 });
 
@@ -846,7 +846,7 @@ describe('opposite side of each daily story', () => {
 
     expect(whereToLeave.headline).toBe('1 estación que suele llenarse, sin huecos');
     expect(whereToLeave.facts).toContainEqual(expected);
-    expect(pulse.headline).toBe('Más uso de la Bizi en Centro');
+    expect(pulse.headline).toBe('Más uso de bici pública en Centro');
     expect(pulse.facts).toContainEqual(expected);
   });
 
@@ -923,7 +923,7 @@ describe('midday story', () => {
     expect(story?.slot).toBe('midday');
     expect(story?.family).toBe('daily-story');
     expect(story?.headline).toBe('2 estaciones habituales sin bicis y 1 sin huecos');
-    expect(story?.kicker).toBe('Bizi a mediodía · 13:00');
+    expect(story?.kicker).toBe('bici pública a mediodía · 13:00');
     expect(story?.facts.map((fact) => fact.label)).toEqual([
       'Estaciones que suelen vaciarse',
       'Dónde coger bici cerca',
@@ -1047,7 +1047,7 @@ describe('midday story', () => {
       fullStations: selection('none', []),
     });
 
-    expect(weekend?.kicker).toBe('Bizi este fin de semana · mediodía · 13:00');
+    expect(weekend?.kicker).toBe('bici pública este fin de semana · mediodía · 13:00');
     expect(weekend?.kicker).not.toMatch(COMMUTE_TERM);
     expect(
       buildMiddayStory({
@@ -1066,15 +1066,15 @@ describe('weekly carousel', () => {
 
     expect(carousel).not.toBeNull();
     expect(carousel?.slides).toHaveLength(5);
-    expect(carousel?.headline).toBe('Centro: donde más se usa la Bizi');
-    expect(carousel?.slides[0]?.headline).toBe('Centro: donde más se usa la Bizi');
+    expect(carousel?.headline).toBe('Centro: donde más se usa bici pública');
+    expect(carousel?.slides[0]?.headline).toBe('Centro: donde más se usa bici pública');
     expect(carousel?.slides[0]?.facts[0]).toEqual({
       label: 'Cómo se mide',
       value: 'Uso medio de cada estación del distrito',
     });
     expect(carousel?.slides[0]?.kicker).toBe('Semana del 19 al 25 de octubre');
     expect(carousel?.caption).toContain(
-      'Centro: donde más se usa la Bizi · semana del 19 al 25 de octubre'
+      'Centro: donde más se usa bici pública · semana del 19 al 25 de octubre'
     );
     expect(carousel?.slides[1]?.facts[0]).toEqual({
       label: '1. Centro',
@@ -1083,7 +1083,7 @@ describe('weekly carousel', () => {
     expect(carousel?.slides[2]?.headline).toBe('El uso en Centro sube un 20%');
     expect(carousel?.slides[3]?.headline).toBe('Delicias: más horas sin bicis o huecos');
     expect(carousel?.slides[4]?.facts[0]?.label).toBe('Qué son los puntos de actividad');
-    expect(carousel?.slides[4]?.facts[1]?.value).toContain('datosbizi.com');
+    expect(carousel?.slides[4]?.facts[1]?.value).toContain('localhost:3000');
   });
 
   it('adds a sixth "Barrio del día" slide before the CTA', () => {
@@ -1109,7 +1109,7 @@ describe('weekly carousel', () => {
     ]);
     // La CTA sigue cerrando el carrusel.
     expect(carousel?.slides[5]?.facts[0]?.label).toBe('Qué son los puntos de actividad');
-    expect(carousel?.slides[5]?.facts[1]?.value).toContain('datosbizi.com');
+    expect(carousel?.slides[5]?.facts[1]?.value).toContain('localhost:3000');
   });
 
   it('keeps the spotlight honest when the district has no critical hours', () => {
@@ -1161,13 +1161,13 @@ describe('weekly carousel', () => {
     expect(carousel?.caption).toContain(
       'utm_source=instagram&utm_medium=social&utm_campaign=weekly'
     );
-    expect(carousel?.caption).toContain('#BiziZaragoza');
+    expect(carousel?.caption).toContain('#Zaragoza');
     expect(carousel?.caption).toContain('#DatosAbiertos');
     expect(carousel?.caption).toContain(SOCIAL_FEED_DISCLAIMER);
     // Una foto de la red de un lunes no resume la semana.
     expect(carousel?.caption).not.toContain('12 de 276');
     expect(carousel?.altText).toContain('Carrusel');
-    expect(carousel?.slides.every((slide) => slide.footer.includes('datosbizi.com'))).toBe(
+    expect(carousel?.slides.every((slide) => slide.footer.includes('localhost:3000'))).toBe(
       true
     );
   });
@@ -1184,7 +1184,7 @@ describe('weekly carousel', () => {
     const carousel = buildWeeklyCarousel({ week, districts: [big, ...districts], network });
 
     // Grande suma mas (2000) pero 50 por estacion; Centro tiene 150.
-    expect(carousel?.slides[0]?.headline).toBe('Centro: donde más se usa la Bizi');
+    expect(carousel?.slides[0]?.headline).toBe('Centro: donde más se usa bici pública');
   });
 
   it('ignores growth computed over a tiny base', () => {
@@ -1307,7 +1307,7 @@ describe('weekly feature story', () => {
       report: monthlyReport(),
     });
 
-    expect(story?.headline).toBe('¿La Bizi se usa igual todos los días?');
+    expect(story?.headline).toBe('¿bici pública se usa igual todos los días?');
     expect(story?.facts[0]).toEqual({
       label: 'Entre semana y fin de semana',
       value: 'Entre semana se usa un 67% más por día',
@@ -1318,7 +1318,7 @@ describe('weekly feature story', () => {
   it('summarises the network for the week', () => {
     const story = buildFeatureStory({ ...base, theme: 'network' });
 
-    expect(story?.headline).toBe('La red de Bizi esta semana');
+    expect(story?.headline).toBe('La red de bici pública esta semana');
     expect(story?.facts).toEqual([
       { label: 'Estaciones en la red', value: '3' },
       { label: 'Puntos de actividad', value: '2700 en la semana' },
@@ -1520,7 +1520,7 @@ describe('monthly carousel', () => {
 
     expect(carousel).not.toBeNull();
     expect(carousel?.slides).toHaveLength(6);
-    expect(carousel?.headline).toBe('La Bizi en septiembre de 2026');
+    expect(carousel?.headline).toBe('La bici pública en septiembre de 2026');
     expect(carousel?.slides[1]?.facts).toEqual([
       { label: 'Uso estimado', value: '12.345 puntos de actividad/mes' },
       { label: 'Hora con más uso', value: '18:00–19:00' },
@@ -1564,14 +1564,14 @@ describe('monthly carousel', () => {
       { label: 'Casablanca', value: 83 },
     ]);
     expect(carousel?.slides[5]?.facts[0]?.value).toBe(
-      'datosbizi.com/informes/2026-09'
+      'localhost:3000/informes/2026-09'
     );
-    expect(carousel?.caption).toContain('#BiziZaragoza');
+    expect(carousel?.caption).toContain('#Zaragoza');
     expect(carousel?.caption).toContain(
       'utm_source=instagram&utm_medium=social&utm_campaign=monthly'
     );
     expect(carousel?.caption).toContain(
-      'La Bizi en septiembre de 2026: Santa Isabel lidera el uso por estación'
+      'bici pública en septiembre de 2026: Santa Isabel lidera el uso por estación'
     );
     expect(carousel?.caption).toContain('La red gana actividad');
     expect(carousel?.caption).not.toContain('Septiembre cierra con más movimiento estimado');
@@ -1633,7 +1633,7 @@ describe('monthly carousel', () => {
     });
 
     expect(carousel?.slides[5]?.facts[0]?.value).toBe(
-      'datosbizi.com/informes/septiembre'
+      'localhost:3000/informes/septiembre'
     );
   });
 

@@ -1,6 +1,13 @@
 import { queryOptions } from '@tanstack/react-query';
+import { getInstanceConfig } from '@/lib/instance-config';
 
-export const DISTRICTS_GEOJSON_URL = '/data/distritos-zaragoza.geojson';
+export function getDistrictsGeojsonUrl(): string | null {
+  return getInstanceConfig().districts?.geojsonUrl ?? null;
+}
+
+export function getDistrictNameProperty(): string {
+  return getInstanceConfig().districts?.nameProperty ?? 'distrito';
+}
 
 export const districtCollectionQueryOptions = queryOptions({
   queryKey: ['districts', 'collection'],
@@ -146,7 +153,12 @@ export function isDistrictCollection(value: unknown): value is DistrictCollectio
 }
 
 async function loadDistrictCollection(signal?: AbortSignal): Promise<DistrictCollection | null> {
-  const response = await fetch(DISTRICTS_GEOJSON_URL, { signal });
+  const url = getDistrictsGeojsonUrl();
+  if (!url) {
+    return null;
+  }
+
+  const response = await fetch(url, { signal });
 
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`);
@@ -163,6 +175,10 @@ async function loadDistrictCollection(signal?: AbortSignal): Promise<DistrictCol
 
 export async function fetchDistrictCollection(signal?: AbortSignal): Promise<DistrictCollection | null> {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+
+  if (!getDistrictsGeojsonUrl()) {
+    return null;
+  }
 
   if (districtCollectionCache) {
     return districtCollectionCache;
@@ -228,7 +244,9 @@ export function findDistrictName(
       continue;
     }
 
-    return district.properties?.distrito ?? 'Distrito sin nombre';
+    const property = getDistrictNameProperty();
+    const name = district.properties?.[property] ?? district.properties?.distrito;
+    return typeof name === 'string' && name.length > 0 ? name : 'Distrito sin nombre';
   }
 
   return null;

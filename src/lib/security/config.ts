@@ -1,5 +1,6 @@
 import { isKnownInsecureSecret } from '@/lib/security/known-insecure-secrets';
 import { logger } from '@/lib/logger';
+import { parseInstanceConfig } from '@/lib/instance-config';
 
 const ENABLED_VALUES = new Set(['1', 'true', 'yes', 'on']);
 const DEFAULT_MOBILE_ALLOWED_HEADERS = [
@@ -184,6 +185,12 @@ export function validateRuntimeConfiguration(): void {
     if (!sessionSecret || sessionSecret.length < 32 || isKnownInsecureSecret(sessionSecret)) {
       problems.push('SESSION_SECRET must be configured (min 32 chars, non-default) when developer login is enabled.');
     }
+  }
+
+  try {
+    parseInstanceConfig(process.env);
+  } catch (error) {
+    problems.push(error instanceof Error ? error.message : 'Invalid instance configuration.');
   }
 
   if (problems.length > 0) {

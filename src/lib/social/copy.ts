@@ -14,31 +14,105 @@
 import { formatInteger, formatPercent, formatRatioDelta, formatRatioMagnitude } from '@/lib/format';
 import { formatMonthLabel } from '@/lib/months';
 import { getIsoWeekday, isValidDateKey, parseDateKey } from '@/lib/social/data';
+import { getInstanceConfig } from '@/lib/instance-config';
 import type {
   SocialCarouselSlide,
   SocialSlot,
   SocialStoryFact,
 } from '@/lib/social/types';
 
-export const SOCIAL_HASHTAGS = [
-  '#BiziZaragoza',
-  '#Zaragoza',
-  '#MovilidadSostenible',
-  '#Bicicleta',
-  '#DatosAbiertos',
-] as const;
+export type SocialCopyContext = {
+  brandName: string;
+  cityName: string;
+  systemName: string;
+  siteHost: string;
+  hashtags: readonly string[];
+  footer: string;
+  disclaimer: string;
+  ctaLabel: string;
+};
+
+function hostFromSiteUrl(value: string): string {
+  try {
+    return new URL(value).host;
+  } catch {
+    return value.replace(/^https?:\/\//u, '').replace(/\/+$/u, '');
+  }
+}
+
+function hashtagSlug(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/gu, '')
+    .replace(/[^a-zA-Z0-9]+/gu, '')
+    .trim();
+}
+
+function defaultHashtags(cityName: string, systemName: string): string[] {
+  const city = hashtagSlug(cityName);
+  const system = hashtagSlug(systemName);
+  return Array.from(
+    new Set(
+      [
+        '#MovilidadSostenible',
+        '#Bicicleta',
+        '#DatosAbiertos',
+        city ? `#${city}` : '',
+        system ? `#${system}` : '',
+      ].filter(Boolean)
+    )
+  ).slice(0, 5);
+}
+
+function parseHashtagsEnv(envValue: string | undefined, fallback: readonly string[]): readonly string[] {
+  if (!envValue?.trim()) {
+    return fallback;
+  }
+  const tags = envValue
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => (entry.startsWith('#') ? entry : `#${entry}`));
+  return tags.length > 0 ? Array.from(new Set(tags)).slice(0, 5) : fallback;
+}
+
+export function getSocialCopyContext(
+  overrides: Partial<SocialCopyContext> = {}
+): SocialCopyContext {
+  const instance = getInstanceConfig();
+  const siteHost = hostFromSiteUrl(instance.siteUrl);
+  const hashtags = parseHashtagsEnv(
+    typeof process !== 'undefined' ? process.env.SOCIAL_HASHTAGS : undefined,
+    defaultHashtags(instance.cityName, instance.systemName)
+  );
+  return {
+    brandName: overrides.brandName ?? instance.brandName,
+    cityName: overrides.cityName ?? instance.cityName,
+    systemName: overrides.systemName ?? instance.systemName,
+    siteHost: overrides.siteHost ?? siteHost,
+    hashtags: overrides.hashtags ?? hashtags,
+    footer:
+      overrides.footer ??
+      `${siteHost} · datos abiertos de ${instance.systemName} ${instance.cityName}`,
+    disclaimer:
+      overrides.disclaimer ??
+      `Datos abiertos de ${instance.systemName} ${instance.cityName}. Estimación a partir de las bicis disponibles en cada estación, no viajes reales.`,
+    ctaLabel: overrides.ctaLabel ?? 'Explora los datos en',
+  };
+}
+
+export const SOCIAL_HASHTAGS = getSocialCopyContext().hashtags as string[];
 
 export const SOCIAL_HASHTAGS_TEXT = SOCIAL_HASHTAGS.join(' ');
 
 /** Aviso legal obligatorio en el feed. */
-export const SOCIAL_FEED_DISCLAIMER =
-  'Datos abiertos de Bizi Zaragoza. Estimación a partir de las bicis disponibles en cada estación, no viajes reales.';
+export const SOCIAL_FEED_DISCLAIMER = getSocialCopyContext().disclaimer;
 
 /** Pie comun de stories y laminas. */
-export const SOCIAL_STORY_FOOTER = 'datosbizi.com · datos abiertos de Bizi Zaragoza';
+export const SOCIAL_STORY_FOOTER = getSocialCopyContext().footer;
 export const SOCIAL_FEED_FOOTER = SOCIAL_STORY_FOOTER;
 
-export const SOCIAL_FEED_CTA = 'Explora tu barrio en datosbizi.com';
+export const SOCIAL_FEED_CTA = `${getSocialCopyContext().ctaLabel} ${getSocialCopyContext().siteHost}`;
 
 export type SocialTrackingInput = {
   slot: SocialSlot;
@@ -54,6 +128,7 @@ export type SocialTrackingInput = {
  * directo. `utm_content` distingue el tema semanal.
  */
 export function buildSocialTrackingUrl(input: SocialTrackingInput): string {
+  const context = getSocialCopyContext();
   const rawPath = input.path?.trim() || '/';
   const path = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
   const params = new URLSearchParams({
@@ -67,14 +142,15 @@ export function buildSocialTrackingUrl(input: SocialTrackingInput): string {
     params.set('utm_content', theme);
   }
 
-  return `datosbizi.com${path}?${params.toString()}`;
+  return `${context.siteHost}${path}?${params.toString()}`;
 }
 
 /** CTA del feed con el enlace ya atribuido. */
 export function buildSocialCta(
   input: SocialTrackingInput & { label?: string }
 ): string {
-  const label = input.label?.trim() || 'Explora tu barrio en';
+  const context = getSocialCopyContext();
+  const label = input.label?.trim() || context.ctaLabel;
   return `${label} ${buildSocialTrackingUrl(input)}`;
 }
 
@@ -190,20 +266,24 @@ export type SocialDayFraming = {
  * fin de semana conserva los dos slots pero evita el lenguaje de ida al
  * trabajo. Los festivos solo se nombran si el llamante aporta una causa curada.
  */
-export function getDayFraming(dateKey: string): SocialDayFraming {
+export function getDayFraming(dateKey: string, systemName?: string): SocialDayFraming {
   const weekend = isWeekendDateKey(dateKey);
+  const system = systemName ?? getSocialCopyContext().systemName;
 
   return {
     isWeekend: weekend,
-    morningKicker: weekend ? 'Bizi este fin de semana' : 'Bizi esta mañana',
-    middayKicker: weekend ? 'Bizi este fin de semana · mediodía' : 'Bizi a mediodía',
-    afternoonKicker: weekend ? 'Bizi este fin de semana · tarde' : 'Bizi esta tarde',
+    morningKicker: weekend ? `${system} este fin de semana` : `${system} esta mañana`,
+    middayKicker: weekend ? `${system} este fin de semana · mediodía` : `${system} a mediodía`,
+    afternoonKicker: weekend ? `${system} este fin de semana · tarde` : `${system} esta tarde`,
     label: weekend ? 'Fin de semana' : 'Entre semana',
   };
 }
 
-export function buildHashtags(extra: readonly string[] = []): string[] {
-  const merged = [...SOCIAL_HASHTAGS, ...extra.map((tag) => tag.trim()).filter(Boolean)];
+export function buildHashtags(
+  extra: readonly string[] = [],
+  baseHashtags: readonly string[] = SOCIAL_HASHTAGS
+): string[] {
+  const merged = [...baseHashtags, ...extra.map((tag) => tag.trim()).filter(Boolean)];
   return Array.from(new Set(merged)).slice(0, 5);
 }
 
@@ -230,8 +310,9 @@ export function buildFeedCaption(input: FeedCaptionInput): string {
   const facts = (input.facts ?? []).slice(0, 3).map(formatCaptionFact);
   const context = input.context ? normalizeText(input.context) : '';
   const cta = input.cta ? normalizeText(input.cta) : '';
-  const hashtags = buildHashtags(input.hashtags);
-  const disclaimer = normalizeText(input.disclaimer ?? SOCIAL_FEED_DISCLAIMER);
+  const copyContext = getSocialCopyContext();
+  const hashtags = buildHashtags(input.hashtags, copyContext.hashtags);
+  const disclaimer = normalizeText(input.disclaimer ?? copyContext.disclaimer);
 
   const tail = [hashtags.join(' '), disclaimer].filter(Boolean).join('\n\n');
   const safeTail =
@@ -351,7 +432,8 @@ export function buildSocialAltText(input: SocialAltTextInput): string {
     parts.push(`Contexto: ${normalizeText(input.cause.label)}.`);
   }
 
-  parts.push('Datos abiertos de Bizi Zaragoza, estimación de uso.');
+  const context = getSocialCopyContext();
+  parts.push(`Datos abiertos de ${context.systemName} ${context.cityName}, estimación de uso.`);
 
   return clampText(parts.join(' '), SOCIAL_ALT_TEXT_MAX_LENGTH);
 }

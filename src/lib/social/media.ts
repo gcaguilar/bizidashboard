@@ -22,14 +22,24 @@ import {
   type SocialConfig,
 } from '@/lib/social/config';
 import type { SocialAsset } from '@/lib/social/types';
+import { getInstanceConfig } from '@/lib/instance-config';
 
 export const TMPFILES_UPLOAD_URL = 'https://tmpfiles.org/api/v1/upload';
 export const TMPFILES_PAGE_BASE_URL = 'https://tmpfiles.org';
 export const DEFAULT_TMPFILES_UPLOAD_TIMEOUT_MS = 30_000;
 export const DEFAULT_TMPFILES_PREFLIGHT_TIMEOUT_MS = 10_000;
 export const DEFAULT_TMPFILES_MIN_BYTES = 10 * 1024;
-export const TMPFILES_USER_AGENT =
-  'DatosBiziSocial/1.0 (+https://datosbizi.com)';
+export function getTmpFilesUserAgent(): string {
+  try {
+    const instance = getInstanceConfig();
+    const site = instance.siteUrl.replace(/\/+$/u, '');
+    return `${instance.brandName.replace(/[^A-Za-z0-9]+/gu, '') || 'BiciDashboard'}Social/1.0 (+${site})`;
+  } catch {
+    return 'BiciDashboardSocial/1.0';
+  }
+}
+
+export const TMPFILES_USER_AGENT = getTmpFilesUserAgent();
 
 const JPEG_MAGIC = [0xff, 0xd8, 0xff] as const;
 const DIRECT_PATH_SEGMENT = '/dl/';
@@ -46,7 +56,9 @@ export type MediaHostErrorCode =
   | 'upload_page_timeout'
   | 'upload_page_http'
   | 'upload_page_response'
+  | 'upload_page_redirect'
   | 'preflight_network'
+  | 'preflight_redirect'
   | 'preflight_timeout'
   | 'preflight_http'
   | 'preflight_content_type'
@@ -323,7 +335,7 @@ export class TmpFilesMediaHost implements MediaHost {
         method: 'POST',
         headers: {
           Accept: 'application/json',
-          'User-Agent': TMPFILES_USER_AGENT,
+          'User-Agent': getTmpFilesUserAgent(),
         },
         body: form,
         signal: timeoutSignal(this.uploadTimeoutMs),
@@ -356,7 +368,7 @@ export class TmpFilesMediaHost implements MediaHost {
         redirect: 'manual',
         headers: {
           Accept: 'text/html',
-          'User-Agent': TMPFILES_USER_AGENT,
+          'User-Agent': getTmpFilesUserAgent(),
         },
         signal: timeoutSignal(this.preflightTimeoutMs),
       });
@@ -427,7 +439,7 @@ export class TmpFilesMediaHost implements MediaHost {
         redirect: 'manual',
         headers: {
           Accept: 'image/jpeg',
-          'User-Agent': TMPFILES_USER_AGENT,
+          'User-Agent': getTmpFilesUserAgent(),
         },
         signal: timeoutSignal(this.preflightTimeoutMs),
       });

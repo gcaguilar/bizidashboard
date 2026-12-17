@@ -9,11 +9,11 @@ import { defineArea } from './define';
  */
 export const homeMessages = defineArea({
   es: {
-    'home.seo.title': 'Bizi {city} en tiempo real: estaciones y bicis | DatosBizi',
+    'home.seo.title': '{system} {city} en tiempo real: estaciones y bicis | {brand}',
     'home.seo.description':
-      'Consulta en tiempo real las estaciones de Bizi {city}: bicis y huecos disponibles, histórico, barrios, informes y API pública. Datos cada 2 minutos.',
-    'home.hero.eyebrow': 'Datos públicos de Bizi {city}',
-    'home.hero.title': 'Entiende cómo está Bizi {city} ahora',
+      'Consulta en tiempo real las estaciones de {system} en {city}: bicis y huecos disponibles, histórico, barrios, informes y API pública. Datos cada 2 minutos.',
+    'home.hero.eyebrow': 'Datos públicos de {system} {city}',
+    'home.hero.title': 'Entiende cómo está {system} {city} ahora',
     'home.hero.subtitle':
       'Consulta bicis y huecos disponibles, detecta estaciones con problemas y descubre cómo cambia la red con el tiempo.',
     'home.hero.networkStatus': 'Ver estado de la red',
@@ -27,14 +27,14 @@ export const homeMessages = defineArea({
       'En las estadísticas de estaciones, filtra por "Con bicis" para ver las que tienen disponibilidad, ordenadas de mayor a menor.',
     'home.faq.updates.question': '¿Cada cuánto se actualizan los datos?',
     'home.faq.updates.answer':
-      'Los datos se actualizan cada pocos minutos desde el sistema oficial de Bizi {city}. En Estado de los datos puedes comprobar la hora de la última actualización.',
+      'Los datos se actualizan cada pocos minutos desde el sistema oficial de {system} {city}. En Estado de los datos puedes comprobar la hora de la última actualización.',
     'home.status.updated': 'Actualizado {time}',
     'home.status.bikes.label': 'Bicis disponibles',
     'home.status.bikes.detail': 'en toda la red',
     'home.status.anchors.label': 'Huecos libres',
     'home.status.anchors.detail': 'anclajes para aparcar',
     'home.status.stations.label': 'Estaciones operativas',
-    'home.status.stations.detail': 'de la red Bizi',
+    'home.status.stations.detail': 'de la red {system}',
     'home.status.critical.label': 'Sin bici o sin hueco',
     'home.status.critical.none': 'ninguna ahora mismo',
     'home.status.critical.some': 'conviene revisarlas',
@@ -212,11 +212,11 @@ export const homeMessages = defineArea({
     'explore.hub.dest.report': 'Informe {month}',
   },
   en: {
-    'home.seo.title': 'Bizi {city} live: stations and bikes | DatosBizi',
+    'home.seo.title': '{system} {city} live: stations and bikes | {brand}',
     'home.seo.description':
-      'Check the Bizi {city} stations in real time: available bikes and free docks, history, districts, reports and a public API. Data every 2 minutes.',
-    'home.hero.eyebrow': 'Public Bizi {city} data',
-    'home.hero.title': 'Understand how Bizi {city} is doing right now',
+      'Check the {system} {city} stations in real time: available bikes and free docks, history, districts, reports and a public API. Data every 2 minutes.',
+    'home.hero.eyebrow': 'Public {system} {city} data',
+    'home.hero.title': 'Understand how {system} {city} is doing right now',
     'home.hero.subtitle':
       'Check available bikes and free docks, spot stations with problems and see how the network changes over time.',
     'home.hero.networkStatus': 'See network status',
@@ -230,14 +230,14 @@ export const homeMessages = defineArea({
       'In the station statistics, filter by "With bikes" to see the ones that have availability, sorted from most to fewest.',
     'home.faq.updates.question': 'How often is the data updated?',
     'home.faq.updates.answer':
-      'The data is updated every few minutes from the official Bizi {city} system. Under Data status you can check the time of the last update.',
+      'The data is updated every few minutes from the official {system} {city} system. Under Data status you can check the time of the last update.',
     'home.status.updated': 'Updated {time}',
     'home.status.bikes.label': 'Available bikes',
     'home.status.bikes.detail': 'across the whole network',
     'home.status.anchors.label': 'Free docks',
     'home.status.anchors.detail': 'docks to park at',
     'home.status.stations.label': 'Working stations',
-    'home.status.stations.detail': 'in the Bizi network',
+    'home.status.stations.detail': 'in the {system} network',
     'home.status.critical.label': 'No bike or no dock',
     'home.status.critical.none': 'none right now',
     'home.status.critical.some': 'worth checking',

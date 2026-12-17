@@ -1,41 +1,19 @@
+'use client';
+
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { CITY_CONFIGS, type City } from '@/lib/constants';
-import { getCurrentCityKey } from '@/lib/site';
+import { useInstanceConfig } from '@/lib/instance-context';
 
 type CitySwitcherProps = {
   className?: string;
   compact?: boolean;
 };
 
-type CitySwitcherItem = {
-  city: City;
-  label: string;
-  statusLabel: string;
-  isActive: boolean;
-};
-
-function getCitySwitcherItems(): CitySwitcherItem[] {
-  const currentCity = getCurrentCityKey();
-
-  return [
-    {
-      city: currentCity,
-      label: CITY_CONFIGS[currentCity].name,
-      statusLabel: 'Activa en esta instalación',
-      isActive: true,
-    },
-  ];
-}
-
 export function CitySwitcher({ className, compact = false }: CitySwitcherProps) {
-  const items = getCitySwitcherItems();
+  const instance = useInstanceConfig();
 
   return (
-    <section
-      aria-label="Ciudad activa en esta instalación"
-      className={className}
-    >
+    <section aria-label="Ciudad activa en esta instalación" className={className}>
       <Card variant="stat" className="rounded-2xl bg-[var(--secondary)] px-3 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -44,42 +22,25 @@ export function CitySwitcher({ className, compact = false }: CitySwitcherProps) 
             </p>
             {!compact ? (
               <p className="text-xs text-[var(--muted)]">
-                Esta instalación pública está operativa solo para Zaragoza y refleja aquí la ciudad
-                disponible.
+                Esta instalación está operativa para {instance.cityName} y refleja aquí la ciudad disponible.
               </p>
             ) : null}
           </div>
-
           <div className="flex flex-wrap items-center gap-2">
-            {items.map((item) => (
-              <div
-                key={item.city}
-                aria-label={item.isActive ? `${item.label} activa en esta instalación` : item.label}
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
-                  item.isActive
-                    ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                    : 'border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]'
-                }`}
-              >
-                <span>{item.label}</span>
-                <Badge
-                  variant="muted"
-                  className={`rounded-full border-transparent px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] ${
-                    item.isActive
-                      ? 'bg-white/18 text-white'
-                      : 'bg-black/5 text-[var(--muted)]'
-                  }`}
-                >
-                  {item.isActive ? 'Activa' : 'Roadmap'}
-                </Badge>
-              </div>
-            ))}
+            <div
+              aria-label={`${instance.cityName} activa en esta instalación`}
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--primary)] bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              <span>{instance.cityName}</span>
+              <Badge variant="muted" className="rounded-full border-transparent bg-white/18 px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] text-white">
+                Activa
+              </Badge>
+            </div>
           </div>
         </div>
-
         {!compact ? (
           <p className="mt-2 text-[11px] text-[var(--muted)]">
-            {items.find((item) => item.isActive)?.statusLabel ?? 'Sin ciudad activa declarada'}.
+            {instance.systemName} · {instance.brandName}
           </p>
         ) : null}
       </Card>

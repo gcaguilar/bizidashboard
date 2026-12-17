@@ -97,7 +97,7 @@ export const Route = createFileRoute('/api/rebalancing-report/')({
 
           const report = await buildRebalancingReport({ days, district })
           const gated = format === 'csv' || days > 30
-          const privateHeaders = gated ? { 'Cache-Control': 'private, no-store' } : {}
+          const privateHeaders: Record<string, string> = gated ? { 'Cache-Control': 'private, no-store' } : {}
 
           if (format === 'csv') {
             const diagCsv = toCsvDiagnostics(report.diagnostics)

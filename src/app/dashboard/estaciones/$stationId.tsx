@@ -6,6 +6,7 @@ import { buildSeoHead } from '@/lib/seo-head';
 import { StationDetailPanel } from '@/app/dashboard/_components/StationDetailPanel';
 import { PageShell } from '@/components/layout/page-shell';
 import { getStationDetailPageData } from '@/server-functions/dashboard-estaciones';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 
 export const Route = createFileRoute('/dashboard/estaciones/$stationId')({
   loader: async ({ params }) => {
@@ -26,10 +27,10 @@ export const Route = createFileRoute('/dashboard/estaciones/$stationId')({
   head: ({ params, loaderData }) => {
     const { stationId } = params;
     const stationName = loaderData?.station?.name ?? stationId;
-    const title = `Estación ${stationId} - DatosBizi`;
+    const title = `Estación ${stationId} - ${getBrandName()}`;
     return buildSeoHead({
       title,
-      description: `Detalle operativo de la estación ${stationName} en el dashboard de DatosBizi.`,
+      description: `Detalle operativo de la estación ${stationName} en el dashboard de ${getBrandName()}.`,
       robots: 'noindex, nofollow',
     });
   },
@@ -55,7 +56,7 @@ function DashboardStationNotFound() {
           No existe la estación {stationId}
         </h1>
         <p className="mt-3 text-sm text-[var(--muted)]">
-          No hay datos para esa estación en la red de Bizi Zaragoza.
+          No hay datos para esa estación en la red de {getSystemName()} {getCityName()}.
         </p>
         <Link to={appRoutes.dashboardStations()} className="ui-primary-button mt-4 inline-flex">
           Volver al directorio de estaciones

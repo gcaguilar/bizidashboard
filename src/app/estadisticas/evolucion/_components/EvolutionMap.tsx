@@ -20,8 +20,17 @@ import {
 import { MAP_FONT_STACK, resolveMapStyle } from '@/lib/map-style';
 import { formatInteger } from '@/lib/format';
 
-const DEFAULT_VIEW = { latitude: 41.65, longitude: -0.882, zoom: 12.1 };
-const DISTRICTS_URL = '/data/distritos-zaragoza.geojson';
+import { getInstanceConfig } from '@/lib/instance-config';
+import { getDefaultDashboardMapView } from '@/lib/map-view-state';
+
+function getDefaultView() {
+  const view = getDefaultDashboardMapView();
+  return { latitude: view.latitude, longitude: view.longitude, zoom: view.zoom };
+}
+
+function getDistrictsUrl(): string | null {
+  return getInstanceConfig().districts?.geojsonUrl ?? null;
+}
 const MAP_TIMEOUT_MS = 12_000;
 
 type Feature = {
@@ -326,26 +335,28 @@ export function EvolutionMap({
         onError={() => setHasError(true)}
         onClick={handleClick}
         interactiveLayerIds={['evolution-stations-circles']}
-        initialViewState={DEFAULT_VIEW}
+        initialViewState={getDefaultView()}
         style={{ width: '100%', height: '100%' }}
         mapStyle={mapStyle}
         workerUrl={maplibreWorkerUrl}
         attributionControl={false}
       >
-        <Source id="evolution-districts" type="geojson" data={DISTRICTS_URL}>
-          <Layer
-            {...({
-              ...DISTRICT_FILL_LAYER,
-              layout: { visibility: showDistricts ? 'visible' : 'none' },
-            } as LayerProps)}
-          />
-          <Layer
-            {...({
-              ...DISTRICT_LINE_LAYER,
-              layout: { visibility: showDistricts ? 'visible' : 'none' },
-            } as LayerProps)}
-          />
-        </Source>
+        {getDistrictsUrl() ? (
+          <Source id="evolution-districts" type="geojson" data={getDistrictsUrl() as string}>
+            <Layer
+              {...({
+                ...DISTRICT_FILL_LAYER,
+                layout: { visibility: showDistricts ? 'visible' : 'none' },
+              } as LayerProps)}
+            />
+            <Layer
+              {...({
+                ...DISTRICT_LINE_LAYER,
+                layout: { visibility: showDistricts ? 'visible' : 'none' },
+              } as LayerProps)}
+            />
+          </Source>
+        ) : null}
 
         <Source id="evolution-stations" type="geojson" data={collection}>
           <Layer {...NEW_HALO_LAYER} />

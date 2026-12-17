@@ -43,10 +43,11 @@ describe('content security policy', () => {
     expect(policy).toContain('https://api.example.com');
   });
 
-  it('allows the tally feedback iframe by default', () => {
+  it('does not allow a feedback iframe until one is configured', () => {
     const policy = buildContentSecurityPolicy({});
 
-    expect(policy).toContain("frame-src 'self' https://tally.so");
+    expect(policy).not.toContain('https://tally.so');
+    expect(policy).toContain("frame-src 'self'");
   });
 
   it('frames the configured feedback origin and controlled extra origins without duplicates', () => {
@@ -65,7 +66,30 @@ describe('content security policy', () => {
       NEXT_PUBLIC_FEEDBACK_URL: 'not-a-url',
     });
 
-    expect(policy).toContain("frame-src 'self' https://tally.so");
+    expect(policy).toContain("frame-src 'self'");
+    expect(policy).not.toContain('not-a-url');
+  });
+
+  it('uses a custom PostHog asset origin without adding the EU asset host', () => {
+    const policy = buildContentSecurityPolicy({
+      POSTHOG_KEY: 'ph_project_token',
+      POSTHOG_HOST: 'https://ingest.example.net',
+      POSTHOG_ASSET_ORIGIN: 'https://assets.example.net',
+    });
+
+    expect(policy).toContain('https://ingest.example.net');
+    expect(policy).toContain('https://assets.example.net');
+    expect(policy).not.toContain('https://eu-assets.i.posthog.com');
+  });
+
+  it('allows configured runtime map origins', () => {
+    const policy = buildContentSecurityPolicy({
+      MAP_TILE_URLS_LIGHT: 'https://tiles.example.com/{z}/{x}/{y}.png',
+      MAP_STYLE_URL_DARK: 'https://styles.example.com/dark',
+    });
+
+    expect(policy).toContain('https://tiles.example.com');
+    expect(policy).toContain('https://styles.example.com');
   });
 
   it('rejects invalid configured URLs', () => {

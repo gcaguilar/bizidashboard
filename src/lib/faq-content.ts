@@ -1,4 +1,9 @@
 import { appRoutes } from '@/lib/routes'
+import { getBrandName, getCityName, getSystemName } from '@/lib/site'
+
+const brand = getBrandName()
+const city = getCityName()
+const system = getSystemName()
 
 export type FaqItem = {
   question: string
@@ -13,37 +18,37 @@ export type FaqItem = {
  */
 export const FAQ_ITEMS: FaqItem[] = [
   {
-    question: '¿Qué es DatosBizi?',
+    question: `¿Qué es ${brand}?`,
     answer:
-      'DatosBizi es un observatorio público e independiente de Bizi Zaragoza. Reúne disponibilidad en vivo, histórico, barrios, informes mensuales y una API de datos abiertos. No es la web oficial del servicio ni su operador.',
+      `${brand} es un observatorio público e independiente de ${system} ${city}. Reúne disponibilidad en vivo, histórico, barrios, informes mensuales y una API de datos abiertos. No es la web oficial del servicio ni su operador.`,
     href: appRoutes.about(),
     linkLabel: 'Sobre el proyecto',
   },
   {
-    question: '¿DatosBizi es la web oficial de Bizi Zaragoza?',
+    question: `¿${brand} es la web oficial de ${system} ${city}?`,
     answer:
-      'No. DatosBizi es un proyecto independiente que reutiliza el feed público GBFS de Bizi Zaragoza. Para altas, abonos, pagos o incidencias del servicio hay que acudir a la web oficial de Bizi.',
+      `No. ${brand} es un proyecto independiente que reutiliza el feed público GBFS de ${system} ${city}. Para altas, abonos, pagos o incidencias del servicio hay que acudir a la web oficial del servicio.`,
     href: appRoutes.avisoLegal(),
     linkLabel: 'Aviso legal',
   },
   {
-    question: '¿Cuántas estaciones tiene Bizi Zaragoza?',
+    question: `¿Cuántas estaciones tiene ${system} ${city}?`,
     answer:
       'A 20 de octubre de 2026, la red tenía 276 estaciones operativas. El número puede variar con el mantenimiento o las ampliaciones; consulta el directorio actualizado para ver el dato de hoy.',
     href: appRoutes.cuantasEstaciones(),
     linkLabel: 'Ver el dato actualizado',
   },
   {
-    question: '¿Cuántas bicis hay disponibles ahora en Bizi Zaragoza?',
+    question: `¿Cuántas bicis hay disponibles ahora en ${system} ${city}?`,
     answer:
       'A las 14:19 del 20 de octubre de 2026 había 1.154 bicis y 4.221 anclajes libres. Es un dato vivo: cambia cada pocos minutos. Consulta la portada o el directorio de estaciones para el valor actual.',
     href: appRoutes.dondeHayBici(),
     linkLabel: 'Consultar disponibilidad',
   },
   {
-    question: '¿Dónde hay bicis y huecos libres en Zaragoza?',
+    question: `¿Dónde hay bicis y huecos libres en ${city}?`,
     answer:
-      'Puedes consultarlo en el mapa y el directorio de estaciones de DatosBizi, filtrando por «con bicis» o «con huecos». BiciRadar permite además ver las estaciones cercanas a tu ubicación y guardar favoritas.',
+      `Puedes consultarlo en el mapa y el directorio de estaciones de ${brand}, filtrando por «con bicis» o «con huecos».`,
     href: appRoutes.dondeHayBici(),
     linkLabel: 'Dónde hay bici',
   },
@@ -55,9 +60,9 @@ export const FAQ_ITEMS: FaqItem[] = [
     linkLabel: 'Ver estado de los datos',
   },
   {
-    question: '¿De dónde salen los datos de DatosBizi?',
+    question: `¿De dónde salen los datos de ${brand}?`,
     answer:
-      'La fuente principal es el feed GBFS oficial de Bizi Zaragoza. DatosBizi valida, agrega y publica esos datos; no los genera ni modifica el servicio. La metodología explica cada métrica y sus límites.',
+      `La fuente principal es el feed GBFS oficial de ${system} ${city}. ${brand} valida, agrega y publica esos datos; no los genera ni modifica el servicio. La metodología explica cada métrica y sus límites.`,
     href: appRoutes.methodology(),
     linkLabel: 'Leer la metodología',
   },
@@ -83,35 +88,35 @@ export const FAQ_ITEMS: FaqItem[] = [
     linkLabel: 'Ver estaciones',
   },
   {
-    question: '¿Hay una API pública de Bizi Zaragoza?',
+    question: `¿Hay una API pública de ${system} ${city}?`,
     answer:
-      'Sí. DatosBizi publica una API de lectura con endpoints de estado, estaciones, rankings, movilidad, histórico y alertas, además de descargas CSV y un documento OpenAPI 0.5.0. Es gratuita para consultas razonables.',
+      `Sí. ${brand} publica una API de lectura con endpoints de estado, estaciones, rankings, movilidad, histórico y alertas, además de descargas CSV y un documento OpenAPI 0.5.0. Es gratuita para consultas razonables.`,
     href: appRoutes.developers(),
     linkLabel: 'Ver API y datos',
   },
   {
-    question: '¿Qué app puedo usar para ver bicis públicas en Zaragoza?',
+    question: `¿Qué app puedo usar para ver bicis públicas en ${city}?`,
     answer:
-      'BiciRadar es una app gratuita y sin publicidad para consultar estaciones cercanas, bicis y huecos en Zaragoza, Madrid, Barcelona, Valencia y Sevilla. También puedes usar la web de DatosBizi sin instalar nada.',
+      `Puedes usar la web de ${brand} sin instalar nada o cualquier app compatible con los feeds GBFS públicos de la ciudad.`,
     href: appRoutes.queAppBiciPublica(),
     linkLabel: 'Comparar opciones',
   },
   {
-    question: '¿Cuánto cuesta Bizi Zaragoza?',
+    question: `¿Cuánto cuesta ${system} ${city}?`,
     answer:
-      'DatosBizi es gratuito y no vende abonos ni gestiona altas. Las tarifas y condiciones del servicio las fija el operador de Bizi Zaragoza; consúltalas en la web oficial. Aquí no publicamos precios para no dar información desactualizada.',
+      `${brand} es gratuito y no vende abonos ni gestiona altas. Las tarifas y condiciones del servicio las fija el operador; consúltalas en la web oficial. Aquí no publicamos precios para no dar información desactualizada.`,
   },
   {
     question: '¿Qué hago si la estación está llena o vacía?',
     answer:
-      'Consulta las estaciones cercanas con huecos o bicis, usa las favoritas y activa alertas en BiciRadar. En DatosBizi puedes revisar la fricción histórica de cada estación para saber qué alternativa suele funcionar mejor.',
+      `Consulta las estaciones cercanas con huecos o bicis y revisa la fricción histórica de cada estación en ${brand} para saber qué alternativa suele funcionar mejor.`,
     href: appRoutes.statsRedistribucion(),
     linkLabel: 'Ver estaciones con fricción',
   },
   {
-    question: '¿Cómo puedo citar DatosBizi o reportar un error?',
+    question: `¿Cómo puedo citar ${brand} o reportar un error?`,
     answer:
-      'Cita «DatosBizi (2026), observatorio independiente de Bizi Zaragoza, consultado el [fecha]» e incluye la URL. Para correcciones, indica la URL, la estación y la hora; puedes usar el formulario de contacto o GitHub Issues.',
+      `Cita «${brand} (2026), observatorio independiente de ${system} ${city}, consultado el [fecha]» e incluye la URL. Para correcciones, indica la URL, la estación y la hora.`,
     href: appRoutes.contacto(),
     linkLabel: 'Contacto y correcciones',
   },
@@ -120,6 +125,6 @@ export const FAQ_ITEMS: FaqItem[] = [
 export const FAQ_QUICK_LINKS = [
   { label: 'Cuántas estaciones hay', href: appRoutes.cuantasEstaciones() },
   { label: 'Dónde hay bici ahora', href: appRoutes.dondeHayBici() },
-  { label: 'Cómo funciona Bizi', href: appRoutes.comoFuncionaBizi() },
+  { label: `Cómo funciona ${system}`, href: appRoutes.comoFuncionaBizi() },
   { label: 'Qué app usar', href: appRoutes.queAppBiciPublica() },
 ] as const

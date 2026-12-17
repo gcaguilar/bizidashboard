@@ -36,6 +36,10 @@ import {
 import { getActivityIndexUnits } from '@/lib/product-copy';
 import { getExploreHubSections } from '@/lib/public-navigation';
 import exploreHubSpanish from './fixtures/explore-hub-es.json';
+import { resetInstanceConfig } from '@/lib/instance-config';
+
+process.env.FEATURE_BICIRADAR_PROMO = 'true';
+resetInstanceConfig();
 
 /** Renders `node` inside a real router (with the /en rewrite) at `path`. */
 async function renderAt(path: string, node: ReactNode): Promise<string> {

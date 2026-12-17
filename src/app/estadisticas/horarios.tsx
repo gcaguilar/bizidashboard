@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { buildSeoHead } from '@/lib/seo-head'
 import { fetchSeoLandingData } from '@/server-functions/seo-landing';
 import { PageShell } from '@/components/layout/page-shell';
@@ -16,8 +17,8 @@ export const Route = createFileRoute('/estadisticas/horarios')({
   loader: () => fetchSeoLandingData({ data: { slug: 'uso-bizi-por-hora' } }),
   head: ({ loaderData }) =>
     buildSeoHead({
-      title: 'Horarios de uso de Bizi Zaragoza | DatosBizi',
-      description: 'Descubre a qué horas hay más actividad y cómo cambia la disponibilidad de Bizi Zaragoza durante el día.',
+      title: `Horarios de uso de ${getSystemName()} ${getCityName()} | ${getBrandName()}`,
+      description: `Descubre a qué horas hay más actividad y cómo cambia la disponibilidad de ${getSystemName()} ${getCityName()} durante el día.`,
       path: appRoutes.statsHorarios(),
       robots: loaderData?.indexability.indexable ? undefined : 'noindex, follow',
     }),

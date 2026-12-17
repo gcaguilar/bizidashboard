@@ -5,6 +5,7 @@ import {
   buildReportExportSections,
   type ReportExportSectionId,
 } from '@/lib/monthly-report-export';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { formatMonthLabel } from '@/lib/months';
 
 /**
@@ -179,7 +180,7 @@ export function buildMonthlyReportPdf(report: MonthlyReport): ArrayBuffer {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(BRAND[0], BRAND[1], BRAND[2]);
-  doc.text('Informe mensual de Bizi Zaragoza', PAGE_MARGIN, cursorY);
+  doc.text(`Informe mensual de ${getSystemName()} ${getCityName()}`, PAGE_MARGIN, cursorY);
   cursorY += 24;
 
   doc.setFont('helvetica', 'bold');
@@ -327,7 +328,7 @@ export function buildMonthlyReportPdf(report: MonthlyReport): ArrayBuffer {
     doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
     doc.text(
       normalizePdfText(
-        `DatosBizi · Informe ${formatMonthLabel(report.monthKey)} · página ${page} de ${totalPages}`
+        `${getBrandName()} · Informe ${formatMonthLabel(report.monthKey)} · página ${page} de ${totalPages}`
       ),
       PAGE_MARGIN,
       pageHeight - 22

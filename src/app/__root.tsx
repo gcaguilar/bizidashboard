@@ -19,8 +19,8 @@ import appCss from '../styles.css?url'
 import type { QueryClient } from '@tanstack/react-query'
 
 import { appRoutes } from '@/lib/routes'
-import { INSTAGRAM_URL } from '@/lib/social-profiles'
-import { getGoogleSiteVerificationToken, getSiteUrl, INTER_FONT_PATH, SEO_SITE_NAME } from '@/lib/site'
+import { getBrandName, getGoogleSiteVerificationToken, getSiteUrl, INTER_FONT_PATH } from '@/lib/site'
+import { InstanceConfigProvider } from '@/lib/instance-context'
 import { getFooterData } from '@/server-functions/footer'
 import { isWrappedPath } from '@/lib/wrapped/path'
 import { RouteErrorReporter } from '@/lib/route-error-reporting'
@@ -56,7 +56,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     const googleVerification = getGoogleSiteVerificationToken()
     return {
     meta: [
-      { title: 'DatosBizi' },
+      { title: getBrandName() },
       { charSet: 'utf-8' },
       {
         name: 'viewport',
@@ -71,7 +71,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       { rel: 'icon', href: appRoutes.favicon(), type: 'image/svg+xml' },
       { rel: 'preconnect', href: 'https://tiles.openfreemap.org', crossOrigin: 'anonymous' },
       { rel: 'preload', href: INTER_FONT_PATH, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
-      { rel: 'alternate', type: 'application/rss+xml', title: 'Informes mensuales de Bizi Zaragoza', href: appRoutes.feed() },
+      { rel: 'alternate', type: 'application/rss+xml', title: `Informes mensuales de ${getBrandName()}`, href: appRoutes.feed() },
       { rel: 'stylesheet', href: appCss },
     ],
   }
@@ -103,56 +103,60 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 function RootDocument({ children }: { children: React.ReactNode }) {
   const footerData = Route.useLoaderData()
   const posthogConfig = footerData.posthog
+  const instance = footerData.instance
   const location = useLocation()
   const locale = useLocale()
   const siteUrl = getSiteUrl()
   const isFullscreen = isWrappedPath(location.pathname)
+  const sameAs = [
+    instance.links.repositoryUrl,
+    instance.links.ownerUrl,
+    instance.links.instagramUrl,
+  ].filter((value): value is string => Boolean(value))
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'Organization',
         '@id': `${siteUrl}/#organization`,
-        name: SEO_SITE_NAME,
-        alternateName: ['BiziDashboard', 'BiciRadar', 'Bici Radar'],
+        name: instance.brandName,
+        alternateName: [instance.cityName, instance.systemName].filter(Boolean),
         url: siteUrl,
-        description:
-          'Observatorio público e independiente de Bizi Zaragoza: disponibilidad, histórico, informes y API de datos abiertos.',
+        description: `Observatorio público e independiente de ${instance.systemName} ${instance.cityName}: disponibilidad, histórico, informes y API de datos abiertos.`,
         logo: {
           '@type': 'ImageObject',
-          url: `${siteUrl}/og-image.png`,
+          url: `${siteUrl}${instance.ogImagePath}`,
           width: 1200,
           height: 630,
         },
-        foundingDate: '2026',
-        founder: {
-          '@type': 'Person',
-          name: 'Guillermo Castella',
-          sameAs: 'https://www.linkedin.com/in/guillermocastella/',
-        },
+        ...(instance.links.ownerName
+          ? {
+              founder: {
+                '@type': 'Person',
+                name: instance.links.ownerName,
+                ...(instance.links.ownerUrl ? { sameAs: instance.links.ownerUrl } : {}),
+              },
+            }
+          : {}),
         areaServed: {
           '@type': 'City',
-          name: 'Zaragoza',
+          name: instance.cityName,
         },
         contactPoint: [
           {
             '@type': 'ContactPoint',
             contactType: 'customer support',
-            url: `${siteUrl}${appRoutes.contacto()}`,
-            availableLanguage: ['es'],
+            url: instance.links.contactUrl ?? `${siteUrl}${appRoutes.contacto()}`,
+            availableLanguage: ['es', 'en'],
           },
         ],
-        sameAs: [
-          'https://github.com/gcaguilar/bizidashboard',
-          'https://www.linkedin.com/in/guillermocastella/',
-          INSTAGRAM_URL,
-        ],
+        ...(sameAs.length > 0 ? { sameAs } : {}),
       },
       {
         '@type': 'WebSite',
         '@id': `${siteUrl}/#website`,
-        name: SEO_SITE_NAME,
-        alternateName: ['BiziDashboard', 'BiciRadar'],
+        name: instance.brandName,
+        alternateName: [instance.cityName, instance.systemName].filter(Boolean),
         url: siteUrl,
         inLanguage: locale === 'en' ? 'en' : 'es-ES',
         publisher: { '@id': `${siteUrl}/#organization` },
@@ -165,9 +169,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     ],
   }
 
+  const instanceScript = `window.__BICIDASHBOARD_INSTANCE_CONFIG__=${JSON.stringify(instance).replace(/</g, '\\u003c')};`
+
   return (
     <html lang={HTML_LANG[locale]} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: instanceScript }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script type="application/ld+json" suppressHydrationWarning>{JSON.stringify(structuredData)}</script>
         <HeadContent />
@@ -176,20 +183,22 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         className="font-sans antialiased [overflow-wrap:anywhere] selection:bg-[var(--selection-bg)]"
         data-wrapped={isFullscreen ? 'true' : undefined}
       >
-        {location.pathname === '/dashboard' || location.pathname === '/dashboard/' ? (
-          <h1 className="sr-only">Estado y análisis de Bizi Zaragoza: dashboard de la red</h1>
-        ) : null}
-        {isFullscreen ? null : <NavigationProgress />}
-        {isFullscreen ? null : <Header />}
-        {children}
-        {isFullscreen ? null : <Footer footerData={footerData} />}
-        <ConsentBanner posthog={posthogConfig} />
-        {Devtools ? (
-          <Suspense fallback={null}>
-            <Devtools />
-          </Suspense>
-        ) : null}
-        <Scripts />
+        <InstanceConfigProvider config={instance}>
+          {location.pathname === '/dashboard' || location.pathname === '/dashboard/' ? (
+            <h1 className="sr-only">Estado y análisis de {instance.systemName} {instance.cityName}: dashboard de la red</h1>
+          ) : null}
+          {isFullscreen ? null : <NavigationProgress />}
+          {isFullscreen ? null : <Header />}
+          {children}
+          {isFullscreen ? null : <Footer footerData={footerData} />}
+          <ConsentBanner posthog={posthogConfig} />
+          {Devtools ? (
+            <Suspense fallback={null}>
+              <Devtools />
+            </Suspense>
+          ) : null}
+          <Scripts />
+        </InstanceConfigProvider>
       </body>
     </html>
   )

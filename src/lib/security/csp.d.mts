@@ -3,7 +3,10 @@ export type SecurityEnvironment = Record<string, string | undefined>;
 export type ExternalServiceConfig = {
   posthogKey: string;
   posthogHost: string;
+  posthogAssetOrigin: string;
   sentryDsn: string;
+  feedbackUrl: string;
+  feedbackFrameOrigin: string;
 };
 
 export function resolveExternalServiceConfig(

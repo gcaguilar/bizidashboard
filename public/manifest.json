@@ -1,7 +1,7 @@
 {
-  "name": "DatosBizi",
-  "short_name": "DatosBizi",
-  "description": "Bizi Zaragoza en tiempo real - estaciones, disponibilidad y mapas",
+  "name": "BiciDashboard",
+  "short_name": "BiciDashboard",
+  "description": "Observatorio de bicicletas públicas: estaciones, disponibilidad y mapas en tiempo real",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",

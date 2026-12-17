@@ -1,5 +1,5 @@
 /**
- * Configuracion del agente social, leida del entorno.
+ * Configuracion del agente social, leida del entorno y de la instancia.
  *
  * `parseSocialConfig` es puro y no se ejecuta al importar el modulo. El getter
  * memoizado valida cuando alguien lo usa, para que un despliegue con una
@@ -7,7 +7,8 @@
  * durante la carga de modulos (Vitest, build, rutas publicas).
  */
 
-import { TIMEZONE } from '@/lib/timezone';
+import { getSiteUrl } from '@/lib/site';
+import { parseInstanceConfig, getInstanceConfig } from '@/lib/instance-config';
 
 export const DEFAULT_SOCIAL_STATE_DB = '/app/data/social.sqlite';
 export const DEFAULT_SOCIAL_CATCHUP_MINUTES = 120;
@@ -17,6 +18,10 @@ export const DEFAULT_TMPFILES_EXPIRE_SECONDS = 7200;
 export type SocialConfig = {
   enabled: boolean;
   city: string;
+  cityName: string;
+  systemName: string;
+  brandName: string;
+  siteUrl: string;
   timezone: string;
   stateDbPath: string;
   dryRun: boolean;
@@ -26,6 +31,7 @@ export type SocialConfig = {
   tmpfilesExpireSeconds: number;
   catchupMinutes: number;
   catchupSweepMinutes: number;
+  hashtags: readonly string[];
 };
 
 type SocialEnv = Readonly<Record<string, string | undefined>>;
@@ -94,13 +100,54 @@ function assertTimezone(timezone: string): void {
   }
 }
 
+function buildDefaultHashtags(config: {
+  cityName: string;
+  systemName: string;
+}): string[] {
+  const slug = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/gu, '')
+      .replace(/[^a-zA-Z0-9]+/gu, '')
+      .trim();
+  const tags = [
+    '#MovilidadSostenible',
+    '#Bicicleta',
+    '#DatosAbiertos',
+    slug(config.cityName) ? `#${slug(config.cityName)}` : '',
+    slug(config.systemName) ? `#${slug(config.systemName)}` : '',
+  ].filter(Boolean);
+  return Array.from(new Set(tags)).slice(0, 5);
+}
+
+function parseHashtags(env: SocialEnv, fallback: readonly string[]): readonly string[] {
+  const raw = env.SOCIAL_HASHTAGS?.trim();
+  if (!raw) {
+    return fallback;
+  }
+  const tags = raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => (entry.startsWith('#') ? entry : `#${entry}`));
+  return tags.length > 0 ? Array.from(new Set(tags)).slice(0, 5) : fallback;
+}
+
 export function parseSocialConfig(env: SocialEnv = process.env): SocialConfig {
-  const timezone = readString(env, 'SOCIAL_TIMEZONE', TIMEZONE);
+  const instance = parseInstanceConfig(env);
+  const timezone = readString(env, 'SOCIAL_TIMEZONE', instance.timezone);
   assertTimezone(timezone);
 
+  const enabledKey = env.FEATURE_SOCIAL?.trim() ? 'FEATURE_SOCIAL' : 'SOCIAL_ENABLED';
+  const enabled = readBoolean(env, enabledKey, false);
+
   return {
-    enabled: readBoolean(env, 'SOCIAL_ENABLED', false),
-    city: readString(env, 'SOCIAL_CITY', 'zaragoza'),
+    enabled,
+    city: readString(env, 'SOCIAL_CITY', instance.id),
+    cityName: instance.cityName,
+    systemName: instance.systemName,
+    brandName: instance.brandName,
+    siteUrl: instance.siteUrl || getSiteUrl(),
     timezone,
     stateDbPath: readString(env, 'SOCIAL_STATE_DB', DEFAULT_SOCIAL_STATE_DB),
     dryRun: readBoolean(env, 'SOCIAL_DRY_RUN', false),
@@ -126,14 +173,15 @@ export function parseSocialConfig(env: SocialEnv = process.env): SocialConfig {
       DEFAULT_SOCIAL_CATCHUP_SWEEP_MINUTES,
       { min: 1, max: 1440 }
     ),
+    hashtags: parseHashtags(env, buildDefaultHashtags(instance)),
   };
 }
 
 /**
- * El schema de Prisma lo decide `CITY`, no `SOCIAL_CITY`; y todas las lecturas
- * de analitica estan fijadas a Europe/Madrid. Si el contenedor se configura
- * con otra ciudad u otra zona, podria publicar datos de Madrid en la cuenta de
- * Zaragoza o mover las ventanas de fecha. Falla antes de abrir el estado.
+ * El schema de Prisma lo decide `CITY`, no `SOCIAL_CITY`; y las ventanas de
+ * fecha dependen de la zona horaria de la instancia. Si el contenedor social se
+ * configura con otra ciudad u otra zona, podria publicar datos de otra ciudad o
+ * mover las ventanas de fecha. Falla antes de abrir el estado.
  */
 export function validateSocialRuntimeConfig(
   config: Pick<SocialConfig, 'city' | 'timezone'>,
@@ -148,9 +196,10 @@ export function validateSocialRuntimeConfig(
     );
   }
 
-  if (config.timezone !== TIMEZONE) {
+  const deploymentTimezone = env.TIMEZONE?.trim() || parseInstanceConfig(env).timezone;
+  if (config.timezone !== deploymentTimezone) {
     throw new Error(
-      `SOCIAL_TIMEZONE "${config.timezone}" must be ${TIMEZONE}; analytics windows are fixed to that timezone`
+      `SOCIAL_TIMEZONE "${config.timezone}" must match deployment timezone ${deploymentTimezone}; analytics windows depend on it`
     );
   }
 }
@@ -160,7 +209,7 @@ let cachedConfig: SocialConfig | null = null;
 /** Configuracion memoizada; se valida en el primer uso real. */
 export function getSocialConfig(): SocialConfig {
   if (!cachedConfig) {
-    cachedConfig = parseSocialConfig();
+    cachedConfig = parseSocialConfig(process.env);
   }
 
   return cachedConfig;
@@ -170,3 +219,5 @@ export function getSocialConfig(): SocialConfig {
 export function resetSocialConfig(): void {
   cachedConfig = null;
 }
+
+export { getInstanceConfig };

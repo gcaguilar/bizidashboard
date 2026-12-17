@@ -7,6 +7,7 @@ const { fetchDistrictCollectionMock, captureExceptionWithContextMock } = vi.hois
 
 vi.mock('@/lib/districts', () => ({
   fetchDistrictCollection: fetchDistrictCollectionMock,
+  getDistrictNameProperty: () => 'distrito',
 }));
 
 vi.mock('@/lib/sentry-reporting', () => ({

@@ -1,3 +1,4 @@
+import { getDistrictNameProperty } from '@/lib/districts';
 import { fetchDistrictCollection } from '@/lib/districts.server';
 
 export type DashboardRebalancingPageData = {
@@ -19,7 +20,7 @@ export async function loadDashboardRebalancingPageData(): Promise<DashboardRebal
 
   const districtNames = districtCollection
     ? [...new Set(districtCollection.features
-        .map((feature) => feature.properties?.distrito)
+        .map((feature) => feature.properties?.[getDistrictNameProperty()] ?? feature.properties?.distrito)
         .filter((district): district is string => typeof district === 'string')
       )].sort((left, right) => left.localeCompare(right, 'es'))
     : [];

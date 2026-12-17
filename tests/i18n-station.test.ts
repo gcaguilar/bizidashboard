@@ -27,10 +27,10 @@ describe('station sheet i18n', () => {
     const head = stationHead('es');
     const siteUrl = getSiteUrl();
 
-    expect(head.meta).toContainEqual({ title: 'Plaza España | Estación Bizi Zaragoza | DatosBizi' });
+    expect(head.meta).toContainEqual({ title: 'Plaza España | Estación bici pública Zaragoza | BiciDashboard' });
     expect(head.meta).toContainEqual({
       name: 'description',
-      content: 'Consulta bicis, huecos, ocupación y patrones de uso de Plaza España, estación Bizi de Zaragoza.',
+      content: 'Consulta bicis, huecos, ocupación y patrones de uso de Plaza España, estación de bici pública en Zaragoza.',
     });
     expect(head.meta).toContainEqual({ property: 'og:locale', content: 'es_ES' });
     expect(head.meta).toContainEqual({

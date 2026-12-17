@@ -50,6 +50,7 @@ describe('FeedbackDialog', () => {
   beforeEach(() => {
     trackEventMock.mockReset();
     vi.stubEnv('NEXT_PUBLIC_FEEDBACK_URL', '');
+    vi.stubEnv('FEEDBACK_URL', 'https://tally.so/r/ZjRAXz');
   });
 
   afterEach(() => {
@@ -59,7 +60,7 @@ describe('FeedbackDialog', () => {
   it('tracks a positive rating in a single click and embeds tally with context', () => {
     renderDialog();
 
-    expect(screen.getByText('¿Cómo va DatosBizi?')).toBeTruthy();
+    expect(screen.getByText('¿Cómo va BiciDashboard?')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Me gusta' }));
 
@@ -77,7 +78,7 @@ describe('FeedbackDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dejar un comentario' }));
 
-    const iframe = screen.getByTitle('Formulario de feedback de DatosBizi') as HTMLIFrameElement;
+    const iframe = screen.getByTitle('Formulario de feedback de BiciDashboard') as HTMLIFrameElement;
     expect(iframe.src).toContain('https://tally.so/embed/ZjRAXz');
     expect(iframe.src).toContain('rating=positive');
     expect(iframe.src).toContain('source=dashboard_header');
@@ -100,18 +101,19 @@ describe('FeedbackDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Contar qué mejorar' }));
 
-    const iframe = screen.getByTitle('Formulario de feedback de DatosBizi') as HTMLIFrameElement;
+    const iframe = screen.getByTitle('Formulario de feedback de BiciDashboard') as HTMLIFrameElement;
     expect(iframe.src).toContain('rating=negative');
   });
 
   it('falls back to an external link when the provider is not tally', () => {
     vi.stubEnv('NEXT_PUBLIC_FEEDBACK_URL', 'https://example.com/form');
+    vi.stubEnv('FEEDBACK_URL', 'https://example.com/form');
     renderDialog();
 
     fireEvent.click(screen.getByRole('button', { name: 'Me gusta' }));
     fireEvent.click(screen.getByRole('button', { name: 'Dejar un comentario' }));
 
-    expect(screen.queryByTitle('Formulario de feedback de DatosBizi')).toBeNull();
+    expect(screen.queryByTitle('Formulario de feedback de BiciDashboard')).toBeNull();
     expect(
       screen.getByRole('link', { name: 'Abrir el formulario en una pestaña nueva' }).getAttribute('href')
     ).toBe('https://example.com/form');

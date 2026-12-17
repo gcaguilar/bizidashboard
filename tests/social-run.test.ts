@@ -42,6 +42,10 @@ function makeConfig(overrides: Partial<SocialConfig> = {}): SocialConfig {
   return {
     enabled: true,
     city: 'zaragoza',
+    cityName: 'Zaragoza',
+    systemName: 'bici pública',
+    brandName: 'BiciDashboard',
+    siteUrl: 'http://localhost:3000',
     timezone: 'Europe/Madrid',
     stateDbPath: ':memory:',
     dryRun: false,
@@ -51,6 +55,7 @@ function makeConfig(overrides: Partial<SocialConfig> = {}): SocialConfig {
     tmpfilesExpireSeconds: 7200,
     catchupMinutes: 120,
     catchupSweepMinutes: 15,
+    hashtags: ['#MovilidadSostenible', '#Bicicleta', '#DatosAbiertos'],
     ...overrides,
   };
 }

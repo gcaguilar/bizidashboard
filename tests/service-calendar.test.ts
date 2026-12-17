@@ -7,8 +7,21 @@ describe('getServiceCause', () => {
     expect(getServiceCause('2026-12-25')).toEqual({ kind: 'holiday', label: 'Navidad' });
   });
 
-  it('identifies the Pilar festival window as an event', () => {
-    expect(getServiceCause('2026-10-11')).toEqual({ kind: 'event', label: 'Fiestas del Pilar' });
+  it('does not hardcode city-specific events and accepts a configured calendar', () => {
+    expect(getServiceCause('2026-10-11')).toBeNull();
+    expect(
+      getServiceCause('2026-10-11', {
+        holidays: [],
+        events: [
+          {
+            from: '2026-10-10',
+            to: '2026-10-13',
+            kind: 'event',
+            label: 'Fiestas del Pilar',
+          },
+        ],
+      })
+    ).toEqual({ kind: 'event', label: 'Fiestas del Pilar' });
   });
 
   it('resolves Easter-based holidays for the requested year', () => {

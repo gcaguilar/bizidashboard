@@ -6,7 +6,7 @@ import { isValidMonthKey } from '@/lib/months';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/lib/i18n/locales';
 import { translate } from '@/lib/i18n/messages';
 import { appRoutes } from '@/lib/routes';
-import { getCityName, getSiteUrl, SEO_SITE_NAME } from '@/lib/site';
+import { getBrandName, getCityName, getSiteUrl, getSystemName } from '@/lib/site';
 import type { HistoryMetadata, SharedDatasetSnapshot } from '@/lib/api';
 import { fetchAvailableDataMonths, fetchHistoryMetadata, fetchSharedDatasetSnapshot, fetchStatus } from '@/lib/api';
 import { inputValidator } from '@/server-functions/input-validator';
@@ -65,7 +65,7 @@ export function buildMethodologyContent(
   );
   const faqItems = getMethodologyFaqItems(locale);
   const ldLanguage = LD_LANGUAGE[locale];
-  const cityParams = { city: cityName };
+  const cityParams = { city: cityName, brand: getBrandName(), system: getSystemName() };
 
   const structuredData = {
     '@context': 'https://schema.org',
@@ -81,12 +81,12 @@ export function buildMethodologyContent(
         dateModified: dataset.coverage.generatedAt ?? historyMeta.generatedAt ?? nowIso,
         author: {
           '@type': 'Organization',
-          name: SEO_SITE_NAME,
+          name: getBrandName(),
           url: siteUrl,
         },
         publisher: {
           '@type': 'Organization',
-          name: SEO_SITE_NAME,
+          name: getBrandName(),
           url: siteUrl,
         },
       },

@@ -1,4 +1,5 @@
 import type { StyleSpecification } from 'react-map-gl/maplibre';
+import { getInstanceConfig, type InstanceMapStyleConfig } from '@/lib/instance-config';
 
 export type MapTheme = 'light' | 'dark';
 
@@ -21,7 +22,7 @@ export type MapStyle = StyleSpecification | string;
  * `VITE_MAP_TILE_URLS_DARK` para forzar teselas raster. Acepta varias URLs
  * separadas por comas para rotar subdominios.
  */
-type MapEnv = {
+export type MapEnv = {
   VITE_MAP_STYLE_URL_DARK?: string;
   VITE_MAP_TILE_URLS_LIGHT?: string;
   VITE_MAP_TILE_URLS_DARK?: string;
@@ -66,6 +67,17 @@ function parseTileUrls(value: string | undefined, fallback: string[]): string[] 
     .filter(Boolean);
 
   return urls.length > 0 ? urls : fallback;
+}
+
+export function mapStyleConfigToEnv(config: InstanceMapStyleConfig): MapEnv {
+  return {
+    VITE_MAP_STYLE_URL_DARK: config.styleUrlDark,
+    VITE_MAP_TILE_URLS_LIGHT: config.tileUrlsLight,
+    VITE_MAP_TILE_URLS_DARK: config.tileUrlsDark,
+    VITE_MAP_TILE_ATTRIBUTION_LIGHT: config.attributionLight,
+    VITE_MAP_TILE_ATTRIBUTION_DARK: config.attributionDark,
+    VITE_MAP_GLYPHS_URL: config.glyphsUrl,
+  };
 }
 
 function buildRasterStyle(
@@ -116,7 +128,20 @@ export function buildMapStyle(theme: MapTheme, env: MapEnv = DEFAULT_THEME_ENV):
   return buildRasterStyle(theme, tiles, attribution, glyphs);
 }
 
-export function resolveMapStyle(theme: MapTheme): MapStyle {
-  const env = import.meta.env as unknown as MapEnv;
-  return buildMapStyle(theme, env);
+export function resolveMapStyle(theme: MapTheme, runtimeStyle?: InstanceMapStyleConfig): MapStyle {
+  const runtimeEnv = runtimeStyle
+    ? mapStyleConfigToEnv(runtimeStyle)
+    : mapStyleConfigToEnv(getInstanceConfig().map.style);
+  const buildEnv = (typeof import.meta !== 'undefined' ? import.meta.env : {}) as unknown as MapEnv;
+  const merged: MapEnv = {
+    VITE_MAP_STYLE_URL_DARK: runtimeEnv.VITE_MAP_STYLE_URL_DARK || buildEnv.VITE_MAP_STYLE_URL_DARK,
+    VITE_MAP_TILE_URLS_LIGHT: runtimeEnv.VITE_MAP_TILE_URLS_LIGHT || buildEnv.VITE_MAP_TILE_URLS_LIGHT,
+    VITE_MAP_TILE_URLS_DARK: runtimeEnv.VITE_MAP_TILE_URLS_DARK || buildEnv.VITE_MAP_TILE_URLS_DARK,
+    VITE_MAP_TILE_ATTRIBUTION_LIGHT:
+      runtimeEnv.VITE_MAP_TILE_ATTRIBUTION_LIGHT || buildEnv.VITE_MAP_TILE_ATTRIBUTION_LIGHT,
+    VITE_MAP_TILE_ATTRIBUTION_DARK:
+      runtimeEnv.VITE_MAP_TILE_ATTRIBUTION_DARK || buildEnv.VITE_MAP_TILE_ATTRIBUTION_DARK,
+    VITE_MAP_GLYPHS_URL: runtimeEnv.VITE_MAP_GLYPHS_URL || buildEnv.VITE_MAP_GLYPHS_URL,
+  };
+  return buildMapStyle(theme, merged);
 }

@@ -1,2 +1,12 @@
-/** Perfiles públicos de DatosBizi. Sin dependencias: lo usan el footer (cliente) y el JSON-LD. */
-export const INSTAGRAM_URL = 'https://www.instagram.com/datosbizi/';
+import { getInstanceConfig } from '@/lib/instance-config';
+
+/** Optional public social profile configured for this instance. */
+export function getInstagramUrl(): string | null {
+  try {
+    return getInstanceConfig().links.instagramUrl;
+  } catch {
+    return null;
+  }
+}
+
+export const INSTAGRAM_URL = getInstagramUrl();

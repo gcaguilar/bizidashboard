@@ -1,5 +1,6 @@
 'use client';
 
+import { useInstanceConfig } from '@/lib/instance-context';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { PublicSearchForm, type StationSuggestion } from '@/app/_components/PublicSearchForm';
@@ -67,6 +68,7 @@ export function HomeLiveSection({
   mostUsedStations,
   className,
 }: HomeLiveSectionProps) {
+  const instance = useInstanceConfig();
   const { locale, t } = useT();
   const pathname = useLocation().pathname;
   const routeKey = resolveRouteKeyFromPathname(pathname);
@@ -227,17 +229,19 @@ export function HomeLiveSection({
                 total: formatInteger(stations.length, locale),
               })}
         </span>
-        <TrackedLink
-          href={appRoutes.biciradar()}
-          trackingEvent={buildObservatoryEvent('biciradar_handoff_clicked', {
-            surface: 'public',
-            routeKey: 'home',
-            source: 'home_nearby_chip',
-          })}
-          className="ui-chip"
-        >
-          {t('home.live.nearby')}
-        </TrackedLink>
+        {instance.features.biciradarPromo ? (
+          <TrackedLink
+            href={appRoutes.biciradar()}
+            trackingEvent={buildObservatoryEvent('biciradar_handoff_clicked', {
+              surface: 'public',
+              routeKey: 'home',
+              source: 'home_nearby_chip',
+            })}
+            className="ui-chip"
+          >
+            {t('home.live.nearby')}
+          </TrackedLink>
+        ) : null}
       </div>
 
       <HomeMapSection

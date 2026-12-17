@@ -8,7 +8,8 @@ import { TrackedLink } from '@/app/_components/TrackedLink';
 import { shouldShowDataStateNotice } from '@/lib/data-state';
 import { formatRatioDelta, formatInteger, formatPercent } from '@/lib/format';
 import { formatMonthLabel, monthDayCount, previousMonthKey } from '@/lib/months';
-import { appRoutes } from '@/lib/routes';
+import { appRoutes } from '@/lib/routes'
+import { getCityName, getSystemName } from '@/lib/site';
 import { PageShell } from '@/components/layout/page-shell';
 import { getReportsIndexPageData } from '@/server-functions/informes';
 import { toJsonLdScript } from '@/lib/structured-data';
@@ -27,8 +28,8 @@ export const Route = createFileRoute('/informes/')({
   }),
   head: () =>
     buildSeoHead({
-      title: 'Informes mensuales de Bizi Zaragoza | Archivo histórico',
-      description: 'Archivo de informes mensuales de Bizi Zaragoza con enlaces estables, comparativas y acceso directo a cada mes publicado.',
+      title: `Informes mensuales de ${getSystemName()} ${getCityName()} | Archivo histórico`,
+      description: `Archivo de informes mensuales de ${getSystemName()} ${getCityName()} con enlaces estables, comparativas y acceso directo a cada mes publicado.`,
       path: appRoutes.reports(),
     }),
   loader: () => getReportsIndexPageData(),
@@ -86,7 +87,7 @@ function ReportsIndexPage() {
           <div className="max-w-4xl">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Archivo mensual</p>
             <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-              Informes mensuales de Bizi Zaragoza
+              Informes mensuales de {getSystemName()} {getCityName()}
             </h1>
             <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
               Consulta cómo cambió la red cada mes: índice de actividad, ocupación, estaciones activas y acceso al análisis de cada periodo.
@@ -179,7 +180,7 @@ function ReportsIndexPage() {
         <div className="mb-3">
           <h2 className="text-xl font-black text-[var(--foreground)]">Todos los informes mensuales</h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Aquí puedes consultar el histórico de Bizi Zaragoza mes a mes. Cada informe resume un periodo concreto y te lleva a sus barrios, estaciones y rankings.
+            Aquí puedes consultar el histórico de {getSystemName()} {getCityName()} mes a mes. Cada informe resume un periodo concreto y te lleva a sus barrios, estaciones y rankings.
           </p>
         </div>
 

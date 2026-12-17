@@ -11,6 +11,7 @@ import { listReportExportSections } from '@/lib/monthly-report-export';
 import { downloadReportPagePdf } from '@/lib/report-pdf-download';
 import { appRoutes } from '@/lib/routes';
 import { WhatsAppShareLink } from '@/app/_components/WhatsAppShareLink';
+import { getCityName, getSystemName } from '@/lib/site';
 
 type ReportExportBarProps = {
   month: string;
@@ -163,7 +164,7 @@ export function ReportExportBar({
           {shareUrl ? (
             <WhatsAppShareLink
               url={shareUrl}
-              text={shareText ?? `Informe de Bizi Zaragoza · ${month}`}
+              text={shareText ?? `Informe de ${getSystemName()} ${getCityName()} · ${month}`}
               source="report_export"
               entityType="report"
             />

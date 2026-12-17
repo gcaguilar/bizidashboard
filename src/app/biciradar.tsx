@@ -6,7 +6,8 @@ import { TrackedAnchor } from '@/app/_components/TrackedAnchor';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import { appRoutes } from '@/lib/routes';
-import { getSiteUrl, SEO_SITE_NAME } from '@/lib/site';
+import { getBrandName, getCityName, getSiteUrl } from '@/lib/site';
+import { getInstanceConfig } from '@/lib/instance-config';
 import { PageShell } from '@/components/layout/page-shell';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -94,8 +95,8 @@ const FEATURES = [
 export const Route = createFileRoute('/biciradar')({
   head: () =>
     buildSeoHead({
-      title: 'BiciRadar: bicis compartidas cerca de ti | Zaragoza',
-      description: 'Encuentra bicis y huecos libres en estaciones Bizi de Zaragoza. Consulta disponibilidad, guarda favoritas y busca la estación más cercana.',
+      title: `BiciRadar: bicis compartidas cerca de ti | ${getCityName()}`,
+      description: `Encuentra bicis y huecos libres en estaciones de ${getCityName()}. Consulta disponibilidad, guarda favoritas y busca la estación más cercana.`,
       path: appRoutes.biciradar(),
     }),
   component: BiciRadarPage,
@@ -167,6 +168,8 @@ function DownloadCtas({
 
 function BiciRadarPage() {
   const siteUrl = getSiteUrl();
+  const instance = getInstanceConfig();
+  const brand = getBrandName();
   const breadcrumbs = createRootBreadcrumbs({
     label: 'Bici Radar',
     href: appRoutes.biciradar(),
@@ -181,7 +184,7 @@ function BiciRadarPage() {
         name: 'BiciRadar',
         alternateName: 'Bici Radar',
         description:
-          'App gratuita y sin publicidad para encontrar estaciones de bicis compartidas en Zaragoza, Madrid, Barcelona, Valencia y Sevilla, con bicis y huecos libres cerca de ti.',
+          'App gratuita y sin publicidad para encontrar estaciones de bicis compartidas en España, con bicis y huecos libres cerca de ti.',
         applicationCategory: 'TravelApplication',
         operatingSystem: 'Android, iOS',
         url: `${siteUrl}${appRoutes.biciradar()}`,
@@ -201,7 +204,7 @@ function BiciRadarPage() {
         },
         publisher: {
           '@type': 'Organization',
-          name: SEO_SITE_NAME,
+          name: brand,
           url: siteUrl,
         },
       },
@@ -227,7 +230,7 @@ function BiciRadarPage() {
             Encuentra bicis compartidas cerca de ti. Gratis, sin publicidad.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <DownloadCtas />
+            {instance.features.biciradarPromo ? <DownloadCtas /> : null}
           </div>
         </div>
       </header>
@@ -239,7 +242,7 @@ function BiciRadarPage() {
           <p className="mt-1 text-sm text-[var(--muted)]">Puedes usar Bici Radar en estas redes de bicicleta pública de España.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {CITIES.map((city) => (
+          {(instance.features.biciradarPromo ? CITIES : []).map((city) => (
             <CityCard key={city.name} city={city} />
           ))}
         </div>
@@ -260,7 +263,7 @@ function BiciRadarPage() {
 
       <section className="text-center">
         <p className="mt-8 text-xs text-[var(--muted)]">
-          <TrackedLink href={appRoutes.home()} ctaEvent={{ source: 'biciradar_footer', ctaId: 'back_to_home', destination: 'home', sourceRole: 'utility', destinationRole: 'hub', transitionKind: 'within_public' }} className="hover:text-[var(--foreground)] transition">← Volver a DatosBizi</TrackedLink>
+          <TrackedLink href={appRoutes.home()} ctaEvent={{ source: 'biciradar_footer', ctaId: 'back_to_home', destination: 'home', sourceRole: 'utility', destinationRole: 'hub', transitionKind: 'within_public' }} className="hover:text-[var(--foreground)] transition">← Volver a {brand}</TrackedLink>
         </p>
       </section>
     </PageShell>

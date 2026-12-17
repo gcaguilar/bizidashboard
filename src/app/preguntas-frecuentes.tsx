@@ -6,15 +6,16 @@ import { TrackedLink } from '@/app/_components/TrackedLink'
 import { appRoutes, toAbsoluteRouteUrl } from '@/lib/routes'
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs'
 import { FAQ_ITEMS, FAQ_QUICK_LINKS } from '@/lib/faq-content'
+import { getBrandName, getCityName, getSystemName } from '@/lib/site'
 import { toJsonLdScript } from '@/lib/structured-data'
 import { resolveRouteKeyFromPathname } from '@/lib/analytics/events'
 
 export const Route = createFileRoute('/preguntas-frecuentes')({
   head: () =>
     buildSeoHead({
-      title: 'Preguntas frecuentes sobre Bizi Zaragoza | DatosBizi',
+      title: `Preguntas frecuentes sobre ${getSystemName()} ${getCityName()} | ${getBrandName()}`,
       description:
-        'Respuestas directas sobre Bizi Zaragoza: cuántas estaciones hay, dónde encontrar bicis, cada cuánto se actualizan los datos, API y cómo citar DatosBizi.',
+        `Respuestas directas sobre ${getSystemName()} ${getCityName()}: cuántas estaciones hay, dónde encontrar bicis, cada cuánto se actualizan los datos, API y cómo citar ${getBrandName()}.`,
       path: appRoutes.faq(),
     }),
   component: PreguntasFrecuentesPage,
@@ -32,7 +33,7 @@ function PreguntasFrecuentesPage() {
       {
         '@type': 'FAQPage',
         '@id': `${toAbsoluteRouteUrl(appRoutes.faq())}#faq`,
-        name: 'Preguntas frecuentes sobre Bizi Zaragoza',
+        name: `Preguntas frecuentes sobre ${getSystemName()} ${getCityName()}`,
         url: toAbsoluteRouteUrl(appRoutes.faq()),
         inLanguage: 'es-ES',
         mainEntity: FAQ_ITEMS.map((item) => ({
@@ -60,7 +61,7 @@ function PreguntasFrecuentesPage() {
           Ayuda rápida
         </p>
         <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          Preguntas frecuentes sobre Bizi Zaragoza
+          Preguntas frecuentes sobre {getSystemName()} {getCityName()}
         </h1>
         <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
           Respuestas cortas y comprobables sobre la red, la disponibilidad, los datos y el proyecto.

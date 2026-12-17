@@ -20,11 +20,11 @@ function methodologyHead(locale: 'es' | 'en'): Head {
 describe('methodology i18n', () => {
   it('keeps the Spanish head unchanged', () => {
     const head = methodologyHead('es');
-    expect(head.meta).toContainEqual({ title: 'Metodología y calidad de datos de Bizi Zaragoza' });
+    expect(head.meta).toContainEqual({ title: 'Metodología y calidad de datos de bici pública Zaragoza' });
     expect(head.meta).toContainEqual({
       name: 'description',
       content:
-        'Descubre de dónde salen los datos de Bizi Zaragoza, cómo se actualizan, qué significan sus métricas y qué límites tienen las estimaciones.',
+        'Descubre de dónde salen los datos de bici pública Zaragoza, cómo se actualizan, qué significan sus métricas y qué límites tienen las estimaciones.',
     });
     expect(head.links[0]).toEqual({ rel: 'canonical', href: `${getSiteUrl()}/metodologia` });
   });
@@ -37,6 +37,6 @@ describe('methodology i18n', () => {
       'en',
       'x-default',
     ]);
-    expect(head.meta).toContainEqual({ title: 'Methodology and data quality of Bizi Zaragoza' });
+    expect(head.meta).toContainEqual({ title: 'Methodology and data quality of bici pública Zaragoza' });
   });
 });

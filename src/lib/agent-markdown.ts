@@ -1,6 +1,6 @@
 import { appRoutes } from '@/lib/routes';
 import { normalizeSeoPath, resolveCanonicalSeoPath } from '@/lib/seo-policy';
-import { getCityName, getSiteUrl } from '@/lib/site';
+import { getBrandName, getCityName, getSiteUrl, getSystemName } from '@/lib/site';
 
 type MarkdownPage = {
   title: string;
@@ -19,9 +19,9 @@ function buildGenericPage(pathname: string): MarkdownPage {
 
   if (normalized === appRoutes.home()) {
     return {
-      title: `DatosBizi ${cityName}`,
+      title: `${getBrandName()} ${cityName}`,
       summary:
-        'Portal público de analítica para Bizi con dashboard en vivo, hubs SEO, informes mensuales y documentación de la API.',
+        `Portal público de analítica para ${getSystemName()} con dashboard en vivo, hubs SEO, informes mensuales y documentación de la API.`,
       links: [
         { label: 'Dashboard', href: appRoutes.dashboard() },
         { label: 'Informes', href: appRoutes.reports() },
@@ -122,7 +122,7 @@ function buildGenericPage(pathname: string): MarkdownPage {
   }
 
   return {
-    title: `DatosBizi ${normalized}`,
+    title: `${getBrandName()} ${normalized}`,
     summary:
       'Representación markdown de una ruta pública del sitio para agentes que negocian `Accept: text/markdown`.',
     links: [

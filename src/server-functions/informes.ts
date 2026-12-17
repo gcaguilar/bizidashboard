@@ -5,7 +5,7 @@ import { formatMonthLabel, isValidMonthKey, previousMonthKey, REPORT_MONTHS_WIND
 import { appRoutes } from '@/lib/routes';
 import { captureExceptionWithContext } from '@/lib/sentry-reporting';
 import { buildFallbackDatasetSnapshot } from '@/services/shared-data';
-import { getSiteUrl, SEO_SITE_NAME } from '@/lib/site';
+import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { buildItemListStructuredData } from '@/lib/structured-data';
 import { buildMonthlyTemporalComparison, buildPeriodCoverage } from '@/lib/temporal-comparison';
 
@@ -139,16 +139,16 @@ export const getReportsIndexPageData = createServerFn({ method: 'GET' }).handler
     '@graph': [
       {
         '@type': 'CollectionPage',
-        name: 'Informes Bizi Zaragoza por mes',
+        name: `Informes ${getSystemName()} ${getCityName()} por mes`,
         description:
-          'Archivo historico de informes mensuales de Bizi Zaragoza con enlaces persistentes por mes y acceso al dashboard filtrado.',
+          `Archivo historico de informes mensuales de ${getSystemName()} ${getCityName()} con enlaces persistentes por mes y acceso al dashboard filtrado.`,
         url: `${siteUrl}${appRoutes.reports()}`,
         inLanguage: 'es',
       },
       buildBreadcrumbStructuredData(breadcrumbs),
       {
         '@type': 'Organization',
-        name: SEO_SITE_NAME,
+        name: getBrandName(),
         url: siteUrl,
       },
       ...(reportListEntries.length > 0

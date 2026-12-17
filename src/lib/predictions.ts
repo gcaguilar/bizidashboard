@@ -14,7 +14,7 @@ import {
   type StationBacktestResult,
 } from '@/lib/prediction-backtest';
 import { getServiceCause } from '@/lib/service-calendar';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 
 export type PredictionHorizonMinutes = 30 | 60;
 
@@ -74,7 +74,7 @@ function normalizeDayType(value: DayType | string): DayType | null {
 }
 
 const dateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: TIMEZONE,
+  timeZone: getInstanceTimezone(),
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  DEFAULT_FEEDBACK_URL,
   buildTallyEmbedUrl,
   getFeedbackUrl,
   getNextVisitCount,
@@ -15,14 +14,19 @@ import {
 
 describe('feedback helpers', () => {
   const originalFeedbackUrl = process.env.NEXT_PUBLIC_FEEDBACK_URL;
+  const originalFeedbackUrlV2 = process.env.FEEDBACK_URL;
 
   afterEach(() => {
     if (originalFeedbackUrl === undefined) {
       delete process.env.NEXT_PUBLIC_FEEDBACK_URL;
-      return;
+    } else {
+      process.env.NEXT_PUBLIC_FEEDBACK_URL = originalFeedbackUrl;
     }
-
-    process.env.NEXT_PUBLIC_FEEDBACK_URL = originalFeedbackUrl;
+    if (originalFeedbackUrlV2 === undefined) {
+      delete process.env.FEEDBACK_URL;
+    } else {
+      process.env.FEEDBACK_URL = originalFeedbackUrlV2;
+    }
   });
 
   it('normalizes stored visit counts and computes the next visit', () => {
@@ -118,10 +122,11 @@ describe('feedback helpers', () => {
     });
   });
 
-  it('uses the default tally URL and allows env overrides', () => {
+  it('stays disabled by default and allows env overrides', () => {
     process.env.NEXT_PUBLIC_FEEDBACK_URL = '';
-    expect(getFeedbackUrl()).toBe(DEFAULT_FEEDBACK_URL);
-    expect(isFeedbackEnabled()).toBe(true);
+    delete process.env.FEEDBACK_URL;
+    expect(getFeedbackUrl()).toBeNull();
+    expect(isFeedbackEnabled()).toBe(false);
 
     process.env.NEXT_PUBLIC_FEEDBACK_URL = 'https://example.com/form';
     expect(getFeedbackUrl()).toBe('https://example.com/form');
@@ -129,12 +134,13 @@ describe('feedback helpers', () => {
   });
 
   it('builds an embeddable tally URL and forwards the rating context', () => {
-    expect(buildTallyEmbedUrl(DEFAULT_FEEDBACK_URL)).toBe(
+    const tallyUrl = 'https://tally.so/r/ZjRAXz';
+    expect(buildTallyEmbedUrl(tallyUrl)).toBe(
       'https://tally.so/embed/ZjRAXz?alignLeft=1&hideTitle=1&transparentBackground=1'
     );
 
     expect(
-      buildTallyEmbedUrl(DEFAULT_FEEDBACK_URL, {
+      buildTallyEmbedUrl(tallyUrl, {
         rating: 'negative',
         source: 'dashboard_header',
       })

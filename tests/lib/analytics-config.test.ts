@@ -18,6 +18,7 @@ describe('PostHog runtime configuration', () => {
       key: 'ph_test',
       host: 'https://eu.i.posthog.com',
       uiHost: 'https://eu.posthog.com',
+      assetOrigin: 'https://eu-assets.i.posthog.com',
     });
   });
 
@@ -33,6 +34,7 @@ describe('PostHog runtime configuration', () => {
       key: 'ph_test',
       host: 'https://ingest.example.net',
       uiHost: 'https://app.example.net',
+      assetOrigin: null,
     });
   });
 

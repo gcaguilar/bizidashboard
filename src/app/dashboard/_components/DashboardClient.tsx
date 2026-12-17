@@ -809,7 +809,7 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
 function FooterYear() {
   return (
     <footer className="pb-4 text-center text-[11px] text-[var(--muted)]" suppressHydrationWarning>
-      &copy; {CURRENT_YEAR} Bizi Zaragoza - Sistema de analítica de movilidad urbana.
+      &copy; {CURRENT_YEAR} - Sistema de analítica de movilidad urbana.
     </footer>
   );
 }

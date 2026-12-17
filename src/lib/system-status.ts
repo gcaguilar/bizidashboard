@@ -2,7 +2,7 @@ import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { translate } from '@/lib/i18n/messages';
 import { openApiDocument } from '@/lib/openapi-document';
 import { appRoutes } from '@/lib/routes';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 import type { SharedDatasetSnapshot, StationsResponse, StatusResponse } from './api';
 
 export type SystemCapability = {
@@ -43,7 +43,7 @@ export function formatStatusDateTime(
 ): string {
   const parsed = toDate(value);
   return parsed
-    ? parsed.toLocaleString(INTL_LOCALE[locale], { timeZone: TIMEZONE })
+    ? parsed.toLocaleString(INTL_LOCALE[locale], { timeZone: getInstanceTimezone() })
     : translate(locale, 'methodology.status.noData');
 }
 

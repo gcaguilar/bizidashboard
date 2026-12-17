@@ -4,6 +4,8 @@ import { resolveHistoryDataState } from '@/lib/data-state'
 import { getHistorySeries } from '@/lib/history-read-model'
 import { withPublicApiRoute } from '@/lib/security/public-api-route'
 import { getHistoryMetadata, getPipelineStatusSummary } from '@/services/shared-data'
+import { getGbfsDiscoveryUrl } from '@/lib/instance-config'
+import { getBrandName, getCityName, getSystemName } from '@/lib/site'
 
 const HISTORY_CSV_HEADERS = ['day', 'demandScore', 'avgOccupancy', 'balanceIndex', 'sampleCount']
 const MAX_HISTORY_DAYS = 365
@@ -20,8 +22,8 @@ async function buildHistoryPayload(days?: number) {
   const [historyMeta, history, status] = await Promise.all([
     getHistoryMetadata().catch(() => ({
       source: {
-        provider: 'Bizi Zaragoza GBFS',
-        gbfsDiscoveryUrl: 'https://zaragoza.publicbikesystem.net/customer/gbfs/v2/gbfs.json',
+        provider: `${getBrandName()} ${getSystemName()} ${getCityName()} GBFS`,
+        gbfsDiscoveryUrl: getGbfsDiscoveryUrl(),
       },
       coverage: {
         firstRecordedAt: null,

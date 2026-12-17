@@ -7,6 +7,7 @@ const baseEnv = {
   SIGNATURE_SECRET: 'z8xQ1wE4rT7yU2iO5pA9sD3fG6hJ0kL',
   OPS_API_KEY: 'm4nB7vC2xZ9pL5qW8rT1yU6iO3pA0sD',
   REDIS_URL: 'redis://localhost:6379',
+  APP_URL: 'https://bici.example.com',
 };
 
 describe('validateProductionEnv', () => {
@@ -24,5 +25,15 @@ describe('validateProductionEnv', () => {
       /OPS_API_KEY/
     );
     expect(() => validateProductionEnv({ ...baseEnv, REDIS_URL: '' })).toThrow(/REDIS_URL/);
+  });
+
+  it('requires a valid https APP_URL in production', () => {
+    expect(() => validateProductionEnv({ ...baseEnv, APP_URL: undefined })).toThrow(/APP_URL is required/);
+    expect(() => validateProductionEnv({ ...baseEnv, APP_URL: 'http://localhost:3000' })).toThrow(
+      /APP_URL must use https/
+    );
+    expect(() => validateProductionEnv({ ...baseEnv, APP_URL: 'not-a-url' })).toThrow(
+      /APP_URL must be a valid absolute URL/
+    );
   });
 });

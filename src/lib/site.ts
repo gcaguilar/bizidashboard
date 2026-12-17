@@ -1,43 +1,73 @@
-import { CITY_CONFIGS, DEFAULT_CITY, isValidCity } from './constants';
-
-function getCity(): string {
-  const city = process.env.CITY || DEFAULT_CITY;
-  return city.toLowerCase();
-}
+import { getInstanceConfig } from './instance-config';
 
 export function getCurrentCityKey() {
-  const cityKey = getCity();
-  return isValidCity(cityKey) ? cityKey : DEFAULT_CITY;
+  return getInstanceConfig().id;
+}
+
+export function getBrandName(): string {
+  return getInstanceConfig().brandName;
 }
 
 export function getCityName(): string {
-  return CITY_CONFIGS[getCurrentCityKey()].name;
+  return getInstanceConfig().cityName;
 }
 
-export const SITE_NAME = 'DatosBizi';
-export const SITE_TITLE = `DatosBizi ${getCityName()}`;
-export const SITE_DESCRIPTION =
-  `Panel público con datos de estaciones Bizi ${getCityName()}: disponibilidad, alertas, patrones horarios y movilidad urbana.`;
-export const SEO_SITE_NAME = 'DatosBizi';
-export const SEO_SITE_TITLE = `${SEO_SITE_NAME} ${getCityName()}`;
-export const SEO_SITE_DESCRIPTION =
-  `DatosBizi reúne estaciones Bizi ${getCityName()}, disponibilidad, análisis de uso, informes mensuales y datos abiertos en un único observatorio público.`;
-export const SEO_HOME_TITLE =
-  `Bizi ${getCityName()} en tiempo real: estaciones y bicis | DatosBizi`;
-export const SEO_HOME_DESCRIPTION =
-  `Consulta en tiempo real las estaciones de Bizi ${getCityName()}: bicis y huecos disponibles, histórico, barrios, informes y API pública. Datos cada 2 minutos.`;
+export function getSystemName(): string {
+  return getInstanceConfig().systemName;
+}
+
+export function getSiteName(): string {
+  return getBrandName();
+}
+
+export function getSiteTitle(): string {
+  return `${getBrandName()} ${getCityName()}`;
+}
+
+export function getSiteDescription(): string {
+  return `Panel público con datos de estaciones de ${getSystemName()} en ${getCityName()}: disponibilidad, alertas, patrones horarios y movilidad urbana.`;
+}
+
+export function getSeoTitle(): string {
+  return getSiteTitle();
+}
+
+export function getSeoDescription(): string {
+  return `${getBrandName()} reúne estaciones de ${getSystemName()} en ${getCityName()}, disponibilidad, análisis de uso, informes mensuales y datos abiertos en un único observatorio público.`;
+}
+
+export function getSeoHomeTitle(): string {
+  return `${getSystemName()} ${getCityName()} en tiempo real: estaciones y bicis | ${getBrandName()}`;
+}
+
+export function getSeoHomeDescription(): string {
+  return `Consulta en tiempo real las estaciones de ${getSystemName()} en ${getCityName()}: bicis y huecos disponibles, histórico, barrios, informes y API pública. Datos cada 2 minutos.`;
+}
+
+export function getOgImagePath(): string {
+  return getInstanceConfig().ogImagePath;
+}
+
+export const SITE_NAME = getBrandName();
+export const SITE_TITLE = getSiteTitle();
+export const SITE_DESCRIPTION = getSiteDescription();
+export const SEO_SITE_NAME = getBrandName();
+export const SEO_SITE_TITLE = getSeoTitle();
+export const SEO_SITE_DESCRIPTION = getSeoDescription();
+export const SEO_HOME_TITLE = getSeoHomeTitle();
+export const SEO_HOME_DESCRIPTION = getSeoHomeDescription();
 
 /** Tipografía variable self-hosted (SIL OFL) que evita depender de Google Fonts. */
 export const INTER_FONT_PATH = '/fonts/inter-latin.woff2';
 
 /** Imagen Open Graph por defecto (PNG raster versionado en `public/`). */
-export const DEFAULT_SOCIAL_IMAGE_PATH = '/og-image.png';
+export const DEFAULT_SOCIAL_IMAGE_PATH = getOgImagePath();
 export const DEFAULT_SOCIAL_IMAGE_WIDTH = 1200;
 export const DEFAULT_SOCIAL_IMAGE_HEIGHT = 630;
 
 // Keep production metadata valid even if APP_URL/VITE_APP_URL is missing.
 // Local development still uses an explicit APP_URL from .env.example/.env.local.
-const FALLBACK_SITE_URL = 'https://datosbizi.com';
+const FALLBACK_SITE_URL = 'http://localhost:3000';
 
 function ensureProtocol(value: string): string {
   if (/^https?:\/\//i.test(value)) {

@@ -8,11 +8,11 @@ import { defineArea } from './define';
  */
 export const methodologyMessages = defineArea({
   es: {
-    'methodology.seo.title': 'Metodología y calidad de datos de Bizi Zaragoza',
+    'methodology.seo.title': 'Metodología y calidad de datos de {system} {city}',
     'methodology.seo.description':
-      'Descubre de dónde salen los datos de Bizi Zaragoza, cómo se actualizan, qué significan sus métricas y qué límites tienen las estimaciones.',
+      'Descubre de dónde salen los datos de {system} {city}, cómo se actualizan, qué significan sus métricas y qué límites tienen las estimaciones.',
     'methodology.hero.eyebrow': 'Cómo leer los datos',
-    'methodology.hero.title': 'Metodología y calidad de datos de Bizi en {city}',
+    'methodology.hero.title': 'Metodología y calidad de datos de {system} en {city}',
     'methodology.hero.intro':
       'Te contamos de dónde salen los datos, cuándo se actualizan y qué significan las cifras que ves. También señalamos qué métricas son estimaciones y cómo interpretarlas con cuidado.',
     'methodology.chip.days': '{count} días de cobertura',
@@ -20,7 +20,7 @@ export const methodologyMessages = defineArea({
     'methodology.cta.api': 'Ver API y descargas',
     'methodology.cta.status': 'Ver estado del sistema',
     'methodology.source.label': 'Fuente primaria',
-    'methodology.source.note': 'El sistema oficial de Bizi, que consultamos y revisamos periódicamente.',
+    'methodology.source.note': 'El sistema oficial de {system}, que consultamos y revisamos periódicamente.',
     'methodology.coverage.label': 'Cobertura visible',
     'methodology.coverage.note':
       'Es la misma base que alimenta informes, listas y fichas de estaciones.',
@@ -32,7 +32,7 @@ export const methodologyMessages = defineArea({
     'methodology.origin.eyebrow': 'De dónde salen los datos',
     'methodology.origin.title': 'Del sistema oficial a información útil para ti',
     'methodology.origin.body':
-      'Partimos del sistema oficial de Bizi {city}. Recogemos el estado de cada estación, comprobamos que los datos sean coherentes y los agrupamos para mostrar la disponibilidad actual, el histórico, los barrios, los informes mensuales y la API. GBFS es el formato técnico que usa esa fuente oficial.',
+      'Partimos del sistema oficial de {system} {city}. Recogemos el estado de cada estación, comprobamos que los datos sean coherentes y los agrupamos para mostrar la disponibilidad actual, el histórico, los barrios, los informes mensuales y la API. GBFS es el formato técnico que usa esa fuente oficial.',
     'methodology.current.eyebrow': 'Estado actual',
     'methodology.current.title': 'Lo que hay ahora',
     'methodology.current.body':
@@ -52,10 +52,10 @@ export const methodologyMessages = defineArea({
     'methodology.faq.eyebrow': 'FAQs visibles',
     'methodology.faq.title': 'Preguntas que más cambian la interpretación',
     'methodology.breadcrumb.self': 'Metodología',
-    'methodology.ld.article.headline': 'Metodología y calidad de datos de Bizi {city}',
+    'methodology.ld.article.headline': 'Metodología y calidad de datos de {system} {city}',
     'methodology.ld.article.description':
-      'Guía pública para interpretar la fuente, la cobertura, la frecuencia y las métricas de las páginas públicas de DatosBizi.',
-    'methodology.ld.dataset.name': 'Dataset Bizi {city}',
+      'Guía pública para interpretar la fuente, la cobertura, la frecuencia y las métricas de las páginas públicas de {brand}.',
+    'methodology.ld.dataset.name': 'Dataset {system} {city}',
     'methodology.ld.dataset.description':
       'Cobertura histórica, snapshot actual y criterios de interpretación del dataset usado por estaciones, barrios, informes y API.',
     'methodology.ld.dataset.csv': 'Historico CSV',
@@ -70,7 +70,7 @@ export const methodologyMessages = defineArea({
     'methodology.status.noDerivedVersion': 'Sin versión derivada',
     'methodology.faq.fuente-datos.question': '¿De dónde salen los datos de estaciones?',
     'methodology.faq.fuente-datos.answer':
-      'La fuente principal es el feed GBFS oficial de Bizi Zaragoza: https://zaragoza.publicbikesystem.net/customer/gbfs/v2/gbfs.json. A partir de ese discovery se consultan station_information y station_status de forma periódica, y luego se validan y agregan para analítica.',
+      'La fuente principal es el feed GBFS oficial de {system} {city}: {sourceUrl}. A partir de ese discovery se consultan station_information y station_status de forma periódica, y luego se validan y agregan para analítica.',
     'methodology.faq.actualizacion.question': '¿Con qué frecuencia se actualiza el dashboard?',
     'methodology.faq.actualizacion.answer':
       'Los datos se refrescan de forma periódica y la API usa caché corta para no saturar consultas. Por eso puede haber unos minutos de diferencia entre una vista y otra.',
@@ -82,11 +82,11 @@ export const methodologyMessages = defineArea({
       'Son valores estimados de disponibilidad futura (por ejemplo +30 y +60 min). Se calculan con patrones del pasado y la situación actual. Sirven para anticipar, no para confirmar lo que va a pasar al 100%.',
   },
   en: {
-    'methodology.seo.title': 'Methodology and data quality of Bizi Zaragoza',
+    'methodology.seo.title': 'Methodology and data quality of {system} {city}',
     'methodology.seo.description':
-      'Find out where the Bizi Zaragoza data comes from, how often it is updated, what its metrics mean and what limits the estimates have.',
+      'Find out where the {system} {city} data comes from, how often it is updated, what its metrics mean and what limits the estimates have.',
     'methodology.hero.eyebrow': 'How to read the data',
-    'methodology.hero.title': 'Methodology and data quality of Bizi in {city}',
+    'methodology.hero.title': 'Methodology and data quality of {system} in {city}',
     'methodology.hero.intro':
       'We explain where the data comes from, when it is updated and what the figures you see mean. We also point out which metrics are estimates and how to interpret them with care.',
     'methodology.chip.days': '{count} days of coverage',
@@ -94,7 +94,7 @@ export const methodologyMessages = defineArea({
     'methodology.cta.api': 'View API and downloads',
     'methodology.cta.status': 'View system status',
     'methodology.source.label': 'Primary source',
-    'methodology.source.note': 'The official Bizi system, which we query and review regularly.',
+    'methodology.source.note': 'The official {system} system, which we query and review regularly.',
     'methodology.coverage.label': 'Visible coverage',
     'methodology.coverage.note':
       'It is the same base that feeds reports, lists and station sheets.',
@@ -106,7 +106,7 @@ export const methodologyMessages = defineArea({
     'methodology.origin.eyebrow': 'Where the data comes from',
     'methodology.origin.title': 'From the official system to information that is useful to you',
     'methodology.origin.body':
-      'We start from the official Bizi {city} system. We collect the state of each station, check that the data is consistent and group it to show current availability, history, districts, monthly reports and the API. GBFS is the technical format used by that official source.',
+      'We start from the official {system} {city} system. We collect the state of each station, check that the data is consistent and group it to show current availability, history, districts, monthly reports and the API. GBFS is the technical format used by that official source.',
     'methodology.current.eyebrow': 'Current state',
     'methodology.current.title': 'What is there now',
     'methodology.current.body':
@@ -126,10 +126,10 @@ export const methodologyMessages = defineArea({
     'methodology.faq.eyebrow': 'Visible FAQs',
     'methodology.faq.title': 'Questions that change the interpretation the most',
     'methodology.breadcrumb.self': 'Methodology',
-    'methodology.ld.article.headline': 'Methodology and data quality of Bizi {city}',
+    'methodology.ld.article.headline': 'Methodology and data quality of {system} {city}',
     'methodology.ld.article.description':
-      'Public guide to interpreting the source, coverage, frequency and metrics of the public DatosBizi pages.',
-    'methodology.ld.dataset.name': 'Bizi {city} dataset',
+      'Public guide to interpreting the source, coverage, frequency and metrics of the public {brand} pages.',
+    'methodology.ld.dataset.name': '{system} {city} dataset',
     'methodology.ld.dataset.description':
       'Historical coverage, current snapshot and interpretation criteria of the dataset used by stations, districts, reports and the API.',
     'methodology.ld.dataset.csv': 'History CSV',
@@ -144,7 +144,7 @@ export const methodologyMessages = defineArea({
     'methodology.status.noDerivedVersion': 'No derived version',
     'methodology.faq.fuente-datos.question': 'Where does the station data come from?',
     'methodology.faq.fuente-datos.answer':
-      'The main source is the official GBFS feed of Bizi Zaragoza: https://zaragoza.publicbikesystem.net/customer/gbfs/v2/gbfs.json. From that discovery file, station_information and station_status are queried periodically, then validated and aggregated for analytics.',
+      'The main source is the official GBFS feed of {system} {city}: {sourceUrl}. From that discovery file, station_information and station_status are queried periodically, then validated and aggregated for analytics.',
     'methodology.faq.actualizacion.question': 'How often is the dashboard updated?',
     'methodology.faq.actualizacion.answer':
       'Data is refreshed periodically and the API uses a short cache to avoid overloading queries. That is why there can be a few minutes of difference between one view and another.',

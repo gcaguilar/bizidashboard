@@ -15,18 +15,13 @@ import type {
   StationInformation,
 } from '@/schemas/gbfs';
 import {
-  extractFeedUrl,
+  extractPreferredFeedUrl,
+  getAvailableFeedNames,
   validateDiscovery,
   validateStationInformation,
-  validateStationData,
-  extractStationStatusUrl,
+  normalizeStationStatusResponse,
 } from '@/schemas/gbfs';
-
-/** Bizi GBFS discovery URL */
-const DISCOVERY_URL =
-  process.env.GBFS_URL ??
-  process.env.GBFS_DISCOVERY_URL ??
-  'https://zaragoza.publicbikesystem.net/customer/gbfs/v2/gbfs.json';
+import { getGbfsDiscoveryUrl } from '@/lib/instance-config';
 
 /** Request timeout in milliseconds */
 const REQUEST_TIMEOUT = Number(process.env.GBFS_REQUEST_TIMEOUT_MS ?? 20000) || 20000;
@@ -235,14 +230,15 @@ async function fetchWithTimeout(
  * @throws Error if fetch or validation fails
  */
 export async function fetchDiscovery(): Promise<GBFSDiscovery> {
+  const discoveryUrl = getGbfsDiscoveryUrl();
   logger.info('gbfs.discovery_fetch_started', {
-    discoveryUrl: DISCOVERY_URL,
+    discoveryUrl,
   });
   
   const response = await withRetry(
     async () => {
       const res = await fetchWithTimeout(
-        DISCOVERY_URL,
+        discoveryUrl,
         {
           headers: {
             'User-Agent': USER_AGENT,
@@ -253,7 +249,7 @@ export async function fetchDiscovery(): Promise<GBFSDiscovery> {
       );
       if (!res.ok) {
         throw new HttpError(
-          `Failed to fetch GBFS discovery: ${res.status} ${res.statusText} (${DISCOVERY_URL})`,
+          `Failed to fetch GBFS discovery: ${res.status} ${res.statusText} (${discoveryUrl})`,
           res.status
         );
       }
@@ -267,16 +263,14 @@ export async function fetchDiscovery(): Promise<GBFSDiscovery> {
     data = await response.json();
   } catch (error) {
     throw new Error(
-      `Failed to parse GBFS discovery JSON: ${error instanceof Error ? error.message : 'Unknown error'} (${DISCOVERY_URL})`
+      `Failed to parse GBFS discovery JSON: ${error instanceof Error ? error.message : 'Unknown error'} (${discoveryUrl})`
     );
   }
   
   const discovery = validateDiscovery(data);
-  const feedCount = Object.values(discovery.data).reduce((acc, locale) => {
-    return acc + locale.feeds.length;
-  }, 0);
+  const feedCount = getAvailableFeedNames(discovery).length;
   logger.info('gbfs.discovery_fetch_succeeded', {
-    discoveryUrl: DISCOVERY_URL,
+    discoveryUrl,
     gbfsVersion: discovery.version,
     feedCount,
   });
@@ -298,12 +292,9 @@ export async function fetchStationStatus(
   const disc = discovery ?? (await fetchDiscovery());
   
   // Extract station_status URL
-  const stationStatusUrl = extractStationStatusUrl(disc);
+  const stationStatusUrl = extractPreferredFeedUrl(disc, 'station_status');
   if (!stationStatusUrl) {
-    const availableFeeds = Object.values(disc.data)
-      .flatMap((locale) => locale.feeds.map((feed) => feed.name))
-      .filter((name, index, list) => list.indexOf(name) === index)
-      .join(', ');
+    const availableFeeds = getAvailableFeedNames(disc).join(', ');
     throw new Error(
       'Station status feed not found in GBFS discovery. Available feeds: ' +
         availableFeeds
@@ -346,14 +337,12 @@ export async function fetchStationStatus(
     );
   }
   
-  const stations = validateStationData(data);
+  const gbfsResponse = normalizeStationStatusResponse(data);
   logger.info('gbfs.station_status_fetch_succeeded', {
     stationStatusUrl,
-    stationCount: stations.length,
+    stationCount: gbfsResponse.data.stations.length,
   });
 
-  const gbfsResponse = data as GBFSResponse;
-  gbfsResponse.data.stations = stations;
   return gbfsResponse;
 }
 
@@ -361,7 +350,7 @@ export async function fetchStationInformation(
   discovery?: GBFSDiscovery
 ): Promise<StationInformation[]> {
   const disc = discovery ?? (await fetchDiscovery());
-  const stationInformationUrl = extractFeedUrl(disc, 'station_information');
+  const stationInformationUrl = extractPreferredFeedUrl(disc, 'station_information');
 
   if (!stationInformationUrl) {
     throw new Error('Station information feed not found in GBFS discovery.');

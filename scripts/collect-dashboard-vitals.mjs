@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const BASE_URL = process.env.VITALS_BASE_URL ?? 'https://datosbizi.com';
+const BASE_URL = process.env.VITALS_BASE_URL ?? (process.env.VITALS_BASE_URL ?? process.env.APP_URL ?? 'http://localhost:3000');
 const ROUTES = [
   '/dashboard/views/overview',
   '/dashboard/views/operations',

@@ -8,6 +8,7 @@ import { TrackedLink } from '@/app/_components/TrackedLink';
 import { buildBreadcrumbStructuredData, createReportBreadcrumb } from '@/lib/breadcrumbs'
 import { shouldShowDataStateNotice } from '@/lib/data-state'
 import { formatMonthLabel } from '@/lib/months'
+import { getBrandName, getCityName, getSystemName } from '@/lib/site'
 import { appRoutes } from '@/lib/routes'
 import { formatInteger, formatPercent, formatRatioDelta } from '@/lib/format'
 import { PageShell } from '@/components/layout/page-shell'
@@ -66,8 +67,8 @@ export const Route = createFileRoute('/informes/$month')({
     const month = opts.params.month ?? ''
     const monthPath = appRoutes.reportMonth(month)
     const monthLabel = formatMonthLabel(month)
-    const title = `Informe ${monthLabel} - DatosBizi`
-    const description = `Informe mensual de Bizi Zaragoza para ${monthLabel}: resumen ejecutivo, evolución, barrios y problemas recurrentes del servicio.`
+    const title = `Informe ${monthLabel} - ${getBrandName()}`
+    const description = `Informe mensual de ${getSystemName()} ${getCityName()} para ${monthLabel}: resumen ejecutivo, evolución, barrios y problemas recurrentes del servicio.`
     return {
       meta: [
         { title },
@@ -77,20 +78,20 @@ export const Route = createFileRoute('/informes/$month')({
         { property: 'og:title', content: title },
         { property: 'og:description', content: description },
         { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: 'DatosBizi' },
+        { property: 'og:site_name', content: getBrandName() },
         { property: 'og:locale', content: 'es_ES' },
         { property: 'og:image', content: `${getSiteUrl()}${DEFAULT_SOCIAL_IMAGE_PATH}` },
         { property: 'og:image:type', content: 'image/png' },
         { property: 'og:image:width', content: String(DEFAULT_SOCIAL_IMAGE_WIDTH) },
         { property: 'og:image:height', content: String(DEFAULT_SOCIAL_IMAGE_HEIGHT) },
-        { property: 'og:image:alt', content: `DatosBizi · Informe ${monthLabel}` },
+        { property: 'og:image:alt', content: `${getBrandName()} · Informe ${monthLabel}` },
         { property: 'og:url', content: `${getSiteUrl()}${monthPath}` },
         { property: 'article:published_time', content: `${month}-01T00:00:00.000Z` },
         { property: 'article:modified_time', content: opts.loaderData?.report?.generatedAt ?? `${month}-01T00:00:00.000Z` },
         { name: 'robots', content: opts.loaderData?.monthRow ? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' : 'noindex, follow' },
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:image', content: `${getSiteUrl()}${DEFAULT_SOCIAL_IMAGE_PATH}` },
-        { name: 'twitter:image:alt', content: `DatosBizi · Informe ${monthLabel}` },
+        { name: 'twitter:image:alt', content: `${getBrandName()} · Informe ${monthLabel}` },
         { name: 'twitter:title', content: title },
         { name: 'twitter:description', content: description },
       ],
@@ -194,15 +195,15 @@ function InformesMonthPage() {
           buildBreadcrumbStructuredData(breadcrumbs),
           {
             '@type': 'Article',
-            headline: `Actividad de Bizi Zaragoza en ${monthLabel}`,
-            description: `Informe mensual con resumen ejecutivo, evolución, barrios y problemas recurrentes de Bizi Zaragoza en ${monthLabel}.`,
+            headline: `Actividad de ${getSystemName()} ${getCityName()} en ${monthLabel}`,
+            description: `Informe mensual con resumen ejecutivo, evolución, barrios y problemas recurrentes de ${getSystemName()} ${getCityName()} en ${monthLabel}.`,
             inLanguage: 'es-ES',
             mainEntityOfPage: `${getSiteUrl()}${appRoutes.reportMonth(month)}`,
             datePublished: `${month}-01T00:00:00.000Z`,
             dateModified: report.generatedAt,
             author: {
               '@type': 'Organization',
-              name: 'DatosBizi',
+              name: getBrandName(),
               url: getSiteUrl(),
               sameAs: [
                 'https://github.com/gcaguilar/bizidashboard',
@@ -251,7 +252,7 @@ function InformesMonthPage() {
           <ReportExportBar
             month={month}
             shareUrl={`${getSiteUrl()}${appRoutes.reportMonth(month)}`}
-            shareText={`Informe de Bizi Zaragoza · ${monthLabel}`}
+            shareText={`Informe de ${getSystemName()} ${getCityName()} · ${monthLabel}`}
           />
 
           <section className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">

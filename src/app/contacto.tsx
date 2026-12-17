@@ -8,56 +8,59 @@ import { TrackedLink } from '@/app/_components/TrackedLink'
 import { appRoutes, toAbsoluteRouteUrl } from '@/lib/routes'
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs'
 import { toJsonLdScript } from '@/lib/structured-data'
-import { DEFAULT_FEEDBACK_URL } from '@/lib/feedback'
+import { getInstanceConfig } from '@/lib/instance-config'
 import { resolveRouteKeyFromPathname } from '@/lib/analytics/events'
 
 export const Route = createFileRoute('/contacto')({
-  head: () =>
-    buildSeoHead({
-      title: 'Contacto de DatosBizi | Correcciones, prensa y colaboración',
-      description:
-        'Contacta con DatosBizi para corregir un dato, proponer una colaboración, solicitar información de prensa o reportar un problema técnico.',
+  head: () => {
+    const { brandName: brand } = getInstanceConfig()
+    return buildSeoHead({
+      title: `Contacto de ${brand} | Correcciones, prensa y colaboración`,
+      description: `Contacta con ${brand} para corregir un dato, proponer una colaboración, solicitar información de prensa o reportar un problema técnico.`,
       path: appRoutes.contacto(),
-    }),
+    })
+  },
   component: ContactoPage,
 })
 
-const CONTACT_OPTIONS = [
-  {
-    title: 'Correcciones y sugerencias',
-    description:
-      'Si un dato no cuadra, una estación aparece mal o echas en falta una métrica, cuéntanoslo con la URL y la fecha de consulta.',
-    href: DEFAULT_FEEDBACK_URL,
-    label: 'Abrir formulario de contacto',
-    external: true,
-  },
-  {
-    title: 'Prensa y medios',
-    description:
-      'Para declaraciones, cifras, gráficos o entrevistas sobre movilidad ciclista en Zaragoza, usa la página de prensa o LinkedIn.',
-    href: appRoutes.prensa(),
-    label: 'Ir a prensa',
-    external: false,
-  },
-  {
-    title: 'Errores técnicos y código',
-    description:
-      'Los fallos reproducibles y las propuestas de mejora del proyecto se pueden registrar en GitHub Issues.',
-    href: 'https://github.com/gcaguilar/bizidashboard/issues',
-    label: 'Abrir GitHub Issues',
-    external: true,
-  },
-  {
-    title: 'Colaboración e investigación',
-    description:
-      'Si trabajas en movilidad, datos abiertos o periodismo de datos y quieres usar el dataset, escribe por LinkedIn.',
-    href: 'https://www.linkedin.com/in/guillermocastella/',
-    label: 'Contactar por LinkedIn',
-    external: true,
-  },
-] as const
-
 function ContactoPage() {
+  const instance = getInstanceConfig()
+  const contactOptions = [
+    ...(instance.features.feedback && instance.links.feedbackUrl
+      ? [{
+          title: 'Correcciones y sugerencias',
+          description: 'Si un dato no cuadra, una estación aparece mal o echas en falta una métrica, cuéntanoslo con la URL y la fecha de consulta.',
+          href: instance.links.feedbackUrl,
+          label: 'Abrir formulario de contacto',
+          external: true,
+        }]
+      : []),
+    {
+      title: 'Prensa y medios',
+      description: `Para declaraciones, cifras, gráficos o entrevistas sobre movilidad ciclista en ${instance.cityName}, usa la página de prensa.`,
+      href: appRoutes.prensa(),
+      label: 'Ir a prensa',
+      external: false,
+    },
+    ...(instance.links.repositoryUrl
+      ? [{
+          title: 'Errores técnicos y código',
+          description: 'Los fallos reproducibles y las propuestas de mejora del proyecto se pueden registrar en el repositorio.',
+          href: `${instance.links.repositoryUrl}/issues`,
+          label: 'Abrir issues del repositorio',
+          external: true,
+        }]
+      : []),
+    ...(instance.links.ownerUrl
+      ? [{
+          title: 'Colaboración e investigación',
+          description: 'Si trabajas en movilidad, datos abiertos o periodismo de datos y quieres usar el dataset, contacta con el proyecto.',
+          href: instance.links.ownerUrl,
+          label: 'Contactar con el proyecto',
+          external: true,
+        }]
+      : []),
+  ]
   const breadcrumbs = createRootBreadcrumbs({
     label: 'Contacto',
     href: appRoutes.contacto(),
@@ -68,9 +71,9 @@ function ContactoPage() {
       buildBreadcrumbStructuredData(breadcrumbs),
       {
         '@type': 'ContactPage',
-        name: 'Contacto de DatosBizi',
+        name: `Contacto de ${instance.brandName}`,
         description:
-          'Canales de contacto de DatosBizi para correcciones, prensa, colaboración y errores técnicos.',
+          `Canales de contacto de ${instance.brandName} para correcciones, prensa, colaboración y errores técnicos.`,
         url: toAbsoluteRouteUrl(appRoutes.contacto()),
         inLanguage: 'es-ES',
         isPartOf: { '@id': `${toAbsoluteRouteUrl('/')}#website` },
@@ -92,17 +95,17 @@ function ContactoPage() {
           Contacto
         </p>
         <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          Hablemos de datos de Bizi Zaragoza
+          Hablemos de datos de {instance.systemName} {instance.cityName}
         </h1>
         <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          DatosBizi es un proyecto independiente. No gestiona altas, abonos ni incidencias del
-          servicio: para eso debes acudir a la web oficial de Bizi Zaragoza. Aquí puedes reportar
+          {instance.brandName} es un proyecto independiente. No gestiona altas, abonos ni incidencias del
+          servicio: para eso debes acudir a la web oficial de {instance.systemName} {instance.cityName}. Aquí puedes reportar
           errores de datos, proponer mejoras o contactar por temas de prensa.
         </p>
       </header>
 
       <section className="grid gap-4 md:grid-cols-2">
-        {CONTACT_OPTIONS.map((option) => (
+        {contactOptions.map((option) => (
           <article key={option.title} className="ui-section-card">
             <h2 className="text-lg font-black text-[var(--foreground)]">{option.title}</h2>
             <p className="mt-2 text-sm text-[var(--muted)]">{option.description}</p>

@@ -115,7 +115,7 @@ export const CRITICAL_ORPHAN_ROUTE_PATHS = [
 ] as const;
 
 function normalizePathname(value: string): string {
-  const pathname = new URL(value, 'https://datosbizi.com').pathname.replace(/\/+$/u, '');
+  const pathname = new URL(value, 'http://localhost').pathname.replace(/\/+$/u, '');
   return pathname || '/';
 }
 

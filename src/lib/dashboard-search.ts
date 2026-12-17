@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { DASHBOARD_VIEW_MODES, type DashboardViewMode } from '@/lib/dashboard-modes';
 import { PERIODS } from '@/app/dashboard/_components/mobility-insights-model';
-import { DEFAULT_DASHBOARD_MAP_VIEW, roundDashboardMapViewState, type DashboardMapViewState } from '@/lib/map-view-state';
+import { getDefaultDashboardMapView, roundDashboardMapViewState, type DashboardMapViewState } from '@/lib/map-view-state';
 import { normalizeStationIdValue } from '@/lib/dashboard-url-state';
 
 export const DASHBOARD_TIME_WINDOWS = ['24h', '7d', '30d', '365d'] as const;
@@ -44,9 +44,9 @@ export type DashboardClientUrlState = {
 
 export function resolveDashboardMapViewFromSearch(search: DashboardSearch): DashboardMapViewState {
   return {
-    latitude: search.mapLat ?? DEFAULT_DASHBOARD_MAP_VIEW.latitude,
-    longitude: search.mapLng ?? DEFAULT_DASHBOARD_MAP_VIEW.longitude,
-    zoom: search.mapZoom ?? DEFAULT_DASHBOARD_MAP_VIEW.zoom,
+    latitude: search.mapLat ?? getDefaultDashboardMapView().latitude,
+    longitude: search.mapLng ?? getDefaultDashboardMapView().longitude,
+    zoom: search.mapZoom ?? getDefaultDashboardMapView().zoom,
   };
 }
 

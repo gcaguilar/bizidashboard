@@ -3,12 +3,13 @@ import { appRoutes } from '@/lib/routes'
 import { buildSeoHead } from '@/lib/seo-head'
 import { StationsDirectoryClient } from '@/app/dashboard/estaciones/_components/StationsDirectoryClient';
 import { getStationsDirectoryPageData } from '@/server-functions/dashboard-estaciones';
+import { getCityName, getSystemName } from '@/lib/site';
 
 export const Route = createFileRoute('/dashboard/estaciones/')({
   head: () =>
     buildSeoHead({
-      title: 'Estaciones - Dashboard Bizi',
-      description: 'Explora todas las estaciones de Bizi Zaragoza y entra al detalle de disponibilidad, patrones horarios y comparativas.',
+      title: `Estaciones - Dashboard ${getSystemName()} ${getCityName()}`,
+      description: `Explora todas las estaciones de ${getSystemName()} ${getCityName()} y entra al detalle de disponibilidad, patrones horarios y comparativas.`,
       path: appRoutes.dashboardStations(),
       robots: 'noindex, nofollow',
     }),

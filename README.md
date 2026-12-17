@@ -96,138 +96,33 @@ Refresh tokens are no longer stored in plaintext in the database. The backend pe
 
 ---
 
-## Supported Cities
+## Self-hosting any BiciRadar city
 
-The project natively supports multiple cities out of the box. To switch cities, configure these environment variables:
+BiziDashboard is a portable single-instance analytics site. The instance is configured at runtime with environment variables and the built-in catalog in `src/lib/city-catalog.ts` contains the 51 cities supported by BiciRadar (`src/lib/city-catalog.ts` is sourced from gcaguilar/biciradar's `City.kt`).
 
-| City | `CITY` Key | `GBFS_DISCOVERY_URL` |
-| :--- | :--- | :--- |
-| **Zaragoza** | `zaragoza` | `https://zaragoza.publicbikesystem.net/customer/gbfs/v2/gbfs.json` |
-| **Madrid** | `madrid` | `https://madrid.publicbikesystem.net/customer/gbfs/v2/gbfs.json` |
-| **Barcelona** | `barcelona` | `https://barcelona-sp.publicbikesystem.net/customer/gbfs/v2/gbfs.json` |
+### Minimum configuration
 
----
+1. Copy `.env.example` to `.env` and set the operational secrets required by production (`JWT_SECRET`, `SIGNATURE_SECRET`, `OPS_API_KEY` or `COLLECT_API_KEY`, `REDIS_URL`, `APP_URL`).
+2. Choose a city from the catalog (`CITY=valencia`, `CITY=bilbao`, `CITY=las_palmas`, ...). The GBFS discovery URL, default map coordinates and timezone are derived from the catalog.
+3. To use an arbitrary public GBFS source, set `CITY=my_city`, `GBFS_URL=https://.../gbfs.json`, `CITY_NAME=My City` and `TIMEZONE=...`.
+4. Review the neutral branding defaults (`BRAND_NAME=BiciDashboard`, `SYSTEM_NAME=bici pública`, `CITY_NAME` from the catalog) and override them as needed.
+5. Start the generic stack with `docker compose up -d --build`. The optional social publisher runs with `docker compose --profile social up -d`.
+6. To publish districts, copy a GeoJSON FeatureCollection into `public/data/` and set `DISTRICTS_GEOJSON_URL=/data/your-file.geojson` and `DISTRICTS_NAME_PROPERTY=distrito` (or your property name). Set `DISTRICTS_GEOJSON_URL` to an empty value to disable districts.
 
-## Nominatim Geocoding
+### Runtime configuration reference
 
-The public `nominatim.openstreetmap.org` service has a strict usage policy. In practice, to avoid `403` responses you should configure the app with a real application identity and stay below **1 request per second** across the whole deployment.
+- Instance: `CITY`, `CITY_NAME`, `SYSTEM_NAME`, `BRAND_NAME`, `APP_URL`, `TIMEZONE`, `GBFS_URL`/`GBFS_DISCOVERY_URL`, `SERVICE_CALENDAR_JSON`.
+- Maps: `MAP_CENTER_LAT`, `MAP_CENTER_LNG`, `MAP_ZOOM`, `MAP_STYLE_URL_DARK`, `MAP_TILE_URLS_LIGHT`, `MAP_TILE_URLS_DARK`, `MAP_TILE_ATTRIBUTION_LIGHT`, `MAP_TILE_ATTRIBUTION_DARK`, `MAP_GLYPHS_URL`. Legacy `VITE_MAP_*` values remain build-time fallbacks.
+- Districts: `DISTRICTS_GEOJSON_URL`, `DISTRICTS_NAME_PROPERTY`.
+- Optional surfaces: `FEATURE_BICIRADAR_PROMO`, `FEATURE_WRAPPED`, `FEATURE_MCP`, `FEATURE_FEEDBACK`, `FEATURE_SOCIAL`/`SOCIAL_ENABLED`.
+- Links/legal: `INSTANCE_OWNER_NAME`, `INSTANCE_OWNER_URL`, `CONTACT_URL`, `REPOSITORY_URL`, `INSTAGRAM_URL`, `FEEDBACK_URL`, `MCP_SERVER_URL`, `OG_IMAGE_PATH`.
+- Analytics: `POSTHOG_KEY`, `POSTHOG_HOST`, `POSTHOG_UI_HOST`, `POSTHOG_ASSET_ORIGIN` (optional; EU asset host is used only with the default EU host). See `docs/POSTHOG.md`.
+- Social: `SOCIAL_ENABLED`, `SOCIAL_CITY` (optional, defaults to `CITY`), `SOCIAL_TIMEZONE` (optional, defaults to `TIMEZONE`), `SOCIAL_HASHTAGS`, `SOCIAL_STATE_DB`, `SOCIAL_DRY_RUN`, `SOCIAL_CATCHUP_MINUTES`, `SOCIAL_CATCHUP_SWEEP_MINUTES`, `BUFFER_API_KEY`, `BUFFER_CHANNEL_ID`, `TMPFILES_EXPIRE_SECONDS`.
+- External services already configured by environment: Sentry (`SENTRY_*`/`VITE_SENTRY_*`), Nominatim (`NOMINATIM_*`), Auth0 developer login, mobile API and Resend email.
 
-- Set `APP_URL` to the public origin of the app so outgoing requests include a valid `Referer`.
-- Set `NOMINATIM_CONTACT_EMAIL` in production so the requests are contactable.
-- Avoid client-side autocomplete patterns against the public API. Repeated per-keystroke searches can get blocked.
-- If you expect higher volume, point `NOMINATIM_BASE_URL` to your own Nominatim instance or another provider.
+The ingestion client supports GBFS 2.x and 3.0 feeds (including `data.feeds`, localized station names, ISO timestamps, `num_vehicles_available` and optional dock counts). No schema migrations are needed beyond the existing per-city Prisma migration flow: the Docker entrypoint creates the `CITY` schema and runs `prisma migrate deploy`.
 
----
-
-## Deployment (Docker Compose)
-
-The architecture supports multiple isolated city deployments in a single `docker-compose.yml`:
-
-### Isolated Services
-Each city runs its own container, allowing independent scaling and city-specific SEO:
-
-```yaml
-services:
-  zaragoza-app:
-    environment:
-      - CITY=zaragoza
-      - DATABASE_URL=postgresql://user:pass@postgres:5432/bizidashboard
-      - Port: 3000
-  
-  madrid-app:
-    environment:
-      - CITY=madrid
-      - DATABASE_URL=postgresql://user:pass@postgres:5432/bizidashboard
-      - Port: 3001
-```
-
-### Automatic Schema Isolation
-When a city container starts, it automatically executes `SET search_path TO "city-name"`, ensuring isolation within a shared database instance.
-
----
-
-## Agente social diario (Instagram)
-
-`social-zaragoza` is an optional service built from its own `social.Dockerfile`,
-which runs a single command (`bun scripts/start-social.mjs`). It publishes
-deterministic Spanish content through Buffer with no LLM and no approval step:
-three stories per day (08:30, 13:00 and 18:30 Europe/Madrid), a weekly
-variety story on Wednesdays (09:00), a district carousel on Mondays (09:00) and
-the monthly report carousel on day 1 (10:00). The weekly carousel adds a
-rotating "Barrio del día" slide: a deterministic editorial focus that avoids the
-districts featured in the previous six weeks, so territorial content is not
-always the same top ranking. The Wednesday story rotates one of five themes per
-ISO week (station of the day, how the activity index works, monthly record,
-myth vs data, network figures) and is skipped when its theme lacks data.
-
-- **Enable**: production must set `SOCIAL_ENABLED=1`. The compose default is
-  `${SOCIAL_ENABLED:-false}`, so a plain `docker compose up` does not start the
-  agent without Buffer credentials. `SOCIAL_DRY_RUN=1` builds the post and
-  records it as `skipped` (`dry_run`) without uploading or publishing. The image
-  has no entrypoint selector: a container built from `social.Dockerfile` can
-  only run the social process, and it never runs migrations (that is the
-  web/jobs containers' job).
-- **Environment**: `SOCIAL_ENABLED`, `SOCIAL_CITY`, `SOCIAL_TIMEZONE`,
-  `SOCIAL_STATE_DB`, `SOCIAL_DRY_RUN`, `SOCIAL_CATCHUP_MINUTES`,
-  `SOCIAL_CATCHUP_SWEEP_MINUTES`,
-  `BUFFER_API_KEY`, `BUFFER_CHANNEL_ID`, `TMPFILES_EXPIRE_SECONDS` (see
-  `.env.example`). `SOCIAL_CITY` must match `CITY` and `SOCIAL_TIMEZONE` must be
-  `Europe/Madrid`; the service refuses to start otherwise, because the Prisma
-  schema and the analytics windows depend on them.
-- **Channel discovery**: `bun run social:discover` prints the Buffer
-  organizations and channels without publishing.
-- **Attribution**: feed CTAs append
-  `utm_source=instagram&utm_medium=social&utm_campaign=<slot>` (plus
-  `utm_content=<theme>` when the piece has one), so web analytics can separate
-  Instagram traffic from direct visits.
-- **Status and audit**: `bun run social:status [--days 30] [--limit 200]
-  [--total-stations 276]` reads the local SQLite and prints sent/skipped/error
-  counts, repeated stations, daily station coverage and the districts shown. It
-  never calls Buffer or Instagram.
-- **Preview**: `bun run social:preview --slot morning|midday|afternoon|feature|weekly|monthly
-  [--date YYYY-MM-DD] [--out DIR]`, or `bun run social:preview --day YYYY-MM-DD
-  [--out DIR]` to render morning, midday and afternoon in order with shared
-  same-day station rotation. Images default to `.tmp/social`; the command reads
-  analytics but never uploads, writes state or publishes.
-- **State**: SQLite in the `social-state` volume
-  (`/app/data/social.sqlite`), single replica only. Analytics comes from
-  Postgres read-only; the agent never writes to Postgres.
-- **Scheduling and catch-up**: all six cron jobs use `runOnInit: false`; on
-  startup and every `SOCIAL_CATCHUP_SWEEP_MINUTES` (15 by default) the agent
-  recovers missed slots only within `SOCIAL_CATCHUP_MINUTES` (120 by default)
-  after their time. Sweeps never overlap; terminal `error` records and stale
-  `publishing` records are never retried automatically (the latter require
-  manual review).
-- **Monitors**: `social-morning`, `social-midday`, `social-afternoon`,
-  `social-feature`, `social-weekly` and `social-monthly` in Sentry. The alert
-  rules are an operational step, not created by code.
-- **Failure policy**: stale data, an unready monthly report, a failed
-  upload/preflight or a Buffer error skip or error the slot and report to
-  Sentry. Nothing stale or fallback is published.
-- **tmpfiles caveat**: images are public tmpfiles.org URLs with a 2-hour
-  lifetime (`expire=7200`). The upload API returns the file page, not the JPEG;
-  the adapter downloads that page and extracts the real tokenized
-  `/dl/{token}/{id}/{name}` link before preflighting it. Availability and terms
-  are third-party dependencies; if the page has no direct link or the URL does
-  not return JPEG bytes, the slot is skipped.
-- **Before enabling**: run the manual contract test (one story and one weekly
-  carousel) against the real channel.
-
----
-
-## Adding New Lyft/GBFS Systems
-
-Adding a new compatible city is easy:
-
-1. Update `CITIES` and `CITY_CONFIGS` in `src/lib/constants.ts`.
-2. Find the system's `gbfs.json` URL.
-3. Deploy a new Docker service instance with the corresponding `CITY`, `GBFS_DISCOVERY_URL`, `REDIS_URL`, `APP_URL`, and operational secrets.
-4. Run migrations for the new schema:
-   ```bash
-   DATABASE_URL="postgresql://user:pass@host:5432/db?schema=newcity" npx prisma migrate deploy
-   ```
-
----
+Public route and `/api/*` contracts are preserved. Existing city-suffixed legacy URLs redirect to their canonical pages.
 
 ## Tech Stack
 

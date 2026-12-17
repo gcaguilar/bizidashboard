@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import { normalizeMonthSearchParam, resolveActiveMonth } from '@/lib/months';
 import { appRoutes } from '@/lib/routes';
-import { getSiteUrl, SITE_NAME } from '@/lib/site';
+import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { fetchAvailableDataMonths, fetchStations } from '@/lib/api';
 import { inputValidator } from '@/server-functions/input-validator';
 
@@ -49,13 +49,13 @@ export const getDashboardFlowPageData = createServerFn({ method: 'GET' })
         buildBreadcrumbStructuredData(breadcrumbs),
         {
           '@type': 'Dataset',
-          name: 'Corredores y flujo por barrios de Bizi Zaragoza',
+          name: `Corredores y flujo por barrios de ${getSystemName()} ${getCityName()}`,
           description:
             'Datos agregados de movilidad, demanda, impacto del transporte publico y flujos entre barrios para el analisis urbano.',
           url: `${siteUrl}${appRoutes.dashboardFlow()}`,
           creator: {
             '@type': 'Organization',
-            name: SITE_NAME,
+            name: getBrandName(),
             url: siteUrl,
           },
           distribution: [

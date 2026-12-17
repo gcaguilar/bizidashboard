@@ -46,18 +46,18 @@ const MAX_REDIRECTS = 10;
 const MAX_PAGES = 500;
 const SEED_SOURCE = '__seed__';
 const SITEMAP_SOURCE = '__sitemap__';
+const ACTIVE_CITY = (process.env.CITY || 'zaragoza').trim().toLowerCase();
+const ACTIVE_CITY_LABEL = process.env.CITY_NAME?.trim() || ACTIVE_CITY.split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
 const CITY_LABELS: Record<string, string> = {
-  zaragoza: 'Zaragoza',
-  madrid: 'Madrid',
-  barcelona: 'Barcelona',
+  [ACTIVE_CITY]: ACTIVE_CITY_LABEL,
 };
 const DATA_DRIVEN_PAGE_PATTERNS = [
   /^\/dashboard(?:\/|$)/,
-  /^\/(?:zaragoza|madrid|barcelona)\/dashboard(?:\/|$)/,
+  /^\/[^/]+\/dashboard(?:\/|$)/,
   /^\/informes(?:\/|$)/,
-  /^\/(?:zaragoza|madrid|barcelona)\/informes(?:\/|$)/,
+  /^\/[^/]+\/informes(?:\/|$)/,
   /^\/barrios(?:\/|$)/,
-  /^\/(?:zaragoza|madrid|barcelona)\/barrios(?:\/|$)/,
+  /^\/[^/]+\/barrios(?:\/|$)/,
 ];
 const NO_DATA_PATTERNS = [
   /todavia no hay historico suficiente/iu,
@@ -597,12 +597,7 @@ async function main() {
   const baseOrigin = new URL(baseUrl).origin;
   const outputPath = path.resolve(rootDirectory, args.outputPath);
   const routeInfo = await discoverAppRoutes(rootDirectory);
-  const [cities, modes, seoPageSlugs] = await Promise.all([
-    readExportedStringArray(
-      path.join(rootDirectory, 'src', 'lib', 'constants.ts'),
-      'CITIES',
-      ['zaragoza', 'madrid', 'barcelona']
-    ),
+  const [modes, seoPageSlugs] = await Promise.all([
     readExportedStringArray(
       path.join(rootDirectory, 'src', 'lib', 'dashboard-modes.ts'),
       'DASHBOARD_VIEW_MODES',
@@ -614,6 +609,7 @@ async function main() {
       []
     ),
   ]);
+  const cities = [ACTIVE_CITY];
 
   const staticPageCandidates = new Set<string>();
   for (const pattern of routeInfo.pagePatterns) {
@@ -832,7 +828,7 @@ async function main() {
           .filter((link): link is string => Boolean(link))
           .map((link) => normalizePagePath(link))
           .filter((link) =>
-            /^\/(?:(?:zaragoza|madrid|barcelona)\/)?informes\/\d{4}-\d{2}$/u.test(link)
+            /^\/(?:[^/]+\/)?informes\/\d{4}-\d{2}$/u.test(link)
           )
       );
 

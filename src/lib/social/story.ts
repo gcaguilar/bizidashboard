@@ -21,6 +21,7 @@ import {
   buildFeedCaption,
   buildSocialAltText,
   buildSocialCta,
+  getSocialCopyContext,
   buildStoryText,
   formatAvailabilityIssue,
   formatGrowthFact,
@@ -31,10 +32,8 @@ import {
   pluralize,
   SOCIAL_AFTERNOON_WINDOW,
   SOCIAL_FEATURE_WINDOW,
-  SOCIAL_FEED_FOOTER,
   SOCIAL_MIDDAY_WINDOW,
   SOCIAL_MORNING_WINDOW,
-  SOCIAL_STORY_FOOTER,
 } from '@/lib/social/copy';
 import {
   activityPerStation,
@@ -568,7 +567,7 @@ export function buildMorningStory(input: SocialMorningStoryInput): SocialStory |
     dateKey: input.dateKey,
     headline,
     facts,
-    footer: SOCIAL_STORY_FOOTER,
+    footer: getSocialCopyContext().footer,
     caption: buildStoryText({
       slot: 'morning',
       dateKey: input.dateKey,
@@ -873,7 +872,7 @@ function returnPulseStory(
       factEntry(causeFact(cause)),
     ]);
     return {
-      headline: weekend ? 'Cómo va la Bizi este fin de semana' : 'Cómo va la Bizi esta tarde',
+      headline: weekend ? `Cómo va ${getSocialCopyContext().systemName} este fin de semana` : `Cómo va ${getSocialCopyContext().systemName} esta tarde`,
       entries:
         entries.length > 0
           ? entries
@@ -891,7 +890,7 @@ function returnPulseStory(
 
   const headline = weekend
     ? `Fin de semana: más uso en ${normalize(top[0]!.district)}`
-    : `Más uso de la Bizi en ${normalize(top[0]!.district)}`;
+    : `Más uso de ${getSocialCopyContext().systemName} en ${normalize(top[0]!.district)}`;
   const rankLabels = ['Más uso', 'Segundo', 'Tercero'];
   const entries = compactFactEntries([
     ...top.map<SocialFactEntry | null>((entry, index) =>
@@ -993,7 +992,7 @@ export function buildAfternoonStory(input: SocialAfternoonStoryInput): SocialSto
     dateKey: input.dateKey,
     headline: branch.headline,
     facts,
-    footer: SOCIAL_STORY_FOOTER,
+    footer: getSocialCopyContext().footer,
     caption: buildStoryText({
       slot: 'afternoon',
       dateKey: input.dateKey,
@@ -1116,7 +1115,7 @@ export function buildMiddayStory(input: SocialMiddayStoryInput): SocialStory | n
     dateKey: input.dateKey,
     headline,
     facts,
-    footer: SOCIAL_STORY_FOOTER,
+    footer: getSocialCopyContext().footer,
     caption: buildStoryText({
       slot: 'midday',
       dateKey: input.dateKey,
@@ -1198,7 +1197,7 @@ function featureStory(input: {
     dateKey: input.dateKey,
     headline: input.headline,
     facts: input.facts,
-    footer: SOCIAL_STORY_FOOTER,
+    footer: getSocialCopyContext().footer,
     caption: buildStoryText({
       slot: 'feature',
       dateKey: input.dateKey,
@@ -1416,7 +1415,7 @@ function buildFeatureMythStory(input: SocialFeatureStoryInput): SocialStory | nu
   return featureStory({
     dateKey: input.dateKey,
     theme: 'myth',
-    headline: '¿La Bizi se usa igual todos los días?',
+    headline: `¿${getSocialCopyContext().systemName} se usa igual todos los días?`,
     facts: [
       weekendGap,
       {
@@ -1448,7 +1447,7 @@ function buildFeatureNetworkStory(input: SocialFeatureStoryInput): SocialStory |
   return featureStory({
     dateKey: input.dateKey,
     theme: 'network',
-    headline: 'La red de Bizi esta semana',
+    headline: `La red de ${getSocialCopyContext().systemName} esta semana`,
     facts: [
       {
         label: 'Estaciones en la red',
@@ -1517,7 +1516,7 @@ function slide(
     kicker,
     headline,
     facts,
-    footer: SOCIAL_FEED_FOOTER,
+    footer: getSocialCopyContext().footer,
     accent,
     ...extra,
   };
@@ -1540,8 +1539,8 @@ export function buildWeeklyCarousel(input: SocialWeeklyCarouselInput): SocialCar
   const spotlight = input.spotlightDistrict ?? null;
   // Titular con conclusion; la semana va en el kicker y en el gancho del caption.
   const coverHeadline = top[0]
-    ? `${normalize(top[0].district)}: donde más se usa la Bizi`
-    : 'La Bizi esta semana';
+    ? `${normalize(top[0].district)}: donde más se usa ${getSocialCopyContext().systemName}`
+    : `${getSocialCopyContext().systemName} esta semana`;
   const bars = districtBars(input.districts, 5);
   // Distritos que aparecen en las laminas: top de uso (portada/barras),
   // crecimiento y friccion.
@@ -1630,7 +1629,7 @@ export function buildWeeklyCarousel(input: SocialWeeklyCarouselInput): SocialCar
     ),
     slide(
       'Uso por distrito',
-      top.length > 0 ? 'Dónde más se usó la Bizi' : 'Sin distritos con actividad',
+      top.length > 0 ? `Dónde más se usó ${getSocialCopyContext().systemName}` : 'Sin distritos con actividad',
       topFacts.length > 0 ? topFacts : [{ label: 'Distritos', value: 'Sin actividad registrada' }],
       ACCENT_BLUE,
       {
@@ -1667,13 +1666,13 @@ export function buildWeeklyCarousel(input: SocialWeeklyCarouselInput): SocialCar
       : []),
     slide(
       'Explora los datos',
-      'Explora tu barrio en datosbizi.com',
+      `Explora los datos en ${getSocialCopyContext().siteHost}`,
       [
         {
           label: 'Qué son los puntos de actividad',
           value: 'Miden cuánto cambian las bicis y los huecos en cada estación',
         },
-        { label: 'Web', value: 'datosbizi.com' },
+        { label: 'Web', value: getSocialCopyContext().siteHost },
       ],
       ACCENT_TEAL
     ),
@@ -1706,7 +1705,7 @@ export function buildWeeklyCarousel(input: SocialWeeklyCarouselInput): SocialCar
     dateKey: input.week.weekStart,
     headline: coverHeadline,
     facts: coverFacts,
-    footer: SOCIAL_FEED_FOOTER,
+    footer: getSocialCopyContext().footer,
     caption: buildFeedCaption({
       hook: `${coverHeadline} · ${weekLabel}`,
       facts: captionFacts,
@@ -1863,8 +1862,8 @@ export function buildMonthlyCarousel(input: SocialMonthlyCarouselInput): SocialC
   const topDistrict = districtsByStation[0] ?? null;
   const bottomDistrict = districtsByStation[districtsByStation.length - 1] ?? null;
   const monthPath = input.reportPath ?? `/informes/${report.monthKey}`;
-  const publicUrl = `datosbizi.com${monthPath.startsWith('/') ? monthPath : `/${monthPath}`}`;
-  const coverHeadline = `La Bizi en ${monthLabel}`;
+  const publicUrl = `${getSocialCopyContext().siteHost}${monthPath.startsWith('/') ? monthPath : `/${monthPath}`}`;
+  const coverHeadline = `La ${getSocialCopyContext().systemName} en ${monthLabel}`;
 
   // La lamina pinta 5 barras: las 5 ultimas, para que el mes del informe (el
   // ultimo) nunca quede fuera.
@@ -2027,7 +2026,7 @@ export function buildMonthlyCarousel(input: SocialMonthlyCarouselInput): SocialC
     dateKey: report.monthKey,
     headline: coverHeadline,
     facts: slides[0]!.facts,
-    footer: SOCIAL_FEED_FOOTER,
+    footer: getSocialCopyContext().footer,
     caption: buildFeedCaption({
       hook: topDistrict
         ? `${coverHeadline}: ${normalize(topDistrict.district)} lidera el uso por estación`

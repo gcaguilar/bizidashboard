@@ -29,7 +29,7 @@ const story: SocialStory = {
     { label: 'Red', value: 'Afectaciones moderadas · 12 de 276 sin bicis o huecos' },
   ],
   footer: SOCIAL_STORY_FOOTER,
-  caption: 'Story de la mañana · datosbizi.com',
+  caption: 'Story de la mañana · localhost:3000',
   altText: 'Imagen vertical de la story del 27 de octubre de 2026',
   kicker: 'Mañana en bici · 07:00–08:30',
   accent: '#b45309',
@@ -120,7 +120,7 @@ describe('social render', () => {
     expect(svg).not.toContain('<script>');
     expect(svg).not.toContain('onload');
     expect(svg).toContain('#0f766e');
-    expect(svg).toContain('datosbizi.com');
+    expect(svg).toContain('localhost:3000');
   });
 
   it('escapes slide text and keeps the slide counter deterministic', () => {
@@ -133,7 +133,7 @@ describe('social render', () => {
     expect(svg).toContain('Delicias');
     expect(svg).toContain('&lt;Centro&gt; &amp; más');
     expect(svg).toContain('3/5');
-    expect(svg).toContain('datosbizi.com');
+    expect(svg).toContain('localhost:3000');
   });
 
   it('never truncates long text: it wraps onto more lines instead', () => {

@@ -8,10 +8,10 @@ import { defineArea } from './define';
  */
 export const stationMessages = defineArea({
   es: {
-    'station.seo.title': '{name} | Estación Bizi Zaragoza | DatosBizi',
+    'station.seo.title': '{name} | Estación {system} {city} | {brand}',
     'station.seo.description':
-      'Consulta bicis, huecos, ocupación y patrones de uso de {name}, estación Bizi de Zaragoza.',
-    'station.ld.name': '{name} | DatosBizi',
+      'Consulta bicis, huecos, ocupación y patrones de uso de {name}, estación de {system} en {city}.',
+    'station.ld.name': '{name} | {brand}',
     'station.ld.description':
       'Ficha pública de {name} con disponibilidad actual y patrones de uso.',
     'station.breadcrumb.home': 'Inicio',
@@ -29,8 +29,8 @@ export const stationMessages = defineArea({
       'Aún no hay datos suficientes para mostrar esta estación con confianza.',
     'station.notFound.viewAll': 'Ver todas las estaciones',
     'station.occupancy.nearAverage': 'muy cerca de la media de la ciudad',
-    'station.occupancy.aboveAverage': 'por encima de la media de Zaragoza',
-    'station.occupancy.belowAverage': 'por debajo de la media de Zaragoza',
+    'station.occupancy.aboveAverage': 'por encima de la media de {city}',
+    'station.occupancy.belowAverage': 'por debajo de la media de {city}',
     'station.dayType.weekday': 'Entre semana',
     'station.dayType.weekend': 'Fin de semana',
     'station.dayType.unknown': 'Día desconocido',
@@ -49,7 +49,7 @@ export const stationMessages = defineArea({
       '{dayType} sobre {hours}, cuando la ocupación media baja a {percent}.',
     'station.faq.easyDock.none':
       'La serie disponible todavía no permite marcar una franja clara con más anclajes libres.',
-    'station.faq.average.question': '¿Está por encima o por debajo de la media de Zaragoza?',
+    'station.faq.average.question': '¿Está por encima o por debajo de la media de {city}?',
     'station.faq.average.answer':
       'La ocupación actual está {delta}: {current} frente a {average} en la ciudad.',
     'station.hero.eyebrow': 'Ficha pública de estación',
@@ -57,7 +57,7 @@ export const stationMessages = defineArea({
       'Consulta si esta estación tiene bicis o huecos ahora, cómo suele comportarse y qué alternativas tienes cerca.',
     'station.hero.openMap': 'Ver en mapa avanzado',
     'station.hero.viewDistrict': 'Ver barrio',
-    'station.share.text': 'Disponibilidad de {name} en Bizi Zaragoza',
+    'station.share.text': 'Disponibilidad de {name} en {system} {city}',
     'station.stat.bikes': 'Bicis disponibles',
     'station.stat.anchors': 'Huecos libres',
     'station.stat.capacity': 'Capacidad',
@@ -182,10 +182,10 @@ export const stationMessages = defineArea({
     'dataState.ok.description': '{subject} estan disponibles y son consistentes.',
   },
   en: {
-    'station.seo.title': '{name} | Bizi Zaragoza station | DatosBizi',
+    'station.seo.title': '{name} | {system} {city} station | {brand}',
     'station.seo.description':
-      'Check bikes, free docks, occupancy and usage patterns of {name}, a Bizi station in Zaragoza.',
-    'station.ld.name': '{name} | DatosBizi',
+      'Check bikes, free docks, occupancy and usage patterns of {name}, a {system} station in {city}.',
+    'station.ld.name': '{name} | {brand}',
     'station.ld.description':
       'Public sheet for {name} with current availability and usage patterns.',
     'station.breadcrumb.home': 'Home',
@@ -202,8 +202,8 @@ export const stationMessages = defineArea({
       'There is not enough data yet to show this station with confidence.',
     'station.notFound.viewAll': 'View all stations',
     'station.occupancy.nearAverage': 'very close to the city average',
-    'station.occupancy.aboveAverage': 'above the Zaragoza average',
-    'station.occupancy.belowAverage': 'below the Zaragoza average',
+    'station.occupancy.aboveAverage': 'above the {city} average',
+    'station.occupancy.belowAverage': 'below the {city} average',
     'station.dayType.weekday': 'Weekdays',
     'station.dayType.weekend': 'Weekends',
     'station.dayType.unknown': 'Unknown day',
@@ -221,7 +221,7 @@ export const stationMessages = defineArea({
       '{dayType} around {hours}, when average occupancy drops to {percent}.',
     'station.faq.easyDock.none':
       'The available series does not yet allow marking a clear window with more free docks.',
-    'station.faq.average.question': 'Is it above or below the Zaragoza average?',
+    'station.faq.average.question': 'Is it above or below the {city} average?',
     'station.faq.average.answer':
       'Current occupancy is {delta}: {current} compared with {average} across the city.',
     'station.hero.eyebrow': 'Public station sheet',
@@ -229,7 +229,7 @@ export const stationMessages = defineArea({
       'Check whether this station has bikes or free docks now, how it usually behaves and what alternatives are nearby.',
     'station.hero.openMap': 'View on the advanced map',
     'station.hero.viewDistrict': 'View district',
-    'station.share.text': 'Availability of {name} at Bizi Zaragoza',
+    'station.share.text': 'Availability of {name} at {system} {city}',
     'station.stat.bikes': 'Available bikes',
     'station.stat.anchors': 'Free docks',
     'station.stat.capacity': 'Capacity',

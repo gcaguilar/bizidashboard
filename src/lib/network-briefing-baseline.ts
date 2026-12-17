@@ -15,8 +15,10 @@ type BaselineRow = {
   criticalStationsCount: bigint | number;
 };
 
+import { getInstanceTimezone } from '@/lib/instance-config';
+
 const localPartsFormatter = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'Europe/Madrid',
+  timeZone: getInstanceTimezone(),
   weekday: 'short',
   hour: 'numeric',
   hourCycle: 'h23',

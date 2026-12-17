@@ -9,10 +9,10 @@ import { formatRatioDelta, roundTo, toNumber } from '@/lib/format';
 import { formatMonthLabel, getMonthBounds, isValidMonthKey } from '@/lib/months';
 import { captureWarningWithContext } from '@/lib/sentry-reporting';
 import { getCoverageSummary } from '@/services/shared-data';
-import { TIMEZONE } from '@/lib/timezone';
+import { getInstanceTimezone } from '@/lib/instance-config';
 
 const madridDateFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: TIMEZONE,
+  timeZone: getInstanceTimezone(),
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',

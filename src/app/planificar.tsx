@@ -20,11 +20,12 @@ import {
   type TripPlan,
 } from '@/lib/trip-planner';
 import type { StationSnapshot } from '@/lib/api-types';
+import { getCityName, getSystemName } from '@/lib/site';
 
 export const Route = createFileRoute('/planificar')({
   head: () =>
     buildSeoHead({
-      title: 'Planificar trayecto en Bizi Zaragoza | Dónde coger y dejar la bici',
+      title: `Planificar trayecto en ${getSystemName()} ${getCityName()} | Dónde coger y dejar la bici`,
       description:
         'Indica origen y destino y te sugerimos la estación con bicis más cercana para recoger y la estación con huecos más cercana para devolver, con distancia a pie y estado actual.',
       path: appRoutes.planner(),

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetInstanceConfig } from '@/lib/instance-config';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -65,8 +66,17 @@ function renderBannerWithStorage(entries: Array<[string, string]>) {
 }
 
 describe('BetaBanner client feedback behavior', () => {
+  beforeEach(() => {
+    vi.stubEnv('FEATURE_BICIRADAR_PROMO', 'true');
+    vi.stubEnv('FEATURE_FEEDBACK', 'true');
+    vi.stubEnv('FEEDBACK_URL', 'https://tally.so/r/ZjRAXz');
+    resetInstanceConfig();
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    resetInstanceConfig();
   });
 
   it('renders the updated BiciRadar welcome copy on first visit', () => {
@@ -83,7 +93,7 @@ describe('BetaBanner client feedback behavior', () => {
       [FEEDBACK_VISIT_COUNT_STORAGE_KEY, '1'],
     ]);
 
-    expect(html).toContain('¿Cómo va DatosBizi?');
+    expect(html).toContain('¿Cómo va BiciDashboard?');
     expect(html).toContain('Me gusta');
     expect(html).toContain('No me gusta');
     expect(html).toContain('Cerrar dialogo de feedback');
@@ -99,7 +109,7 @@ describe('BetaBanner client feedback behavior', () => {
       [FEEDBACK_MODAL_LAST_DISMISSED_VISIT_STORAGE_KEY, '2'],
     ]);
 
-    expect(html).not.toContain('¿Cómo va DatosBizi?');
+    expect(html).not.toContain('¿Cómo va BiciDashboard?');
     expect(html).toContain('Cerrar banner de feedback');
   });
 
@@ -111,7 +121,7 @@ describe('BetaBanner client feedback behavior', () => {
       [FEEDBACK_BANNER_DISMISSED_STORAGE_KEY, '1'],
     ]);
 
-    expect(html).toContain('¿Cómo va DatosBizi?');
+    expect(html).toContain('¿Cómo va BiciDashboard?');
     expect(html).not.toContain('Cerrar banner de feedback');
   });
 

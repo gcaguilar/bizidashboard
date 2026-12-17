@@ -5,20 +5,24 @@ import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs'
 import { TrackedLink } from '@/app/_components/TrackedLink'
 import { appRoutes } from '@/lib/routes'
 import { createRootBreadcrumbs } from '@/lib/breadcrumbs'
+import { getInstanceConfig } from '@/lib/instance-config'
 
 export const Route = createFileRoute('/aviso-legal')({
   head: () =>
-    buildSeoHead({
-      title: 'Aviso legal | DatosBizi',
-      description:
-        'Titularidad, independencia, licencia y condiciones de uso de DatosBizi, observatorio de Bizi Zaragoza.',
-      path: appRoutes.avisoLegal(),
-      robots: 'noindex, follow',
-    }),
+    (() => {
+      const { brandName: brand, systemName: system, cityName: city } = getInstanceConfig()
+      return buildSeoHead({
+        title: `Aviso legal | ${brand}`,
+        description: `Titularidad, independencia, licencia y condiciones de uso de ${brand}, observatorio de ${system} ${city}.`,
+        path: appRoutes.avisoLegal(),
+        robots: 'noindex, follow',
+      })
+    })(),
   component: AvisoLegalPage,
 })
 
 function AvisoLegalPage() {
+  const instance = getInstanceConfig()
   const breadcrumbs = createRootBreadcrumbs({
     label: 'Aviso legal',
     href: appRoutes.avisoLegal(),
@@ -42,7 +46,8 @@ function AvisoLegalPage() {
       <section className="ui-section-card space-y-3 text-sm text-[var(--muted)]">
         <h2 className="text-xl font-black text-[var(--foreground)]">Titularidad</h2>
         <p>
-          DatosBizi es un proyecto personal e independiente mantenido por Guillermo Castella. El
+          {instance.brandName} es un proyecto independiente mantenido por{' '}
+          {instance.links.ownerName ?? 'el equipo de mantenimiento de esta instancia'}. El
           sitio no constituye una sociedad ni una administración pública. Para cualquier consulta,
           usa la página de{' '}
           <TrackedLink href={appRoutes.contacto()} className="text-[var(--primary)] underline underline-offset-2">
@@ -55,8 +60,8 @@ function AvisoLegalPage() {
       <section className="ui-section-card space-y-3 text-sm text-[var(--muted)]">
         <h2 className="text-xl font-black text-[var(--foreground)]">Independencia del servicio</h2>
         <p>
-          DatosBizi no representa al Ayuntamiento de Zaragoza, al operador de Bizi Zaragoza ni a
-          ninguna administración. No gestiona altas, abonos, pagos, sanciones ni incidencias del
+          {instance.brandName} no representa al Ayuntamiento de {instance.cityName}, al operador de
+          {instance.systemName} ni a ninguna administración. No gestiona altas, abonos, pagos, sanciones ni incidencias del
           servicio. La información se elabora a partir del feed público GBFS y puede diferir de la
           información oficial.
         </p>
@@ -65,7 +70,7 @@ function AvisoLegalPage() {
       <section className="ui-section-card space-y-3 text-sm text-[var(--muted)]">
         <h2 className="text-xl font-black text-[var(--foreground)]">Datos y propiedad intelectual</h2>
         <p>
-          Los datos de disponibilidad pertenecen a sus fuentes originales. DatosBizi añade
+          Los datos de disponibilidad pertenecen a sus fuentes originales. {instance.brandName} añade
           agregación, métricas, informes y visualizaciones. Puedes reutilizar los datos citando la
           fuente y la fecha de consulta, conforme a la página de{' '}
           <TrackedLink href={appRoutes.prensa()} className="text-[var(--primary)] underline underline-offset-2">
@@ -88,7 +93,7 @@ function AvisoLegalPage() {
       <section className="ui-section-card space-y-3 text-sm text-[var(--muted)]">
         <h2 className="text-xl font-black text-[var(--foreground)]">Enlaces externos</h2>
         <p>
-          El sitio enlaza a la web oficial de Bizi Zaragoza, tiendas de aplicaciones, GitHub y otros
+          El sitio puede enlazar a la web oficial de {instance.systemName} {instance.cityName}, tiendas de aplicaciones, repositorios y otros
           servicios. No controlamos sus contenidos ni sus políticas. El acceso a esos sitios se rige
           por sus propias condiciones.
         </p>

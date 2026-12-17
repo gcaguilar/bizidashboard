@@ -1,10 +1,9 @@
-import { DEFAULT_CITY } from './constants'
 
 const PG_IDENTIFIER_PATTERN = /^[a-z][a-z0-9_]*$/
 const PG_IDENTIFIER_MAX_BYTES = 63
 
 export function normalizeDatabaseSchemaName(rawValue?: string): string {
-  const schema = (rawValue || DEFAULT_CITY).trim().toLowerCase()
+  const schema = (rawValue || 'zaragoza').trim().toLowerCase()
 
   if (!PG_IDENTIFIER_PATTERN.test(schema)) {
     throw new Error(

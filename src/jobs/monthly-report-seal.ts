@@ -15,6 +15,7 @@ import { logger } from '@/lib/logger';
 import { getMonthBounds, previousMonthKey, REPORT_MONTHS_WINDOW } from '@/lib/months';
 import { buildMonthlyReport } from '@/lib/monthly-report';
 import { appRoutes } from '@/lib/routes';
+import { getBrandName } from '@/lib/site';
 import { captureExceptionWithContext } from '@/lib/sentry-reporting';
 import * as Sentry from '@sentry/tanstackstart-react';
 import { defineCronJob } from './cron-job';
@@ -50,7 +51,7 @@ async function warmMonthlyReportPdf(month: string): Promise<void> {
   }
 
   const response = await fetch(`${baseUrl}${appRoutes.api.reports({ month, format: 'pdf' })}`, {
-    headers: { 'User-Agent': 'DatosBizi-report-seal' },
+    headers: { 'User-Agent': `${getBrandName()}-report-seal` },
   });
 
   if (!response.ok) {

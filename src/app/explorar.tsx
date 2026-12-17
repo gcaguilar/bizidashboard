@@ -1,4 +1,5 @@
 import { createFileRoute, useLocation } from '@tanstack/react-router';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { useEffect } from 'react';
 import { z } from 'zod';
 import { PageShell } from '@/components/layout/page-shell';
@@ -25,9 +26,9 @@ export const Route = createFileRoute('/explorar')({
   }),
   head: () =>
     buildSeoHead({
-      title: 'Explorar datos de Bizi Zaragoza - DatosBizi',
+      title: `Explorar datos de ${getSystemName()} ${getCityName()} - ${getBrandName()}`,
       description:
-        'Hub de herramientas para analizar datos de Bizi Zaragoza: mapas, alertas, comparativas, histórico y movilidad.',
+        `Hub de herramientas para analizar datos de ${getSystemName()} ${getCityName()}: mapas, alertas, comparativas, histórico y movilidad.`,
       path: appRoutes.explore(),
       robots: 'noindex, follow',
     }),
@@ -147,9 +148,9 @@ function ExplorePage() {
 
       <header className="ui-page-hero">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Hub de herramientas</p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">Explorar datos de Bizi Zaragoza</h1>
+        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">Explorar datos de {getSystemName()} {getCityName()}</h1>
         <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          Elige cómo quieres entender Bizi: mapa, alertas, comparativas, histórico o movimiento entre zonas.
+          Elige cómo quieres entender {getSystemName()}: mapa, alertas, comparativas, histórico o movimiento entre zonas.
           {latestMonth ? ` Último informe mensual disponible: ${latestMonth}.` : ''}
         </p>
       </header>

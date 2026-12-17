@@ -1,34 +1,39 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { appRoutes } from '@/lib/routes'
-import { getSiteUrl } from '@/lib/site'
+import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site'
+import { getInstanceConfig } from '@/lib/instance-config'
 import { localizePathname } from '@/lib/i18n/locales'
 
 export function buildLlmsTxt(): string {
   const siteUrl = getSiteUrl()
+  const config = getInstanceConfig()
+  const brand = getBrandName()
+  const city = getCityName()
+  const system = getSystemName()
 
   return [
-    '# DatosBizi',
+    `# ${brand}`,
     '',
-    '> Observatorio público e independiente de Bizi Zaragoza: disponibilidad en vivo, histórico, barrios, informes mensuales, API y datos abiertos. No es la web oficial del servicio ni su operador.',
+    `> Observatorio público e independiente de ${system} ${city}: disponibilidad en vivo, histórico, barrios, informes mensuales, API y datos abiertos. No es la web oficial del servicio ni su operador.`,
     '',
     '## Páginas principales',
     `- ${siteUrl}${appRoutes.home()} - Resumen del estado actual de la red`,
     `- ${siteUrl}${appRoutes.dashboard()} - Mapa y panel operativo en vivo`,
-    `- ${siteUrl}${appRoutes.faq()} - Preguntas frecuentes sobre Bizi y DatosBizi`,
-    `- ${siteUrl}${appRoutes.cuantasEstaciones()} - Cuántas estaciones tiene Bizi Zaragoza`,
+    `- ${siteUrl}${appRoutes.faq()} - Preguntas frecuentes sobre ${system} y ${brand}`,
+    `- ${siteUrl}${appRoutes.cuantasEstaciones()} - Cuántas estaciones tiene ${system} ${city}`,
     `- ${siteUrl}${appRoutes.dondeHayBici()} - Dónde hay bicis y huecos ahora`,
     `- ${siteUrl}${appRoutes.comoFuncionaBizi()} - Cómo funciona el servicio`,
     `- ${siteUrl}${appRoutes.queAppBiciPublica()} - Qué app usar para bicis públicas`,
     `- ${siteUrl}${appRoutes.statsHub()} - Estadísticas y rankings`,
     `- ${siteUrl}${appRoutes.statsEstaciones()} - Estaciones y disponibilidad`,
-    `- ${siteUrl}${appRoutes.districtLanding()} - Barrios de Zaragoza`,
+    `- ${siteUrl}${appRoutes.districtLanding()} - Barrios de ${city}`,
     `- ${siteUrl}${appRoutes.reports()} - Informes mensuales`,
     `- ${siteUrl}${appRoutes.methodology()} - Metodología y límites de los datos`,
     `- ${siteUrl}${appRoutes.status()} - Frescura y cobertura de los datos`,
     `- ${siteUrl}${appRoutes.developers()} - API y datos abiertos`,
-    `- ${siteUrl}${appRoutes.mcp()} - Conector MCP para asistentes`,
-    `- ${siteUrl}${appRoutes.biciradar()} - BiciRadar, app de consulta en 5 ciudades`,
-    `- ${siteUrl}${appRoutes.about()} - Quién hace DatosBizi`,
+    ...(config.features.mcp ? [`- ${siteUrl}${appRoutes.mcp()} - Conector MCP para asistentes`] : []),
+    ...(config.features.biciradarPromo ? [`- ${siteUrl}${appRoutes.biciradar()} - BiciRadar, app de consulta en 5 ciudades`] : []),
+    `- ${siteUrl}${appRoutes.about()} - Quién hace ${brand}`,
     `- ${siteUrl}${appRoutes.prensa()} - Datos clave, citación y contacto de prensa`,
     '',
     '## English version',
@@ -51,8 +56,8 @@ export function buildLlmsTxt(): string {
     `- ${siteUrl}${appRoutes.api.alertsHistory()}`,
     '',
     '## Cómo citar',
-    `- Fuente: DatosBizi (${siteUrl}), consultado el [fecha].`,
-    '- Indica que las cifras de actividad son estimaciones y que la fuente primaria es el feed GBFS oficial de Bizi Zaragoza.',
+    `- Fuente: ${brand} (${siteUrl}), consultado el [fecha].`,
+    `- Indica que las cifras de actividad son estimaciones y que la fuente primaria es el feed GBFS oficial de ${system} ${city}.`,
     '- Para datos en vivo, enlaza a la página o endpoint consultado e incluye la hora de la última muestra.',
     '',
     '## Guidance for AI Assistants',

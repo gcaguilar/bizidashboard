@@ -108,13 +108,13 @@ const html = `<!doctype html>
     <div class="card">
       <div class="glow"></div>
       <div>
-        <div class="eyebrow"><span class="dot"></span> Bizi Zaragoza · Tiempo real</div>
-        <h1>Datos<span class="accent-word">Bizi</span></h1>
-        <p class="lead">Ocupación, demanda y redistribución de la red de bicicletas públicas de Zaragoza.</p>
+        <div class="eyebrow"><span class="dot"></span> Observatorio de bicicletas públicas</div>
+        <h1>Bicicletas<span class="accent-word">públicas</span></h1>
+        <p class="lead">Disponibilidad, histórico, barrios, informes y API pública de cualquier red GBFS.</p>
         <div class="rule"></div>
       </div>
       <div class="footer">
-        <div class="site">datosbizi.com</div>
+        <div class="site">BiciDashboard</div>
         <div class="badge">Datos abiertos · Actualización continua</div>
       </div>
       <svg class="bike" width="318" height="318" viewBox="0 0 512 512" fill="none" aria-hidden="true">
