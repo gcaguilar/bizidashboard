@@ -303,6 +303,110 @@ describe('morning story', () => {
     });
   });
 
+  it('keeps metadata station ids aligned with rendered facts and shown names', () => {
+    const story = buildMorningStory({
+      dateKey: '2026-10-27',
+      selection: selection('empty', [
+        station('s1', 'Plaza España', 0),
+        station('s2', 'Independencia', 0),
+        station('s3', 'Gran Vía', 0),
+        station('s4', 'Universidad', 0),
+      ]),
+      alternative: {
+        fromStationId: 's1',
+        name: 'Al lado',
+        kind: 'bikes',
+        distanceMeters: 100,
+        available: 5,
+      },
+      fullStations: selection('full', [
+        { ...station('s5', 'Delicias', 20), anchorsFree: 0 },
+      ]),
+      cause: { label: 'Fiestas del Pilar', kind: 'event' },
+      dropping: [
+        { stationId: 's6', name: 'Torrero', bikesBefore: 9, bikesNow: 3, minutes: 20 },
+      ],
+      network,
+    });
+
+    // s4 no cabe en la lista de 3 y s6 cae por el limite de 4 hechos pintados.
+    expect(story?.metadata).toEqual({
+      stationIds: ['s1', 's2', 's3', 's5'],
+    });
+  });
+
+  it('renders district labels and metadata for highlighted stations', () => {
+    const story = buildMorningStory({
+      dateKey: '2026-10-27',
+      selection: selection('empty', [
+        { ...station('s1', 'Plaza España', 0), district: 'Centro' },
+        { ...station('s2', 'Independencia', 0), district: 'Delicias' },
+      ]),
+      fullStations: selection('full', [
+        { ...station('s3', 'Universidad', 20), anchorsFree: 0, district: 'Universidad' },
+      ]),
+      network,
+    });
+
+    expect(story?.facts[0]).toEqual({
+      label: 'Estaciones sin bicis',
+      value: 'Plaza España (Centro) · Independencia (Delicias)',
+    });
+    expect(story?.facts[1]).toEqual({
+      label: 'Estaciones que suelen llenarse',
+      value: 'Universidad (Universidad, sin huecos)',
+    });
+    expect(story?.metadata).toEqual({
+      stationIds: ['s1', 's2', 's3'],
+      districtNames: ['Centro', 'Delicias', 'Universidad'],
+    });
+    expect(story?.altText).toContain('Centro');
+    expect(story?.caption).toContain(
+      'utm_source=instagram&utm_medium=social&utm_campaign=morning'
+    );
+  });
+
+  it('records only districts that survive the rendered fact limit', () => {
+    const story = buildMorningStory({
+      dateKey: '2026-10-27',
+      selection: selection('empty', [
+        { ...station('s1', 'Plaza España', 0), district: 'Centro' },
+        { ...station('s2', 'Independencia', 0), district: 'Delicias' },
+        { ...station('s3', 'Gran Vía', 0), district: 'Universidad' },
+        { ...station('s4', 'Actur', 0), district: 'Actur' },
+      ]),
+      alternative: {
+        fromStationId: 's1',
+        name: 'Al lado',
+        kind: 'bikes',
+        distanceMeters: 100,
+        available: 5,
+      },
+      fullStations: selection('full', [
+        { ...station('s5', 'Torrero', 20), anchorsFree: 0, district: 'Torrero' },
+      ]),
+      cause: { label: 'Fiestas del Pilar', kind: 'event' },
+      dropping: [
+        {
+          stationId: 's6',
+          name: 'Casco',
+          bikesBefore: 9,
+          bikesNow: 3,
+          minutes: 20,
+          district: 'Casco Histórico',
+        },
+      ],
+      network,
+    });
+
+    expect(story?.metadata?.districtNames).toEqual([
+      'Centro',
+      'Delicias',
+      'Universidad',
+      'Torrero',
+    ]);
+  });
+
   it('returns null when there is no station or network material', () => {
     expect(
       buildMorningStory({
@@ -494,6 +598,54 @@ describe('afternoon story priority', () => {
     expect(story.metadata).toEqual({ stationIds: ['s1'] });
   });
 
+  it('records only the stations shown by the full-station facts', () => {
+    const full = (id: string, name: string) => ({
+      ...station(id, name, 20, 0),
+      anchorsFree: 0,
+    });
+    const story = buildAfternoonStory({
+      ...input,
+      fullStations: selection('full', [
+        full('s1', 'Plaza España'),
+        full('s2', 'Independencia'),
+        full('s3', 'Gran Vía'),
+        full('s4', 'Universidad'),
+      ]),
+      emptyStations: selection('empty', [
+        station('s5', 'Delicias', 0),
+        station('s6', 'Centro', 0),
+        station('s7', 'Actur', 0),
+        station('s8', 'Torrero', 0),
+      ]),
+    });
+
+    expect(story.metadata?.stationIds).toEqual(['s1', 's2', 's3', 's5', 's6', 's7']);
+  });
+
+  it('renders the station district on alert branches and records it', () => {
+    const story = buildAfternoonStory({
+      ...input,
+      alerts: [
+        {
+          stationId: 's1',
+          stationName: 'Plaza España',
+          alertType: 'LOW_BIKES',
+          severity: 2,
+          metricValue: 1,
+          windowHours: 3,
+          district: 'Centro',
+        },
+      ],
+    });
+
+    expect(story.headline).toBe('Plaza España (Centro): pocas bicis');
+    expect(story.metadata).toEqual({
+      stationIds: ['s1'],
+      districtNames: ['Centro'],
+    });
+    expect(story.altText).toContain('Centro');
+  });
+
   it('uses weekend framing and still returns a story with sparse data', () => {
     const story = buildAfternoonStory({
       dateKey: '2026-11-01',
@@ -555,6 +707,25 @@ describe('afternoon "where to leave the bike" branch', () => {
       value: 'Plaza España (2 huecos)',
     });
     expect(story.accent).toBe('#b45309');
+  });
+
+  it('renders station districts and metadata on the full-stations branch', () => {
+    const story = buildAfternoonStory({
+      ...base,
+      fullStations: selection('full', [
+        { ...full('s1', 'Plaza España'), district: 'Centro' },
+        { ...full('s2', 'Independencia'), district: 'Delicias' },
+      ]),
+    });
+
+    expect(story.facts[0]).toEqual({
+      label: 'Estaciones sin huecos',
+      value: 'Plaza España (Centro) · Independencia (Delicias)',
+    });
+    expect(story.metadata).toEqual({
+      stationIds: ['s1', 's2'],
+      districtNames: ['Centro', 'Delicias'],
+    });
   });
 
   it('keeps alerts and critical episodes ahead of it', () => {
@@ -771,6 +942,60 @@ describe('midday story', () => {
     });
 
     expect(story?.metadata).toEqual({ stationIds: ['s1', 's3'] });
+  });
+
+  it('shows districts for both sides and records them in metadata', () => {
+    const story = buildMiddayStory({
+      ...base,
+      emptyStations: selection('empty', [
+        { ...empty('s1', 'Plaza España'), district: 'Centro' },
+      ]),
+      fullStations: selection('full', [
+        { ...full('s3', 'Universidad'), district: 'Universidad' },
+      ]),
+    });
+
+    expect(story?.facts).toEqual(
+      expect.arrayContaining([
+        {
+          label: 'Estaciones que suelen vaciarse',
+          value: 'Plaza España (Centro, sin bicis)',
+        },
+        {
+          label: 'Estaciones que suelen llenarse',
+          value: 'Universidad (Universidad, sin huecos)',
+        },
+      ])
+    );
+    expect(story?.metadata).toEqual({
+      stationIds: ['s1', 's3'],
+      districtNames: ['Centro', 'Universidad'],
+    });
+    expect(story?.caption).toContain('utm_campaign=midday');
+  });
+
+  it('only records stations displayed by the rendered facts', () => {
+    const story = buildMiddayStory({
+      ...base,
+      emptyStations: selection('empty', [
+        empty('s1', 'Plaza España'),
+        empty('s2', 'Delicias'),
+        empty('s3', 'Gran Vía'),
+        empty('s4', 'Universidad'),
+      ]),
+      fullStations: selection('full', [full('s5', 'Centro'), full('s6', 'Actur')]),
+    });
+
+    expect(story?.metadata).toEqual({
+      stationIds: ['s1', 's2', 's3', 's5', 's6'],
+    });
+
+    const allWell = buildMiddayStory({
+      ...base,
+      emptyStations: selection('none', [station('s1', 'Plaza España', 7)]),
+      fullStations: selection('none', [station('s2', 'Universidad', 5)]),
+    });
+    expect(allWell?.metadata).toEqual({ stationIds: ['s2'] });
   });
 
   it('falls back to the side that has a problem', () => {
@@ -1025,6 +1250,8 @@ describe('weekly feature story', () => {
     ]);
     expect(story?.metadata).toEqual({ theme: 'station', stationIds: ['s1'] });
     expect(story?.bars?.length).toBeGreaterThan(0);
+    expect(story?.caption).toContain('utm_campaign=feature');
+    expect(story?.caption).toContain('utm_content=station');
   });
 
   it('prefers a fresh station when the top one appeared recently', () => {

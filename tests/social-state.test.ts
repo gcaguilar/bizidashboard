@@ -328,6 +328,43 @@ describe('MemoryStateStore', () => {
     expect(await store.getRecentContent(0)).toEqual([]);
   });
 
+  it('returns only valid sent content metadata for a requested date', async () => {
+    let now = new Date('2026-10-26T07:30:00.000Z');
+    const store = new MemoryStateStore({ now: () => now });
+
+    await send(store, '2026-10-26', 'morning', 'buffer-morning', {
+      stationIds: [' s1 ', 's1', 's2'],
+      districtNames: ['Centro'],
+    });
+
+    now = new Date('2026-10-26T12:30:00.000Z');
+    await send(store, '2026-10-26', 'midday', 'buffer-midday', {
+      stationIds: ['s3'],
+    });
+
+    now = new Date('2026-10-26T13:30:00.000Z');
+    const skipped = claimedRecord(await store.claimSlot('2026-10-26', 'afternoon'));
+    await store.markSkipped(skipped.id, { error: 'no data' });
+
+    const failed = claimedRecord(await store.claimSlot('2026-10-26', 'feature'));
+    await store.markError(failed.id, { error: 'boom' });
+
+    now = new Date('2026-10-27T08:00:00.000Z');
+    await send(store, '2026-10-27', 'morning', 'buffer-next-day', {
+      stationIds: ['s5'],
+    });
+
+    expect(await store.getSentContentForDate('2026-10-26')).toEqual([
+      { stationIds: ['s3'] },
+      { stationIds: ['s1', 's2'], districtNames: ['Centro'] },
+    ]);
+    expect(await store.getSentContentForDate('2026-10-27')).toEqual([
+      { stationIds: ['s5'] },
+    ]);
+    expect(await store.getSentContentForDate('not-a-date')).toEqual([]);
+    expect(await store.getSentContentForDate('2026-02-30')).toEqual([]);
+  });
+
   it('honours an explicit family and fails clearly for unknown ids', async () => {
     const store = new MemoryStateStore();
     const record = claimedRecord(

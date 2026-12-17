@@ -94,6 +94,38 @@ function bikesLabel(count: number): string {
   return `${formatInteger(safe)} ${pluralize(safe, 'bici', 'bicis')}`;
 }
 
+function stationDistrict(value: string | null | undefined): string | null {
+  const district = value?.trim();
+  return district ? normalize(district) : null;
+}
+
+/**
+ * Etiqueta de una estacion con su distrito, cuando se conoce. Sin distrito se
+ * mantiene exactamente el texto de siempre; con el, el barrio va entre
+ * parentesis antes del detalle ("Plaza España (Centro, 7 bicis)").
+ */
+function stationLabel(
+  name: string,
+  district?: string | null,
+  detail?: string
+): string {
+  const normalizedName = normalize(name);
+  const place = stationDistrict(district);
+  const meta = [place, detail ? normalize(detail) : null]
+    .filter((value): value is string => Boolean(value))
+    .join(', ');
+
+  return meta ? `${normalizedName} (${meta})` : normalizedName;
+}
+
+function districtsOf(
+  stations: ReadonlyArray<{ district?: string | null }>
+): string[] {
+  return stations
+    .map((station) => station.district)
+    .filter((district): district is string => Boolean(stationDistrict(district)));
+}
+
 function networkFact(network: SocialNetworkContext): SocialStoryFact | null {
   if (!network || network.totalStations <= 0) {
     return null;
@@ -129,6 +161,63 @@ function districtBars(
 
 function compactFacts(facts: Array<SocialStoryFact | null>): SocialStoryFact[] {
   return facts.filter((fact): fact is SocialStoryFact => fact !== null);
+}
+
+/** `STORY_SPEC.maxFacts` en `render.ts`: solo los primeros 4 hechos se pintan. */
+const MAX_RENDERED_STORY_FACTS = 4;
+
+type SocialFactEntry = {
+  fact: SocialStoryFact;
+  stationIds?: readonly string[];
+  districtNames?: readonly string[];
+};
+
+function factEntry(
+  fact: SocialStoryFact | null,
+  stationIds: readonly string[] = [],
+  districtNames: ReadonlyArray<string | null | undefined> = []
+): SocialFactEntry | null {
+  if (!fact) {
+    return null;
+  }
+
+  const districts = uniqueStrings(
+    districtNames.map(stationDistrict).filter((name): name is string => Boolean(name))
+  );
+
+  return {
+    fact,
+    ...(stationIds.length > 0 ? { stationIds } : {}),
+    ...(districts.length > 0 ? { districtNames: districts } : {}),
+  };
+}
+
+function compactFactEntries(
+  entries: ReadonlyArray<SocialFactEntry | null>
+): SocialFactEntry[] {
+  return entries.filter((entry): entry is SocialFactEntry => entry !== null);
+}
+
+/**
+ * Devuelve los hechos que recibe el render y calcula los IDs de estacion y
+ * distritos que sobreviven a su limite (`maxFacts`), para que la metadata no
+ * infle la cobertura con contenido que no se llega a pintar.
+ */
+function finalizeStoryFacts(
+  entries: ReadonlyArray<SocialFactEntry | null>
+): { facts: SocialStoryFact[]; stationIds: string[]; districtNames: string[] } {
+  const compacted = compactFactEntries(entries);
+  const rendered = compacted.slice(0, MAX_RENDERED_STORY_FACTS);
+
+  return {
+    facts: compacted.map((entry) => entry.fact),
+    stationIds: uniqueStrings(
+      rendered.flatMap((entry) => entry.stationIds ?? [])
+    ),
+    districtNames: uniqueStrings(
+      rendered.flatMap((entry) => entry.districtNames ?? [])
+    ),
+  };
 }
 
 function uniqueStrings(values: readonly string[]): string[] {
@@ -210,7 +299,7 @@ function anchorsLabel(count: number): string {
 function usualEmptyFact(
   selection: SocialStationSelection<SocialStationCandidate> | null | undefined,
   includeCohort = false
-): SocialStoryFact | null {
+): SocialFactEntry | null {
   if (!selection || selection.stations.length === 0) {
     return null;
   }
@@ -220,23 +309,28 @@ function usualEmptyFact(
     return null;
   }
 
-  return {
-    label: 'Estaciones que suelen vaciarse',
-    value: selection.stations
-      .slice(0, 3)
-      .map((station) => {
-        const detail =
-          selection.mode === 'empty' ? 'sin bicis' : bikesLabel(station.bikesAvailable);
-        return `${normalize(station.name)} (${detail})`;
-      })
-      .join(' · '),
-  };
+  const displayed = selection.stations.slice(0, 3);
+
+  return factEntry(
+    {
+      label: 'Estaciones que suelen vaciarse',
+      value: displayed
+        .map((station) => {
+          const detail =
+            selection.mode === 'empty' ? 'sin bicis' : bikesLabel(station.bikesAvailable);
+          return stationLabel(station.name, station.district, detail);
+        })
+        .join(' · '),
+    },
+    displayed.map((station) => station.id),
+    districtsOf(displayed)
+  );
 }
 
 /** Espejo de `usualEmptyFact`: las habituales sin huecos (o con pocos). */
 function usualFullFact(
   selection: SocialStationSelection<SocialStationCandidate> | null | undefined
-): SocialStoryFact | null {
+): SocialFactEntry | null {
   if (!selection || selection.stations.length === 0) {
     return null;
   }
@@ -252,23 +346,28 @@ function usualFullFact(
     return null;
   }
 
-  return {
-    label: 'Estaciones que suelen llenarse',
-    value: selection.stations
-      .slice(0, 3)
-      .map((station) => {
-        const detail =
-          selection.mode === 'full' ? 'sin huecos' : anchorsLabel(station.anchorsFree);
-        return `${normalize(station.name)} (${detail})`;
-      })
-      .join(' · '),
-  };
+  const displayed = selection.stations.slice(0, 3);
+
+  return factEntry(
+    {
+      label: 'Estaciones que suelen llenarse',
+      value: displayed
+        .map((station) => {
+          const detail =
+            selection.mode === 'full' ? 'sin huecos' : anchorsLabel(station.anchorsFree);
+          return stationLabel(station.name, station.district, detail);
+        })
+        .join(' · '),
+    },
+    displayed.map((station) => station.id),
+    districtsOf(displayed)
+  );
 }
 
 function alternativeFact(
   selection: SocialStationSelection<SocialStationCandidate>,
   alternative: SocialNearbyAlternative | null | undefined
-): SocialStoryFact | null {
+): SocialFactEntry | null {
   if (!alternative) {
     return null;
   }
@@ -283,10 +382,17 @@ function alternativeFact(
     ? bikesLabel(alternative.available)
     : anchorsLabel(alternative.available);
 
-  return {
-    label: isBikes ? 'Dónde coger bici cerca' : 'Dónde dejar la bici cerca',
-    value: `Desde ${normalize(origin.name)}: ${normalize(alternative.name)}, a unos ${formatInteger(alternative.distanceMeters)} m (${available})`,
-  };
+  return factEntry(
+    {
+      label: isBikes ? 'Dónde coger bici cerca' : 'Dónde dejar la bici cerca',
+      value: `Desde ${stationLabel(origin.name, origin.district)}: ${stationLabel(
+        alternative.name,
+        alternative.district
+      )}, a unos ${formatInteger(alternative.distanceMeters)} m (${available})`,
+    },
+    [origin.id],
+    [origin.district, alternative.district]
+  );
 }
 
 /** Aviso de día especial: "Hoy: Fiestas del Pilar". Solo con causa curada. */
@@ -297,7 +403,7 @@ function todayFact(cause?: SocialCause | null): SocialStoryFact | null {
 function habitualFact(
   selection: SocialStationSelection<SocialStationCandidate>,
   profiles: readonly SocialMorningStationProfile[] | undefined
-): SocialStoryFact | null {
+): SocialFactEntry | null {
   const profileById = new Map((profiles ?? []).map((profile) => [profile.stationId, profile]));
 
   for (const station of selection.stations) {
@@ -310,70 +416,93 @@ function habitualFact(
       continue;
     }
 
-    return {
-      label: 'Lo habitual, de lunes a viernes de 7 a 9 h',
-      value: `${normalize(station.name)}: sin bicis el ${formatPercent(profile.emptyShare)} del tiempo`,
-    };
+    return factEntry(
+      {
+        label: 'Lo habitual, de lunes a viernes de 7 a 9 h',
+        value: `${stationLabel(station.name, station.district)}: sin bicis el ${formatPercent(profile.emptyShare)} del tiempo`,
+      },
+      [station.id],
+      [station.district]
+    );
   }
 
   return null;
 }
 
-function droppingFact(dropping: readonly SocialDroppingStation[] | undefined): SocialStoryFact | null {
+function droppingFact(
+  dropping: readonly SocialDroppingStation[] | undefined
+): SocialFactEntry | null {
   const items = (dropping ?? []).slice(0, 3);
   if (items.length === 0) {
     return null;
   }
 
   // Siempre en pasado y con la ventana real: la story se lee horas despues.
-  return {
-    label: 'Bajando rápido',
-    value: items
-      .map(
-        (entry) =>
-          `${normalize(entry.name)}: de ${formatInteger(entry.bikesBefore)} a ${bikesLabel(entry.bikesNow)} en ${formatInteger(entry.minutes)} min`
-      )
-      .join(' · '),
-  };
+  return factEntry(
+    {
+      label: 'Bajando rápido',
+      value: items
+        .map(
+          (entry) =>
+            `${stationLabel(entry.name, entry.district)}: de ${formatInteger(entry.bikesBefore)} a ${bikesLabel(entry.bikesNow)} en ${formatInteger(entry.minutes)} min`
+        )
+        .join(' · '),
+    },
+    items.map((entry) => entry.stationId),
+    districtsOf(items)
+  );
 }
 
-function morningStationFact(selection: SocialStationSelection<SocialStationCandidate>): SocialStoryFact {
+function morningStationFact(
+  selection: SocialStationSelection<SocialStationCandidate>
+): SocialFactEntry | null {
+  const displayed = selection.stations.slice(0, 3);
+  const displayedIds = displayed.map((station) => station.id);
+
   // Buenas noticias concretas: las habituales, con las bicis que tienen ahora.
   if (selection.mode === 'none' && selection.stations.length > 0) {
-    return {
-      label: 'Estaciones que suelen vaciarse',
-      value: selection.stations
-        .slice(0, 3)
-        .map((station) => `${normalize(station.name)} (${bikesLabel(station.bikesAvailable)})`)
-        .join(' · '),
-    };
+    return factEntry(
+      {
+        label: 'Estaciones que suelen vaciarse',
+        value: displayed
+          .map((station) =>
+            stationLabel(station.name, station.district, bikesLabel(station.bikesAvailable))
+          )
+          .join(' · '),
+      },
+      displayedIds,
+      districtsOf(displayed)
+    );
   }
 
   if (selection.stations.length === 0) {
-    return {
+    return factEntry({
       label: 'Estaciones que suelen vaciarse',
       value:
         selection.mode === 'none' ? 'Todas con bicis' : 'Sin estaciones para destacar',
-    };
+    });
   }
 
   // Sin bicis, "(0 bicis)" repite el titular: solo se cuentan cuando hay alguna.
-  const stations = selection.stations.slice(0, 3).map((station) => {
-    const name = normalize(station.name);
-    return selection.mode === 'empty'
-      ? name
-      : `${name} (${bikesLabel(station.bikesAvailable)})`;
-  });
+  const stations = displayed.map((station) =>
+    selection.mode === 'empty'
+      ? stationLabel(station.name, station.district)
+      : stationLabel(station.name, station.district, bikesLabel(station.bikesAvailable))
+  );
 
-  return {
-    label:
-      selection.mode === 'empty'
-        ? 'Estaciones sin bicis'
-        : selection.mode === 'low'
-          ? 'Estaciones con pocas bicis'
-          : 'Estaciones que suelen vaciarse',
-    value: stations.join(' · '),
-  };
+  return factEntry(
+    {
+      label:
+        selection.mode === 'empty'
+          ? 'Estaciones sin bicis'
+          : selection.mode === 'low'
+            ? 'Estaciones con pocas bicis'
+            : 'Estaciones que suelen vaciarse',
+      value: stations.join(' · '),
+    },
+    displayedIds,
+    districtsOf(displayed)
+  );
 }
 
 function morningHeadline(selection: SocialStationSelection<SocialStationCandidate>): string {
@@ -415,14 +544,14 @@ export function buildMorningStory(input: SocialMorningStoryInput): SocialStory |
 
   const framing = getDayFraming(input.dateKey);
   const dataWindow = input.dataWindow ?? SOCIAL_MORNING_WINDOW;
-  const facts = compactFacts([
+  const { facts, stationIds, districtNames } = finalizeStoryFacts([
     morningStationFact(input.selection),
     alternativeFact(input.selection, input.alternative),
     usualFullFact(input.fullStations),
-    todayFact(input.cause),
+    factEntry(todayFact(input.cause)),
     droppingFact(input.dropping),
     habitualFact(input.selection, input.profiles),
-    networkFact(network),
+    factEntry(networkFact(network)),
   ]);
 
   const headline = morningHeadline(input.selection);
@@ -457,13 +586,7 @@ export function buildMorningStory(input: SocialMorningStoryInput): SocialStory |
     }),
     kicker: `${framing.morningKicker} · ${dataWindow}`,
     accent,
-    metadata: contentMetadata({
-      stationIds: [
-        ...stations.map((station) => station.id),
-        ...(input.fullStations?.stations ?? []).map((station) => station.id),
-        ...(input.dropping ?? []).map((entry) => entry.stationId),
-      ],
-    }),
+    metadata: contentMetadata({ stationIds, districtNames }),
   };
 }
 
@@ -478,6 +601,8 @@ export type SocialAfternoonAlert = {
   severity: number;
   metricValue: number;
   windowHours?: number;
+  /** Distrito de la estacion alertada, cuando se conoce. */
+  district?: string | null;
 };
 
 export type SocialAfternoonEpisode = {
@@ -485,6 +610,8 @@ export type SocialAfternoonEpisode = {
   stationName: string;
   kind: 'empty' | 'full';
   maxMinutes: number;
+  /** Distrito de la estacion con la racha, cuando se conoce. */
+  district?: string | null;
 };
 
 export type SocialAfternoonAnomaly = {
@@ -562,11 +689,21 @@ function pickCriticalEpisode(
   )[0]!;
 }
 
+type AfternoonStoryBranch = {
+  headline: string;
+  entries: SocialFactEntry[];
+  accent: string;
+  /** IDs que salen en el titular en vez de un hecho (alertas y rachas). */
+  stationIds?: readonly string[];
+  /** Distritos que salen en el titular (alertas y rachas). */
+  districtNames?: readonly string[];
+};
+
 function alertStory(
   alert: SocialAfternoonAlert,
   network: SocialNetworkContext,
   cause: SocialCause | null | undefined
-): { headline: string; facts: SocialStoryFact[]; accent: string } {
+): AfternoonStoryBranch {
   const isBikes = alert.alertType === 'LOW_BIKES';
   const issue = formatAvailabilityIssue(alert.alertType);
   const metricValue = Number.isInteger(alert.metricValue)
@@ -576,20 +713,24 @@ function alertStory(
     ? pluralize(alert.metricValue === 1 ? 1 : 2, 'bici', 'bicis')
     : pluralize(alert.metricValue === 1 ? 1 : 2, 'hueco', 'huecos');
   const metricLabel = `${metricValue} ${metricUnit}`;
-  const headline = `${normalize(alert.stationName)}: ${issue.toLowerCase()}`;
-  const facts = compactFacts([
-    {
+  const headline = `${stationLabel(alert.stationName, alert.district)}: ${issue.toLowerCase()}`;
+  const entries = compactFactEntries([
+    factEntry({
       label: 'Media de las últimas 3 h',
       value: metricLabel,
-    },
-    networkFact(network),
-    causeFact(cause),
+    }),
+    factEntry(networkFact(network)),
+    factEntry(causeFact(cause)),
   ]);
 
   return {
     headline,
-    facts,
+    entries,
     accent: alert.severity >= 2 ? ACCENT_RED : ACCENT_AMBER,
+    stationIds: [alert.stationId],
+    ...(stationDistrict(alert.district)
+      ? { districtNames: [stationDistrict(alert.district)!] }
+      : {}),
   };
 }
 
@@ -597,42 +738,54 @@ function episodeStory(
   episode: SocialAfternoonEpisode,
   network: SocialNetworkContext,
   cause: SocialCause | null | undefined
-): { headline: string; facts: SocialStoryFact[]; accent: string } {
+): AfternoonStoryBranch {
   const isBikes = episode.kind === 'empty';
   const minutes = formatInteger(episode.maxMinutes);
   // `maxMinutes` es la racha maxima de las ultimas 24 h, no necesariamente la
   // racha en curso. El filtro por estado actual garantiza que la estacion siga
   // sin bicis/huecos, pero el titular no debe prometer una continuidad exacta.
+  const station = stationLabel(episode.stationName, episode.district);
   const headline = isBikes
-    ? `${normalize(episode.stationName)}: hasta ${minutes} min sin bicis en 24 h`
-    : `${normalize(episode.stationName)}: hasta ${minutes} min sin huecos en 24 h`;
-  const facts = compactFacts([
-    { label: 'Peor racha en 24 h', value: `${minutes} min` },
-    networkFact(network),
-    causeFact(cause),
+    ? `${station}: hasta ${minutes} min sin bicis en 24 h`
+    : `${station}: hasta ${minutes} min sin huecos en 24 h`;
+  const entries = compactFactEntries([
+    factEntry({ label: 'Peor racha en 24 h', value: `${minutes} min` }),
+    factEntry(networkFact(network)),
+    factEntry(causeFact(cause)),
   ]);
 
-  return { headline, facts, accent: ACCENT_RED };
+  return {
+    headline,
+    entries,
+    accent: ACCENT_RED,
+    stationIds: [episode.stationId],
+    ...(stationDistrict(episode.district)
+      ? { districtNames: [stationDistrict(episode.district)!] }
+      : {}),
+  };
 }
 
 function anomalyStory(
   anomaly: SocialAfternoonAnomaly,
   cause: SocialCause | null | undefined
-): { headline: string; facts: SocialStoryFact[]; accent: string } {
+): AfternoonStoryBranch {
   const hour = String(Math.max(0, Math.min(23, Math.trunc(anomaly.hour)))).padStart(2, '0');
   const headline = `Posible pico de uso a las ${hour}:00`;
-  const facts = compactFacts([
-    { label: 'Uso frente a lo habitual a esa hora', value: formatRatioDelta(anomaly.deviationRatio) },
-    causeFact(cause),
+  const entries = compactFactEntries([
+    factEntry({
+      label: 'Uso frente a lo habitual a esa hora',
+      value: formatRatioDelta(anomaly.deviationRatio),
+    }),
+    factEntry(causeFact(cause)),
   ]);
 
-  return { headline, facts, accent: ACCENT_AMBER };
+  return { headline, entries, accent: ACCENT_AMBER };
 }
 
 function eveningHabitualFact(
   selection: SocialStationSelection<SocialStationCandidate>,
   profiles: readonly SocialEveningStationProfile[] | undefined
-): SocialStoryFact | null {
+): SocialFactEntry | null {
   const profileById = new Map((profiles ?? []).map((profile) => [profile.stationId, profile]));
 
   for (const station of selection.stations) {
@@ -645,10 +798,14 @@ function eveningHabitualFact(
       continue;
     }
 
-    return {
-      label: 'Lo habitual, de lunes a viernes de 17 a 19 h',
-      value: `${normalize(station.name)}: sin huecos el ${formatPercent(profile.fullShare)} del tiempo`,
-    };
+    return factEntry(
+      {
+        label: 'Lo habitual, de lunes a viernes de 17 a 19 h',
+        value: `${stationLabel(station.name, station.district)}: sin huecos el ${formatPercent(profile.fullShare)} del tiempo`,
+      },
+      [station.id],
+      [station.district]
+    );
   }
 
   return null;
@@ -672,25 +829,31 @@ function fullStationsStory(
   profiles: readonly SocialEveningStationProfile[] | undefined,
   network: SocialNetworkContext,
   cause: SocialCause | null | undefined
-): { headline: string; facts: SocialStoryFact[]; accent: string } {
+): AfternoonStoryBranch {
   const isFull = selection.mode === 'full';
-  const names = selection.stations.slice(0, 3).map((station) => {
-    const name = normalize(station.name);
-    return isFull ? name : `${name} (${anchorsLabel(station.anchorsFree)})`;
-  });
+  const displayed = selection.stations.slice(0, 3);
+  const names = displayed.map((station) =>
+    isFull
+      ? stationLabel(station.name, station.district)
+      : stationLabel(station.name, station.district, anchorsLabel(station.anchorsFree))
+  );
 
   return {
     headline: fullHeadline(selection),
-    facts: compactFacts([
-      {
-        label: isFull ? 'Estaciones sin huecos' : 'Estaciones con pocos huecos',
-        value: names.join(' · '),
-      },
+    entries: compactFactEntries([
+      factEntry(
+        {
+          label: isFull ? 'Estaciones sin huecos' : 'Estaciones con pocos huecos',
+          value: names.join(' · '),
+        },
+        displayed.map((station) => station.id),
+        districtsOf(displayed)
+      ),
       alternativeFact(selection, alternative),
       usualEmptyFact(emptyStations, true),
-      todayFact(cause),
+      factEntry(todayFact(cause)),
       eveningHabitualFact(selection, profiles),
-      networkFact(network),
+      factEntry(networkFact(network)),
     ]),
     accent: isFull ? ACCENT_RED : ACCENT_AMBER,
   };
@@ -701,17 +864,27 @@ function returnPulseStory(
   network: SocialNetworkContext,
   weekend: boolean,
   cause: SocialCause | null | undefined
-): { headline: string; facts: SocialStoryFact[]; accent: string } {
+): AfternoonStoryBranch {
   const top = topDistrictsByActivity(districts, 2);
 
   if (top.length === 0) {
-    const facts = compactFacts([networkFact(network), causeFact(cause)]);
+    const entries = compactFactEntries([
+      factEntry(networkFact(network)),
+      factEntry(causeFact(cause)),
+    ]);
     return {
       headline: weekend ? 'Cómo va la Bizi este fin de semana' : 'Cómo va la Bizi esta tarde',
-      facts:
-        facts.length > 0
-          ? facts
-          : [{ label: 'Datos', value: 'Sin datos suficientes para estimar el uso' }],
+      entries:
+        entries.length > 0
+          ? entries
+          : [
+              {
+                fact: {
+                  label: 'Datos',
+                  value: 'Sin datos suficientes para estimar el uso',
+                },
+              },
+            ],
       accent: ACCENT_SLATE,
     };
   }
@@ -720,15 +893,17 @@ function returnPulseStory(
     ? `Fin de semana: más uso en ${normalize(top[0]!.district)}`
     : `Más uso de la Bizi en ${normalize(top[0]!.district)}`;
   const rankLabels = ['Más uso', 'Segundo', 'Tercero'];
-  const facts = compactFacts([
-    ...top.map<SocialStoryFact>((entry, index) => ({
-      label: rankLabels[index] ?? `${index + 1}.º`,
-      value: normalize(entry.district),
-    })),
-    causeFact(cause),
+  const entries = compactFactEntries([
+    ...top.map<SocialFactEntry | null>((entry, index) =>
+      factEntry({
+        label: rankLabels[index] ?? `${index + 1}.º`,
+        value: normalize(entry.district),
+      })
+    ),
+    factEntry(causeFact(cause)),
   ]).slice(0, 3);
 
-  return { headline, facts, accent: ACCENT_TEAL };
+  return { headline, entries, accent: ACCENT_TEAL };
 }
 
 /**
@@ -784,37 +959,33 @@ export function buildAfternoonStory(input: SocialAfternoonStoryInput): SocialSto
   // ramas "genericas" se anade al final, tambien cuando ahora tiene bicis. Las
   // alertas y rachas hablan de una sola estacion y no lo llevan.
   const emptyFact = !alert && !episode && !fullStations ? usualEmptyFact(input.emptyStations, true) : null;
-  const facts = emptyFact ? [...branch.facts, emptyFact] : branch.facts;
+  const entries = emptyFact ? [...branch.entries, emptyFact] : branch.entries;
+  const {
+    facts,
+    stationIds: renderedStationIds,
+    districtNames: renderedDistrictNames,
+  } = finalizeStoryFacts(entries);
 
-  // Metadata de lo que realmente sale: la rama de alerta/racha habla de una
-  // sola estacion; la de "donde dejar la bici" anade el lado contrario.
-  const shownStationIds: string[] = [];
-  if (alert) {
-    shownStationIds.push(alert.stationId);
-  } else if (episode) {
-    shownStationIds.push(episode.stationId);
-  } else if (fullStations) {
-    shownStationIds.push(...fullStations.stations.map((station) => station.id));
-    if (input.emptyStations && input.emptyStations.stations.length > 0) {
-      shownStationIds.push(
-        ...input.emptyStations.stations.map((station) => station.id)
-      );
-    }
-  } else if (emptyFact && input.emptyStations) {
-    shownStationIds.push(
-      ...input.emptyStations.stations.map((station) => station.id)
-    );
-  }
+  // Metadata de lo que realmente sale: los IDs del titular de alerta/racha y
+  // los de los hechos que sobreviven al limite de render.
+  const shownStationIds = uniqueStrings([
+    ...(branch.stationIds ?? []),
+    ...renderedStationIds,
+  ]);
 
   const showsDistricts = Boolean(anomaly) || (!alert && !episode && !fullStations);
-  const shownDistrictNames = showsDistricts
-    ? [
-        ...bars.map((bar) => bar.label),
-        ...(!alert && !episode && !fullStations && !anomaly
-          ? topDistrictsByActivity(districts, 2).map((entry) => entry.district)
-          : []),
-      ]
-    : [];
+  const shownDistrictNames = uniqueStrings([
+    ...(branch.districtNames ?? []),
+    ...renderedDistrictNames,
+    ...(showsDistricts
+      ? [
+          ...bars.map((bar) => bar.label),
+          ...(!alert && !episode && !fullStations && !anomaly
+            ? topDistrictsByActivity(districts, 2).map((entry) => entry.district)
+            : []),
+        ]
+      : []),
+  ]);
 
   return {
     slot: 'afternoon',
@@ -924,13 +1095,13 @@ export function buildMiddayStory(input: SocialMiddayStoryInput): SocialStory | n
 
   const framing = getDayFraming(input.dateKey);
   const dataWindow = input.dataWindow ?? SOCIAL_MIDDAY_WINDOW;
-  const facts = compactFacts([
+  const { facts, stationIds, districtNames } = finalizeStoryFacts([
     usualEmptyFact(input.emptyStations),
     emptyProblem ? alternativeFact(input.emptyStations, input.bikesAlternative) : null,
     usualFullFact(input.fullStations),
     fullProblem ? alternativeFact(input.fullStations, input.anchorsAlternative) : null,
-    todayFact(input.cause),
-    networkFact(network),
+    factEntry(todayFact(input.cause)),
+    factEntry(networkFact(network)),
   ]);
 
   const headline = middayHeadline(input.emptyStations, input.fullStations);
@@ -963,12 +1134,7 @@ export function buildMiddayStory(input: SocialMiddayStoryInput): SocialStory | n
     }),
     kicker: `${framing.middayKicker} · ${dataWindow}`,
     accent,
-    metadata: contentMetadata({
-      stationIds: [
-        ...input.emptyStations.stations.map((station) => station.id),
-        ...input.fullStations.stations.map((station) => station.id),
-      ],
-    }),
+    metadata: contentMetadata({ stationIds, districtNames }),
   };
 }
 
@@ -1038,6 +1204,7 @@ function featureStory(input: {
       dateKey: input.dateKey,
       headline: input.headline,
       dataWindow: SOCIAL_FEATURE_WINDOW,
+      theme: input.theme,
     }),
     altText: buildSocialAltText({
       kind: 'story',

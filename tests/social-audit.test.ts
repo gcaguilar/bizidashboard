@@ -42,6 +42,32 @@ function post(
   };
 }
 
+function dailyCoverageFixture(): SocialPostRecord[] {
+  return [
+    post(1, 'morning', 'sent', '2026-10-28T07:30:00.000Z', {
+      stationIds: ['s1', 's2', 's1', ' s2 '],
+    }),
+    post(2, 'midday', 'sent', '2026-10-28T12:00:00.000Z', {
+      stationIds: ['s2', 's3'],
+    }),
+    post(3, 'afternoon', 'sent', '2026-10-27T17:30:00.000Z', {
+      stationIds: ['s1', 's4'],
+    }),
+    post(4, 'midday', 'skipped', '2026-10-26T12:00:00.000Z', {
+      stationIds: ['s9'],
+    }),
+    post(5, 'afternoon', 'error', '2026-10-26T17:30:00.000Z', {
+      stationIds: ['s7'],
+    }),
+    post(6, 'feature', 'sent', '2026-10-26T08:00:00.000Z', {
+      stationIds: ['s6'],
+    }),
+    post(7, 'weekly', 'sent', '2026-10-26T08:00:00.000Z', {
+      stationIds: ['s8'],
+    }),
+  ];
+}
+
 describe('social audit', () => {
   it('counts statuses and ignores records outside the window', () => {
     const report = buildSocialAudit(
@@ -107,6 +133,43 @@ describe('social audit', () => {
     expect(report.districtsShown).toEqual(['Centro', 'Delicias', 'Universidad']);
   });
 
+  it('aggregates distinct daily stations per date and ignores non-sent or non-daily records', () => {
+    const report = buildSocialAudit(dailyCoverageFixture(), {
+      now: NOW,
+      windowDays: 30,
+    });
+
+    expect(report.dailyCoverage).toEqual([
+      { dateKey: '2026-10-28', sentPosts: 2, distinctStations: 3 },
+      { dateKey: '2026-10-27', sentPosts: 1, distinctStations: 2 },
+    ]);
+    expect(report.distinctStationsShown).toBe(4);
+    expect(report.averageStationsPerDay).toBe(2.5);
+    expect(report.coverageShare).toBeNull();
+  });
+
+  it('computes the coverage share only for a positive total stations', () => {
+    const withTotal = buildSocialAudit(dailyCoverageFixture(), {
+      now: NOW,
+      windowDays: 30,
+      totalStations: 10,
+    });
+    expect(withTotal.coverageShare).toBeCloseTo(0.4);
+
+    expect(
+      buildSocialAudit([], { now: NOW, totalStations: 10 }).coverageShare
+    ).toBe(0);
+    expect(
+      buildSocialAudit([], { now: NOW, totalStations: 0 }).coverageShare
+    ).toBeNull();
+    expect(
+      buildSocialAudit([], { now: NOW, totalStations: -5 }).coverageShare
+    ).toBeNull();
+    expect(
+      buildSocialAudit([], { now: NOW, totalStations: Number.NaN }).coverageShare
+    ).toBeNull();
+  });
+
   it('formats a readable status without NaN values', () => {
     const text = formatSocialAudit(
       buildSocialAudit([], { now: NOW, windowDays: 30 })
@@ -114,7 +177,29 @@ describe('social audit', () => {
 
     expect(text).toContain('últimos 30 días');
     expect(text).toContain('Publicaciones: 0');
+    expect(text).toContain('Estaciones distintas mostradas: 0');
+    expect(text).toContain('Media de estaciones distintas por día: 0');
+    expect(text).toContain('Cobertura diaria:');
+    expect(text).toContain('Sin publicaciones diarias enviadas en la ventana');
+    expect(text).not.toContain('Cobertura de estaciones:');
     expect(text).not.toContain('NaN');
     expect(text).toContain('feature');
+  });
+
+  it('formats daily coverage and the optional coverage share in most-recent-first order', () => {
+    const text = formatSocialAudit(
+      buildSocialAudit(dailyCoverageFixture(), {
+        now: NOW,
+        windowDays: 30,
+        totalStations: 10,
+      })
+    );
+
+    expect(text).toContain('Estaciones distintas mostradas: 4');
+    expect(text).toContain('Media de estaciones distintas por día: 2,5');
+    expect(text).toContain('Cobertura de estaciones: 40%');
+    expect(text).toContain('2026-10-28: 3 estaciones distintas · 2 publicaciones enviadas');
+    expect(text).toContain('2026-10-27: 2 estaciones distintas · 1 publicación enviada');
+    expect(text.indexOf('2026-10-28')).toBeLessThan(text.indexOf('2026-10-27'));
   });
 });

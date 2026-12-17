@@ -110,6 +110,35 @@ describe('social copy guardrails', () => {
     expect(text).toContain('07:00–08:30');
     expect(text).toContain('datosbizi.com');
     expect(text).not.toContain('#');
+    expect(text).toContain(
+      'utm_source=instagram&utm_medium=social&utm_campaign=morning'
+    );
+  });
+
+  it('appends an attributed tracking URL with path and theme within the limit', () => {
+    const text = buildStoryText({
+      slot: 'feature',
+      dateKey: '2026-10-27',
+      headline: 'La red de Bizi esta semana',
+      dataWindow: 'última semana completa',
+      path: '/informes/2026-09',
+      theme: 'station',
+    });
+
+    expect(text).toContain(
+      'datosbizi.com/informes/2026-09?utm_source=instagram&utm_medium=social&utm_campaign=feature&utm_content=station'
+    );
+    expect(text.length).toBeLessThanOrEqual(280);
+
+    const long = buildStoryText({
+      slot: 'morning',
+      dateKey: '2026-10-27',
+      headline: 'Una estación con un nombre larguísimo '.repeat(20),
+      dataWindow: '07:00–08:30',
+    });
+
+    expect(long.length).toBeLessThanOrEqual(280);
+    expect(long).toContain('utm_campaign=morning');
   });
 
   it('writes descriptive alt text without hashtags', () => {
@@ -119,7 +148,7 @@ describe('social copy guardrails', () => {
       dateKey: '2026-10-27',
       headline: '3 estaciones que suelen vaciarse, sin bicis',
       facts: [
-        { label: 'Estaciones sin bicis', value: 'Plaza España (0 bicis)' },
+        { label: 'Estaciones sin bicis', value: 'Plaza España (Centro, 0 bicis)' },
         { label: 'En toda la red', value: '12 de 276 estaciones sin bicis o sin huecos' },
       ],
       dataWindow: '07:00–08:30',
@@ -128,6 +157,7 @@ describe('social copy guardrails', () => {
 
     expect(alt).toContain('3 estaciones que suelen vaciarse, sin bicis');
     expect(alt).toContain('Plaza España');
+    expect(alt).toContain('Centro');
     expect(alt).toContain('Fiestas del Pilar');
     expect(alt).toContain('estimación');
     expect(alt).not.toContain('#');

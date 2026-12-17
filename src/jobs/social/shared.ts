@@ -57,6 +57,13 @@ export type SocialSlotDataDeps = {
   recentContent?: (
     query?: SocialRecentContentQuery
   ) => Promise<readonly SocialContentMetadata[]>;
+  /**
+   * Metadata de las piezas ya enviadas en una fecha concreta. Opcional: el
+   * preview sin estado tambien puede ejecutarse sin historial del dia.
+   */
+  sameDayContent?: (
+    dateKey: string
+  ) => Promise<readonly SocialContentMetadata[]>;
 };
 
 /**
@@ -77,6 +84,33 @@ export async function getRecentStationIds(
     for (const stationId of metadata.stationIds ?? []) {
       if (stationId.trim()) {
         ids.add(stationId);
+      }
+    }
+  }
+
+  return Array.from(ids);
+}
+
+/**
+ * IDs de estacion que ya salieron en piezas enviadas de `dateKey`, sin
+ * duplicados. Es la senal de cobertura diaria: los selectores la usan como
+ * desempate despues de la gravedad y antes de la recencia de siete dias.
+ */
+export async function getSameDayStationIds(
+  deps: Pick<SocialSlotDataDeps, 'sameDayContent'>,
+  dateKey: string
+): Promise<string[]> {
+  if (!deps.sameDayContent) {
+    return [];
+  }
+
+  const content = await deps.sameDayContent(dateKey);
+  const ids = new Set<string>();
+  for (const metadata of content) {
+    for (const stationId of metadata.stationIds ?? []) {
+      const normalized = stationId.trim();
+      if (normalized) {
+        ids.add(normalized);
       }
     }
   }
@@ -152,9 +186,11 @@ export function toSocialErrorMessage(error: unknown): string {
 }
 
 /**
- * Decide si el arranque debe recuperar un slot vencido: tiene que estar dentro
- * de la ventana de catch-up y no existir un registro terminal. El `claimSlot`
- * sigue siendo la guarda final contra dos procesos simultaneos.
+ * Decide si la recuperacion debe ejecutar un slot vencido: tiene que estar
+ * dentro de la ventana de catch-up y no existir un registro terminal. Un
+ * registro en `publishing` nunca se reintenta solo: pudo llegar a Buffer antes
+ * de morir el proceso y queda para revision manual. El `claimSlot` sigue siendo
+ * la guarda final contra dos procesos simultaneos.
  */
 export function shouldRunCatchup(input: {
   slot: SocialSlot;
@@ -169,6 +205,10 @@ export function shouldRunCatchup(input: {
 
   if (!input.record) {
     return true;
+  }
+
+  if (input.record.status === 'publishing') {
+    return false;
   }
 
   return !SOCIAL_TERMINAL_STATUSES.includes(input.record.status);

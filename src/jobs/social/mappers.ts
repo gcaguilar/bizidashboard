@@ -421,12 +421,52 @@ export function mapWeeklyFrictionRows(
 }
 
 /**
+ * Enriquece estaciones con su distrito usando el mapa resuelto por el
+ * GeoJSON. Sin mapa o sin coincidencia devuelve la estacion tal cual, y un
+ * distrito ya presente en la estacion tiene prioridad.
+ */
+export function mapStationsWithDistricts<T extends SocialStationCandidate>(
+  stations: readonly T[],
+  districtByStation?: ReadonlyMap<string, string>
+): T[] {
+  if (!districtByStation || districtByStation.size === 0) {
+    return [...stations];
+  }
+
+  return stations.map((station) => {
+    const existing = station.district?.trim();
+    const mapped = districtByStation.get(station.id)?.trim();
+    const district = existing || mapped;
+
+    if (!district) {
+      return station;
+    }
+
+    if (district === station.district) {
+      return station;
+    }
+
+    return { ...station, district };
+  });
+}
+
+function resolveStationDistrict(
+  stationId: string,
+  districtByStation?: ReadonlyMap<string, string>
+): string | null {
+  const district = districtByStation?.get(stationId)?.trim();
+  return district ? district : null;
+}
+
+/**
  * Alertas activas dentro de la ventana editorial de 3 h, con el nombre de la
- * estacion y ordenadas de mas a menos severa.
+ * estacion y ordenadas de mas a menos severa. El distrito es opcional para no
+ * romper llamantes que solo tienen el nombre.
  */
 export function mapActiveAlerts(
   alerts: readonly SocialActiveAlertRow[],
-  stationNameById?: ReadonlyMap<string, string>
+  stationNameById?: ReadonlyMap<string, string>,
+  districtByStation?: ReadonlyMap<string, string>
 ): SocialAfternoonAlert[] {
   return alerts
     .filter(
@@ -435,14 +475,18 @@ export function mapActiveAlerts(
         alert.windowHours > 0 &&
         alert.windowHours <= ANALYTICS_WINDOWS.alertWindowHours
     )
-    .map((alert) => ({
-      stationId: alert.stationId,
-      stationName: resolveStationName(alert.stationId, stationNameById),
-      alertType: String(alert.alertType),
-      severity: finite(alert.severity),
-      metricValue: finite(alert.metricValue),
-      windowHours: alert.windowHours,
-    }))
+    .map((alert) => {
+      const district = resolveStationDistrict(alert.stationId, districtByStation);
+      return {
+        stationId: alert.stationId,
+        stationName: resolveStationName(alert.stationId, stationNameById),
+        alertType: String(alert.alertType),
+        severity: finite(alert.severity),
+        metricValue: finite(alert.metricValue),
+        windowHours: alert.windowHours,
+        ...(district ? { district } : {}),
+      };
+    })
     .sort(
       (left, right) =>
         right.severity - left.severity ||
@@ -457,7 +501,8 @@ export function mapActiveAlerts(
  */
 export function mapCriticalEpisodes(
   episodes: Record<string, CriticalEpisodeRow>,
-  stationNameById?: ReadonlyMap<string, string>
+  stationNameById?: ReadonlyMap<string, string>,
+  districtByStation?: ReadonlyMap<string, string>
 ): SocialAfternoonEpisode[] {
   const mapped: SocialAfternoonEpisode[] = [];
 
@@ -470,11 +515,14 @@ export function mapCriticalEpisodes(
       continue;
     }
 
+    const district = resolveStationDistrict(stationId, districtByStation);
+
     mapped.push({
       stationId,
       stationName: resolveStationName(stationId, stationNameById),
       kind: fullMinutes > emptyMinutes ? 'full' : 'empty',
       maxMinutes,
+      ...(district ? { district } : {}),
     });
   }
 

@@ -30,6 +30,7 @@ import {
   mapLatestHourDemandRows,
   mapNetworkHealth,
   mapServiceCause,
+  mapStationsWithDistricts,
   mapWeeklyFrictionRows,
   sumLatestHourActivity,
 } from '@/jobs/social/mappers';
@@ -385,6 +386,104 @@ describe('hourly anomaly mapping', () => {
       })
     ).toBeNull();
     expect(mapAfternoonAnomaly({ anomaly: null, weekday: 2, hour: 7 })).toBeNull();
+  });
+});
+
+describe('station district enrichment', () => {
+  it('adds mapped districts, keeps existing ones, and falls back cleanly', () => {
+    const stations = [
+      {
+        id: 'S1',
+        name: 'Plaza España',
+        capacity: 20,
+        bikesAvailable: 10,
+        anchorsFree: 5,
+        lat: 41.65,
+        lon: -0.89,
+      },
+      {
+        id: 'S2',
+        name: 'Independencia',
+        capacity: 20,
+        bikesAvailable: 8,
+        anchorsFree: 5,
+        district: 'Centro',
+      },
+      {
+        id: 'S3',
+        name: 'Sin Mapa',
+        capacity: 20,
+        bikesAvailable: 4,
+        anchorsFree: 8,
+      },
+    ];
+
+    const enriched = mapStationsWithDistricts(
+      stations,
+      new Map([
+        ['S1', 'Delicias'],
+        ['S2', 'Actur'],
+      ])
+    );
+
+    expect(enriched[0]).toMatchObject({ id: 'S1', district: 'Delicias' });
+    expect(enriched[1]).toEqual(stations[1]);
+    expect(enriched[2]).toEqual(stations[2]);
+    expect(mapStationsWithDistricts(stations)).toEqual(stations);
+    expect(mapStationsWithDistricts(stations, new Map())).toEqual(stations);
+  });
+
+  it('maps alert and episode districts only when provided', () => {
+    expect(
+      mapActiveAlerts(
+        [
+          {
+            stationId: 'S1',
+            alertType: 'LOW_BIKES',
+            severity: 2,
+            metricValue: 1,
+            windowHours: 3,
+          },
+        ],
+        new Map([['S1', 'Plaza España']]),
+        new Map([['S1', 'Centro']])
+      )
+    ).toEqual([
+      {
+        stationId: 'S1',
+        stationName: 'Plaza España',
+        alertType: 'LOW_BIKES',
+        severity: 2,
+        metricValue: 1,
+        windowHours: 3,
+        district: 'Centro',
+      },
+    ]);
+
+    expect(
+      mapCriticalEpisodes(
+        {
+          S1: {
+            stationId: 'S1',
+            avgEmptyEpisodeMinutes: 0,
+            avgFullEpisodeMinutes: 0,
+            maxEmptyEpisodeMinutes: 200,
+            maxFullEpisodeMinutes: 0,
+            episodeCount: 1,
+          },
+        },
+        new Map([['S1', 'Plaza España']]),
+        new Map([['S1', 'Centro']])
+      )
+    ).toEqual([
+      {
+        stationId: 'S1',
+        stationName: 'Plaza España',
+        kind: 'empty',
+        maxMinutes: 200,
+        district: 'Centro',
+      },
+    ]);
   });
 });
 

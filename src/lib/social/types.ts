@@ -300,6 +300,8 @@ export type SocialStationCandidate = {
   capacity: number;
   bikesAvailable: number;
   anchorsFree: number;
+  /** Distrito de la estacion, cuando el snapshot o el GeoJSON lo resuelven. */
+  district?: string | null;
 };
 
 /**
@@ -314,6 +316,8 @@ export type SocialNearbyAlternative = {
   distanceMeters: number;
   /** Bicis (`bikes`) o huecos libres (`anchors`) disponibles ahora. */
   available: number;
+  /** Distrito de la estacion sugerida, cuando se conoce. */
+  district?: string | null;
 };
 
 /** Lectura reciente de bicis de una estacion (para medir el ritmo de bajada). */
@@ -331,6 +335,8 @@ export type SocialDroppingStation = {
   bikesNow: number;
   /** Minutos reales entre la primera lectura de la ventana y la actual. */
   minutes: number;
+  /** Distrito de la estacion, cuando se conoce. */
+  district?: string | null;
 };
 
 export type SocialMorningStationProfile = {

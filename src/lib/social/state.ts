@@ -15,6 +15,7 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
+import { isValidDateKey } from '@/lib/social/data';
 import type {
   SocialAsset,
   SocialClaimOutcome,
@@ -78,6 +79,11 @@ export interface StateStore {
     limit: number,
     family?: SocialFamily
   ): Promise<SocialContentMetadata[]>;
+  /**
+   * Metadata de las piezas publicadas (`sent`) de una fecha concreta, de mas
+   * reciente a mas antigua. Una fecha invalida no devuelve registros.
+   */
+  getSentContentForDate(dateKey: string): Promise<SocialContentMetadata[]>;
   /** Ultimos registros (cualquier estado), de mas reciente a mas antiguo. */
   listRecentPosts(limit: number): Promise<SocialPostRecord[]>;
   close(): Promise<void>;
@@ -370,6 +376,27 @@ function recentContent(
     .slice(0, safeLimit);
 }
 
+function sentContentForDate(
+  records: readonly SocialPostRecord[],
+  dateKey: string
+): SocialContentMetadata[] {
+  if (!isValidDateKey(dateKey)) {
+    return [];
+  }
+
+  return records
+    .filter(
+      (record) => record.status === 'sent' && record.dateKey === dateKey
+    )
+    .sort((left, right) => {
+      const leftAt = Date.parse(left.publishedAt ?? left.updatedAt);
+      const rightAt = Date.parse(right.publishedAt ?? right.updatedAt);
+      return rightAt - leftAt || right.id - left.id;
+    })
+    .map((record) => cloneMetadata(record.metadata))
+    .filter((metadata): metadata is SocialContentMetadata => metadata !== undefined);
+}
+
 function recentPosts(
   records: readonly SocialPostRecord[],
   limit: number
@@ -555,6 +582,12 @@ export class MemoryStateStore implements StateStore {
     );
   }
 
+  getSentContentForDate(dateKey: string): Promise<SocialContentMetadata[]> {
+    return runAsync(() =>
+      sentContentForDate(Array.from(this.byId.values()), dateKey)
+    );
+  }
+
   listRecentPosts(limit: number): Promise<SocialPostRecord[]> {
     return runAsync(() => recentPosts(Array.from(this.byId.values()), limit));
   }
@@ -677,6 +710,9 @@ class SqliteStateStore implements StateStore {
   private readonly recentContentByFamilyQuery: import('bun:sqlite').Statement<{
     metadata_json: string | null;
   }>;
+  private readonly sentContentForDateQuery: import('bun:sqlite').Statement<{
+    metadata_json: string | null;
+  }>;
   private readonly recentPostsQuery: import('bun:sqlite').Statement<SqliteRow>;
 
   constructor(
@@ -726,6 +762,11 @@ class SqliteStateStore implements StateStore {
     this.recentContentByFamilyQuery = db.query<{ metadata_json: string | null }>(
       `SELECT metadata_json FROM social_posts
        WHERE status = 'sent' AND family = ?
+       ORDER BY COALESCE(published_at, updated_at) DESC, id DESC`
+    );
+    this.sentContentForDateQuery = db.query<{ metadata_json: string | null }>(
+      `SELECT metadata_json FROM social_posts
+       WHERE status = 'sent' AND date_key = ?
        ORDER BY COALESCE(published_at, updated_at) DESC, id DESC`
     );
     this.recentPostsQuery = db.query<SqliteRow>(
@@ -926,6 +967,21 @@ class SqliteStateStore implements StateStore {
           (metadata): metadata is SocialContentMetadata => metadata !== undefined
         )
         .slice(0, safeLimit);
+    });
+  }
+
+  getSentContentForDate(dateKey: string): Promise<SocialContentMetadata[]> {
+    return runAsync(() => {
+      if (!isValidDateKey(dateKey)) {
+        return [];
+      }
+
+      return this.sentContentForDateQuery
+        .all(dateKey)
+        .map((row) => parseMetadata(row.metadata_json))
+        .filter(
+          (metadata): metadata is SocialContentMetadata => metadata !== undefined
+        );
     });
   }
 

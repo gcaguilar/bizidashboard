@@ -474,6 +474,105 @@ describe('morning station selection', () => {
     expect(selection.mode).toBe('none');
     expect(selection.stations.every((entry) => entry.bikesAvailable >= 3)).toBe(true);
   });
+
+  it('lets a same-day station lose a tie before recency and historical share', () => {
+    const sameDayBeforeRecent = selectMorningStations({
+      stations: [station('a', 0, 10), station('e', 0, 10)],
+      profiles,
+      limit: 1,
+      cohortSize: 4,
+      sameDayStationIds: ['a'],
+      recentStationIds: ['e'],
+    });
+    expect(sameDayBeforeRecent.mode).toBe('empty');
+    expect(sameDayBeforeRecent.stations.map((entry) => entry.id)).toEqual(['e']);
+
+    const sameDayBeforeShare = selectMorningStations({
+      stations: [station('a', 0, 10), station('e', 0, 10)],
+      profiles,
+      limit: 1,
+      cohortSize: 4,
+      sameDayStationIds: ['e'],
+    });
+    expect(sameDayBeforeShare.mode).toBe('empty');
+    expect(sameDayBeforeShare.stations.map((entry) => entry.id)).toEqual(['a']);
+  });
+
+  it('uses same-day as a tie-break in low mode but keeps critical same-day stations', () => {
+    const low = selectMorningStations({
+      stations: [station('a', 1, 10), station('e', 1, 10), station('b', 5, 5)],
+      profiles,
+      limit: 1,
+      cohortSize: 4,
+      sameDayStationIds: ['e'],
+    });
+    expect(low.mode).toBe('low');
+    expect(low.stations.map((entry) => entry.id)).toEqual(['a']);
+
+    const critical = selectMorningStations({
+      stations: [station('e', 0, 10), station('a', 5, 5)],
+      profiles,
+      limit: 3,
+      cohortSize: 4,
+      sameDayStationIds: ['e'],
+    });
+    expect(critical.mode).toBe('empty');
+    expect(critical.stations.map((entry) => entry.id)).toEqual(['e']);
+  });
+
+  it('prioritizes not-same-day, then not-recent, then share in none mode', () => {
+    const pair = selectMorningStations({
+      stations: [station('s1', 5, 5), station('s2', 5, 5)],
+      profiles: [
+        { stationId: 's1', emptyShare: 0.9 },
+        { stationId: 's2', emptyShare: 0.8 },
+      ],
+      limit: 1,
+      cohortSize: 2,
+      sameDayStationIds: ['s1'],
+      recentStationIds: ['s2'],
+    });
+    expect(pair.mode).toBe('none');
+    expect(pair.stations.map((entry) => entry.id)).toEqual(['s2']);
+
+    const clean = selectMorningStations({
+      stations: [
+        station('s1', 5, 5),
+        station('s2', 5, 5),
+        station('s3', 5, 5),
+        station('s4', 5, 5),
+      ],
+      profiles: [
+        { stationId: 's1', emptyShare: 0.9 },
+        { stationId: 's2', emptyShare: 0.8 },
+        { stationId: 's3', emptyShare: 0.7 },
+        { stationId: 's4', emptyShare: 0.7 },
+      ],
+      limit: 2,
+      cohortSize: 2,
+      sameDayStationIds: ['s1'],
+      recentStationIds: ['s2'],
+    });
+    expect(clean.mode).toBe('none');
+    expect(clean.stations.map((entry) => entry.id)).toEqual(['s3', 's4']);
+  });
+
+  it('rotates none mode outside the historical cohort over the full profiled set', () => {
+    const selection = selectMorningStations({
+      stations: [station('a', 5, 5), station('b', 5, 5), station('c', 5, 5)],
+      profiles: [
+        { stationId: 'a', emptyShare: 0.9 },
+        { stationId: 'b', emptyShare: 0.8 },
+        { stationId: 'c', emptyShare: 0.7 },
+      ],
+      limit: 1,
+      cohortSize: 1,
+      sameDayStationIds: ['a'],
+    });
+
+    expect(selection.mode).toBe('none');
+    expect(selection.stations.map((entry) => entry.id)).toEqual(['b']);
+  });
 });
 
 describe('stations dropping fast', () => {
@@ -690,6 +789,120 @@ describe('evening station selection', () => {
 
     expect(selection.mode).toBe('none');
     expect(selection.stations.map((entry) => entry.id)).toEqual(['e', 'a']);
+  });
+
+  it('uses same-day before recency and keeps a same-day full station visible', () => {
+    const sameDay = selectEveningStations({
+      stations: [station('a', 10, 0), station('e', 10, 0)],
+      profiles,
+      limit: 1,
+      cohortSize: 4,
+      sameDayStationIds: ['e'],
+    });
+    expect(sameDay.mode).toBe('full');
+    expect(sameDay.stations.map((entry) => entry.id)).toEqual(['a']);
+
+    const sameDayBeforeRecent = selectEveningStations({
+      stations: [station('a', 10, 0), station('e', 10, 0)],
+      profiles,
+      limit: 1,
+      cohortSize: 4,
+      sameDayStationIds: ['a'],
+      recentStationIds: ['e'],
+    });
+    expect(sameDayBeforeRecent.mode).toBe('full');
+    expect(sameDayBeforeRecent.stations.map((entry) => entry.id)).toEqual(['e']);
+
+    const critical = selectEveningStations({
+      stations: [station('e', 10, 0), station('a', 10, 10)],
+      profiles,
+      limit: 3,
+      cohortSize: 3,
+      sameDayStationIds: ['e'],
+    });
+    expect(critical.mode).toBe('full');
+    expect(critical.stations.map((entry) => entry.id)).toEqual(['e']);
+  });
+
+  it('uses same-day as a tie-break in low mode', () => {
+    const low = selectEveningStations({
+      stations: [station('a', 10, 1), station('e', 10, 1), station('b', 10, 8)],
+      profiles,
+      limit: 1,
+      cohortSize: 4,
+      sameDayStationIds: ['e'],
+    });
+
+    expect(low.mode).toBe('low');
+    expect(low.stations.map((entry) => entry.id)).toEqual(['a']);
+  });
+
+  it('rotates none mode over the full profiled pool and prioritizes same-day then recency', () => {
+    const sameDayBeforeRecent = selectEveningStations({
+      stations: [station('s1', 5, 10), station('s2', 5, 10)],
+      profiles: [
+        { stationId: 's1', fullShare: 0.9 },
+        { stationId: 's2', fullShare: 0.8 },
+      ],
+      limit: 1,
+      cohortSize: 2,
+      fallbackToCohort: true,
+      sameDayStationIds: ['s1'],
+      recentStationIds: ['s2'],
+    });
+    expect(sameDayBeforeRecent.mode).toBe('none');
+    expect(sameDayBeforeRecent.stations.map((entry) => entry.id)).toEqual(['s2']);
+
+    const widened = selectEveningStations({
+      stations: [station('a', 5, 10), station('b', 5, 10), station('c', 5, 10)],
+      profiles: [
+        { stationId: 'a', fullShare: 0.9 },
+        { stationId: 'b', fullShare: 0.8 },
+        { stationId: 'c', fullShare: 0.7 },
+      ],
+      limit: 1,
+      cohortSize: 1,
+      fallbackToCohort: true,
+      sameDayStationIds: ['a'],
+    });
+    expect(widened.mode).toBe('none');
+    expect(widened.stations.map((entry) => entry.id)).toEqual(['b']);
+  });
+});
+
+describe('daily station coverage', () => {
+  it('selects zero repeats and at least eight distinct stations across three consecutive slots', () => {
+    const stations = Array.from({ length: 12 }, (_, index) =>
+      station(`s${String(index + 1).padStart(2, '0')}`, 5, 5)
+    );
+    const profiles = stations.map((entry, index) => ({
+      stationId: entry.id,
+      emptyShare: 1 - index * 0.05,
+    }));
+    const seen = new Set<string>();
+    const picked: string[] = [];
+
+    for (let slot = 0; slot < 3; slot += 1) {
+      const selection = selectMorningStations({
+        stations,
+        profiles,
+        limit: 3,
+        cohortSize: 3,
+        sameDayStationIds: [...seen],
+      });
+
+      expect(selection.mode).toBe('none');
+      const ids = selection.stations.map((entry) => entry.id);
+      expect(ids).toHaveLength(3);
+      for (const id of ids) {
+        expect(seen.has(id)).toBe(false);
+        seen.add(id);
+        picked.push(id);
+      }
+    }
+
+    expect(seen.size).toBeGreaterThanOrEqual(8);
+    expect(new Set(picked).size).toBe(9);
   });
 });
 

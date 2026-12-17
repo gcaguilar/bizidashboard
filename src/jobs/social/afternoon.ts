@@ -47,36 +47,52 @@ import {
   mapLatestHourDemandRows,
   mapNetworkHealth,
   mapServiceCause,
+  mapStationsWithDistricts,
   sumLatestHourActivity,
 } from './mappers';
-import { getRecentStationIds, type SocialSlotDataDeps } from './shared';
+import {
+  getRecentStationIds,
+  getSameDayStationIds,
+  type SocialSlotDataDeps,
+} from './shared';
 
 export async function runAfternoonSlot(
   deps: SocialSlotDataDeps
 ): Promise<SocialStory | null> {
   const { now, config } = deps;
   const dateKey = getSlotDateKey('afternoon', now, config.timezone);
-  const stations = await getStationsWithLatestStatus();
-  const fresh = isStationSnapshotFresh(stations, now);
+  const rawStations = await getStationsWithLatestStatus();
+  const fresh = isStationSnapshotFresh(rawStations, now);
 
-  if (stations.length === 0 || !fresh) {
+  if (rawStations.length === 0 || !fresh) {
     logger.info('social.afternoon_data_unavailable', {
       dateKey,
-      stations: stations.length,
+      stations: rawStations.length,
       fresh,
     });
     return null;
   }
 
-  const [alerts, episodes, baselineRows, mobility, eveningRows, recentStationIds] =
-    await Promise.all([
-      getActiveAlerts(200),
-      getCriticalEpisodes(1),
-      getHourlyNetworkActivityBaseline(12, now),
-      getLatestCompletedHourMobility(),
-      getWeekdayEveningProfiles(),
-      getRecentStationIds(deps),
-    ]);
+  const districtByStation = await loadStationDistrictMap(rawStations);
+  const stations = mapStationsWithDistricts(rawStations, districtByStation);
+
+  const [
+    alerts,
+    episodes,
+    baselineRows,
+    mobility,
+    eveningRows,
+    recentStationIds,
+    sameDayStationIds,
+  ] = await Promise.all([
+    getActiveAlerts(200),
+    getCriticalEpisodes(1),
+    getHourlyNetworkActivityBaseline(12, now),
+    getLatestCompletedHourMobility(),
+    getWeekdayEveningProfiles(),
+    getRecentStationIds(deps),
+    getSameDayStationIds(deps, dateKey),
+  ]);
 
   if (!isLatestMobilityFresh(mobility, now)) {
     logger.info('social.afternoon_data_unavailable', {
@@ -110,7 +126,6 @@ export async function runAfternoonSlot(
       })
     : null;
 
-  const districtByStation = await loadStationDistrictMap(stations);
   const districtStats = aggregateDistrictStats({
     current: mapLatestHourDemandRows(mobility, districtByStation),
     districtByStation,
@@ -135,6 +150,7 @@ export async function runAfternoonSlot(
     limit: 3,
     cohortSize: 40,
     recentStationIds,
+    sameDayStationIds,
   });
 
   // Lado contrario: estaciones que a esta hora suelen vaciarse y estan sin bicis.
@@ -144,6 +160,7 @@ export async function runAfternoonSlot(
     limit: 3,
     cohortSize: 40,
     recentStationIds,
+    sameDayStationIds,
   });
 
   // Primera estacion destacada con un hueco a pie; si ninguna, no se sugiere nada.
@@ -158,9 +175,9 @@ export async function runAfternoonSlot(
   return buildAfternoonStory({
     dateKey,
     network,
-    alerts: mapActiveAlerts(alerts, stationNameById),
+    alerts: mapActiveAlerts(alerts, stationNameById, districtByStation),
     episodes: filterCurrentEpisodes(
-      mapCriticalEpisodes(episodes, stationNameById),
+      mapCriticalEpisodes(episodes, stationNameById, districtByStation),
       stations
     ),
     anomaly,

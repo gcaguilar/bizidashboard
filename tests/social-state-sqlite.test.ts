@@ -207,6 +207,9 @@ describe('SqliteStateStore', () => {
         const all = await reopened.getRecentContent(10);
         const weekly = await reopened.getRecentContent(10, 'weekly-carousel');
         const none = await reopened.getRecentContent(0);
+        const sentForDate = await reopened.getSentContentForDate('2026-10-26');
+        const invalidMetadataDate = await reopened.getSentContentForDate('2026-10-27');
+        const invalidDate = await reopened.getSentContentForDate('2026-02-30');
         await reopened.close();
 
         console.log(
@@ -217,6 +220,9 @@ describe('SqliteStateStore', () => {
             all,
             weekly,
             none,
+            sentForDate,
+            invalidMetadataDate,
+            invalidDate,
           })
         );
       `,
@@ -234,6 +240,13 @@ describe('SqliteStateStore', () => {
       ],
       weekly: [{ stationIds: ['s4'] }],
       none: [],
+      sentForDate: [
+        { stationIds: ['s4'] },
+        { stationIds: ['s3'] },
+        { stationIds: ['s1', 's2'], districtNames: ['Centro'], spotlightDistrict: 'Centro' },
+      ],
+      invalidMetadataDate: [],
+      invalidDate: [],
     });
   });
 });

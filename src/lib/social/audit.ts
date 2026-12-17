@@ -6,7 +6,7 @@
  * los registros del SQLite local, sin red y sin relojes implicitos.
  */
 
-import { formatPercent } from '@/lib/format';
+import { formatDecimal, formatPercent } from '@/lib/format';
 import {
   SOCIAL_SLOTS,
   type SocialPostRecord,
@@ -17,6 +17,14 @@ export type SocialAuditOptions = {
   now: Date;
   /** Ventana en dias; por defecto, 30. */
   windowDays?: number;
+  /** Total de estaciones de la red para calcular la cuota de cobertura. */
+  totalStations?: number;
+};
+
+export type SocialDailyCoverage = {
+  dateKey: string;
+  sentPosts: number;
+  distinctStations: number;
 };
 
 type SlotCounts = {
@@ -42,6 +50,14 @@ export type SocialAuditReport = {
   repeatedStations: Array<{ stationId: string; posts: number }>;
   /** Distritos distintos que aparecieron en piezas enviadas. */
   districtsShown: string[];
+  /** Estaciones distintas mostradas en stories diarias enviadas. */
+  distinctStationsShown: number;
+  /** Media de estaciones distintas por dia con publicacion diaria enviada. */
+  averageStationsPerDay: number;
+  /** Cobertura diaria, de la fecha mas reciente a la mas antigua. */
+  dailyCoverage: SocialDailyCoverage[];
+  /** Cuota sobre `totalStations`; `null` si no se indico un total positivo. */
+  coverageShare: number | null;
   bySlot: Record<SocialSlot, SlotCounts>;
 };
 
@@ -144,6 +160,55 @@ export function buildSocialAudit(
 
   const total = inWindow.length;
 
+  const dailyByDate = new Map<
+    string,
+    { sentPosts: number; stationIds: Set<string> }
+  >();
+  const dailyStations = new Set<string>();
+
+  for (const record of inWindow) {
+    if (record.status !== 'sent' || record.family !== 'daily-story') {
+      continue;
+    }
+
+    const entry = dailyByDate.get(record.dateKey) ?? {
+      sentPosts: 0,
+      stationIds: new Set<string>(),
+    };
+    entry.sentPosts += 1;
+
+    for (const stationId of record.metadata?.stationIds ?? []) {
+      const id = stationId.trim();
+      if (id) {
+        entry.stationIds.add(id);
+        dailyStations.add(id);
+      }
+    }
+
+    dailyByDate.set(record.dateKey, entry);
+  }
+
+  const dailyCoverage = Array.from(dailyByDate, ([dateKey, entry]) => ({
+    dateKey,
+    sentPosts: entry.sentPosts,
+    distinctStations: entry.stationIds.size,
+  })).sort((left, right) => right.dateKey.localeCompare(left.dateKey));
+
+  const averageStationsPerDay =
+    dailyCoverage.length > 0
+      ? dailyCoverage.reduce(
+          (sum, entry) => sum + entry.distinctStations,
+          0
+        ) / dailyCoverage.length
+      : 0;
+  const totalStations = options.totalStations;
+  const coverageShare =
+    typeof totalStations === 'number' &&
+    Number.isFinite(totalStations) &&
+    totalStations > 0
+      ? dailyStations.size / totalStations
+      : null;
+
   return {
     windowDays,
     since,
@@ -160,6 +225,10 @@ export function buildSocialAudit(
     districtsShown: Array.from(districts).sort((left, right) =>
       left.localeCompare(right)
     ),
+    distinctStationsShown: dailyStations.size,
+    averageStationsPerDay,
+    dailyCoverage,
+    coverageShare,
     bySlot,
   };
 }
@@ -171,9 +240,32 @@ export function formatSocialAudit(report: SocialAuditReport): string {
     `Publicaciones: ${report.total} · enviadas ${report.sent} · saltadas ${report.skipped} · errores ${report.errors} · activas ${report.active}`,
     `Saltos: ${formatPercent(report.skipRate)} · Errores: ${formatPercent(report.errorRate)}`,
     `Duplicados de estación: ${formatPercent(report.duplicateStationShare)}${report.repeatedStations.length > 0 ? ` (${report.repeatedStations.length} estaciones repetidas)` : ''}`,
-    `Barrios distintos mostrados: ${report.districtsShown.length}${report.districtsShown.length > 0 ? ` · ${report.districtsShown.join(', ')}` : ''}`,
-    'Por slot:',
+    `Estaciones distintas mostradas: ${report.distinctStationsShown}`,
+    `Media de estaciones distintas por día: ${formatDecimal(report.averageStationsPerDay)}`,
+    ...(report.coverageShare !== null
+      ? [`Cobertura de estaciones: ${formatPercent(report.coverageShare)}`]
+      : []),
+    'Cobertura diaria:',
   ];
+
+  if (report.dailyCoverage.length === 0) {
+    lines.push('  Sin publicaciones diarias enviadas en la ventana');
+  } else {
+    for (const entry of report.dailyCoverage) {
+      const stationsLabel =
+        entry.distinctStations === 1 ? 'estación distinta' : 'estaciones distintas';
+      const postsLabel =
+        entry.sentPosts === 1 ? 'publicación enviada' : 'publicaciones enviadas';
+      lines.push(
+        `  ${entry.dateKey}: ${entry.distinctStations} ${stationsLabel} · ${entry.sentPosts} ${postsLabel}`
+      );
+    }
+  }
+
+  lines.push(
+    `Barrios distintos mostrados: ${report.districtsShown.length}${report.districtsShown.length > 0 ? ` · ${report.districtsShown.join(', ')}` : ''}`,
+    'Por slot:'
+  );
 
   for (const slot of SOCIAL_SLOTS) {
     const counts = report.bySlot[slot];

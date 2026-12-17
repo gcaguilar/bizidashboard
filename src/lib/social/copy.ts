@@ -269,24 +269,41 @@ export type StoryTextInput = {
   dateKey: string;
   headline: string;
   dataWindow: string;
+  /** Ruta publica; por defecto, la portada. */
+  path?: string;
+  /** Tema editorial, si la pieza lo tiene. */
+  theme?: string;
 };
 
 /**
  * Texto interno de una story. Instagram no muestra caption util en stories; se
  * rellena para que `createPost` tenga `text`, sin depender de el para leer la
- * imagen.
+ * imagen. El enlace final lleva atribucion UTM para separar trafico social.
  */
 export function buildStoryText(input: StoryTextInput): string {
   const slotLabel = STORY_SLOT_LABEL[input.slot];
-  const text = [
+  const url = buildSocialTrackingUrl({
+    slot: input.slot,
+    path: input.path,
+    theme: input.theme,
+  });
+  const prefix = [
     slotLabel,
     formatSocialDateLabel(input.dateKey),
     normalizeText(input.headline),
     input.dataWindow,
-    'datosbizi.com',
   ].join(' · ');
+  const maxPrefixLength = Math.max(
+    0,
+    SOCIAL_STORY_TEXT_MAX_LENGTH - url.length - 3
+  );
+  const safePrefix =
+    maxPrefixLength > 0 ? clampText(prefix, maxPrefixLength) : '';
 
-  return clampText(text, SOCIAL_STORY_TEXT_MAX_LENGTH);
+  return clampText(
+    safePrefix ? `${safePrefix} · ${url}` : url,
+    SOCIAL_STORY_TEXT_MAX_LENGTH
+  );
 }
 
 export type SocialAltTextInput = {

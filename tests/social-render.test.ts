@@ -154,6 +154,24 @@ describe('social render', () => {
     expect(svg.match(/<text /g)!.length).toBeGreaterThan(8);
   });
 
+  it('renders fact values with district context without truncating them', () => {
+    const svg = buildStorySvg({
+      ...story,
+      facts: [
+        {
+          label: 'Estaciones sin bicis',
+          value:
+            '202- Lagos Coronas: Camisera (Oliver-Valdefierro) · 231- Heroínas Sitios: Gómara (Sur)',
+        },
+      ],
+    });
+
+    expect(svg).toContain('Oliver-Valdefierro');
+    expect(svg).toContain('Heroínas Sitios');
+    expect(svg).toContain('(Sur)');
+    expect(svg).not.toContain('…');
+  });
+
   it('keeps every text inside the canvas and above the footer line', () => {
     const svg = buildCarouselSlideSvg(
       slide(0, {

@@ -31,14 +31,20 @@ import type {
   SocialStory,
 } from '@/lib/social/types';
 
+import { loadStationDistrictMap } from './districts';
 import {
   aggregateStationProfiles,
   getLatestRecordedAt,
   isStationSnapshotFresh,
   mapNetworkHealth,
   mapServiceCause,
+  mapStationsWithDistricts,
 } from './mappers';
-import { getRecentStationIds, type SocialSlotDataDeps } from './shared';
+import {
+  getRecentStationIds,
+  getSameDayStationIds,
+  type SocialSlotDataDeps,
+} from './shared';
 
 const DROP_LOOKBACK_MS = 35 * 60_000;
 
@@ -77,23 +83,28 @@ export async function runMorningSlot(
 ): Promise<SocialStory | null> {
   const { now, config } = deps;
   const dateKey = getSlotDateKey('morning', now, config.timezone);
-  const stations = await getStationsWithLatestStatus();
-  const fresh = isStationSnapshotFresh(stations, now);
+  const rawStations = await getStationsWithLatestStatus();
+  const fresh = isStationSnapshotFresh(rawStations, now);
 
-  if (stations.length === 0 || !fresh) {
+  if (rawStations.length === 0 || !fresh) {
     logger.info('social.morning_data_unavailable', {
       dateKey,
-      stations: stations.length,
+      stations: rawStations.length,
       fresh,
     });
     return null;
   }
 
-  const [profileRows, bikeSamples, recentStationIds] = await Promise.all([
-    getWeekdayMorningProfiles(),
-    getRecentBikeSamples(new Date(now.getTime() - DROP_LOOKBACK_MS)),
-    getRecentStationIds(deps),
-  ]);
+  const districtByStation = await loadStationDistrictMap(rawStations);
+  const stations = mapStationsWithDistricts(rawStations, districtByStation);
+
+  const [profileRows, bikeSamples, recentStationIds, sameDayStationIds] =
+    await Promise.all([
+      getWeekdayMorningProfiles(),
+      getRecentBikeSamples(new Date(now.getTime() - DROP_LOOKBACK_MS)),
+      getRecentStationIds(deps),
+      getSameDayStationIds(deps, dateKey),
+    ]);
   const profiles = aggregateStationProfiles(profileRows);
 
   const selection = selectMorningStations({
@@ -102,6 +113,7 @@ export async function runMorningSlot(
     limit: 3,
     cohortSize: 40,
     recentStationIds,
+    sameDayStationIds,
   });
 
   // Lado contrario: estaciones que a esta hora suelen llenarse. Se muestran
@@ -113,6 +125,7 @@ export async function runMorningSlot(
     cohortSize: 40,
     fallbackToCohort: true,
     recentStationIds,
+    sameDayStationIds,
   });
 
   // Primera estacion destacada con una alternativa a pie; si ninguna la tiene,

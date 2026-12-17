@@ -23,35 +23,45 @@ import {
 import { buildMiddayStory } from '@/lib/social/story';
 import type { SocialNearbyAlternative, SocialStory } from '@/lib/social/types';
 
+import { loadStationDistrictMap } from './districts';
 import {
   aggregateStationProfiles,
   getLatestRecordedAt,
   isStationSnapshotFresh,
   mapNetworkHealth,
   mapServiceCause,
+  mapStationsWithDistricts,
 } from './mappers';
-import { getRecentStationIds, type SocialSlotDataDeps } from './shared';
+import {
+  getRecentStationIds,
+  getSameDayStationIds,
+  type SocialSlotDataDeps,
+} from './shared';
 
 export async function runMiddaySlot(
   deps: SocialSlotDataDeps
 ): Promise<SocialStory | null> {
   const { now, config } = deps;
   const dateKey = getSlotDateKey('midday', now, config.timezone);
-  const stations = await getStationsWithLatestStatus();
-  const fresh = isStationSnapshotFresh(stations, now);
+  const rawStations = await getStationsWithLatestStatus();
+  const fresh = isStationSnapshotFresh(rawStations, now);
 
-  if (stations.length === 0 || !fresh) {
+  if (rawStations.length === 0 || !fresh) {
     logger.info('social.midday_data_unavailable', {
       dateKey,
-      stations: stations.length,
+      stations: rawStations.length,
       fresh,
     });
     return null;
   }
 
-  const [profileRows, recentStationIds] = await Promise.all([
+  const districtByStation = await loadStationDistrictMap(rawStations);
+  const stations = mapStationsWithDistricts(rawStations, districtByStation);
+
+  const [profileRows, recentStationIds, sameDayStationIds] = await Promise.all([
     getWeekdayMiddayProfiles(),
     getRecentStationIds(deps),
+    getSameDayStationIds(deps, dateKey),
   ]);
   const profiles = aggregateStationProfiles(profileRows);
 
@@ -61,6 +71,7 @@ export async function runMiddaySlot(
     limit: 3,
     cohortSize: 40,
     recentStationIds,
+    sameDayStationIds,
   });
   const fullStations = selectEveningStations({
     stations,
@@ -68,6 +79,7 @@ export async function runMiddaySlot(
     limit: 3,
     cohortSize: 40,
     recentStationIds,
+    sameDayStationIds,
   });
 
   // Primera estacion destacada de cada cara con una alternativa a pie.

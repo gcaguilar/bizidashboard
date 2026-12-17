@@ -774,7 +774,12 @@ function buildCohort<T extends SocialStationCandidate>(
   stations: readonly T[],
   profiles: ReadonlyArray<{ stationId: string; share: number }>,
   cohortSize: number
-): { cohort: T[]; shareOf: (station: T) => number; hasProfiles: boolean } {
+): {
+  cohort: T[];
+  profiled: T[];
+  shareOf: (station: T) => number;
+  hasProfiles: boolean;
+} {
   const stationById = new Map(stations.map((station) => [station.id, station]));
   const profileById = new Map<string, { stationId: string; share: number }>();
   for (const profile of profiles) {
@@ -784,8 +789,10 @@ function buildCohort<T extends SocialStationCandidate>(
   }
 
   if (profileById.size === 0) {
+    const all = [...stations].sort((left, right) => compareText(left.id, right.id));
     return {
-      cohort: [...stations].sort((left, right) => compareText(left.id, right.id)),
+      cohort: all,
+      profiled: all,
       shareOf: () => 0,
       hasProfiles: false,
     };
@@ -799,12 +806,13 @@ function buildCohort<T extends SocialStationCandidate>(
   const shareByStation = new Map(
     ranked.map((profile) => [profile.stationId, finiteNumber(profile.share)])
   );
+  const profiled = ranked
+    .map((profile) => stationById.get(profile.stationId))
+    .filter((station): station is T => station !== undefined);
 
   return {
-    cohort: ranked
-      .slice(0, cohortSize)
-      .map((profile) => stationById.get(profile.stationId))
-      .filter((station): station is T => station !== undefined),
+    cohort: profiled.slice(0, cohortSize),
+    profiled,
     shareOf: (station) => shareByStation.get(station.id) ?? 0,
     hasProfiles: true,
   };
@@ -820,6 +828,18 @@ function recentPenalty(stationId: string, recentStationIds: ReadonlySet<string>)
 }
 
 /**
+ * Prioridad de cobertura diaria: 0 = aun no salio hoy, 1 = ya salio en una
+ * pieza anterior del mismo dia. Desempata despues de la gravedad actual y
+ * antes de la recencia de siete dias; nunca filtra una estacion critica.
+ */
+function sameDayPenalty(
+  stationId: string,
+  sameDayStationIds: ReadonlySet<string>
+): number {
+  return sameDayStationIds.has(stationId) ? 1 : 0;
+}
+
+/**
  * Selecciona las estaciones de la story de manana:
  *
  * 1. Cohorte de estaciones habituales por `emptyShare` historico (top `cohortSize`).
@@ -828,10 +848,13 @@ function recentPenalty(stationId: string, recentStationIds: ReadonlySet<string>)
  *    (poca disponibilidad).
  *
  * Regla de rotacion: dentro de la misma gravedad (mismas bicis o mismos
- * huecos), una estacion que salio en las ultimas piezas pierde el desempate
- * frente a una que no. Nunca se descarta una estacion critica por ser reciente:
- * la gravedad manda y la recencia solo ordena entre iguales. En modo `none`
- * (todo va bien) se prioriza directamente a las no recientes.
+ * huecos), una estacion que ya salio hoy pierde el desempate antes que una que
+ * salio en piezas recientes, y una reciente antes que una que no. Nunca se
+ * descarta una estacion critica por ser reciente o por haber salido antes el
+ * mismo dia: la gravedad manda y los desempates solo ordenan entre iguales.
+ * En modo `none` (todo va bien) se prioriza no-same-day, no-reciente,
+ * historico e id, y se usa todo el conjunto con perfil para rotar fuera de la
+ * cohorte habitual.
  *
  * Todo orden es determinista; si no hay perfiles se usa la red completa como
  * cohorte para no dejar la story vacia por falta de historico.
@@ -843,11 +866,19 @@ export function selectMorningStations<T extends SocialStationCandidate>(input: {
   cohortSize?: number;
   /** IDs que salieron en piezas recientes; solo desempata, no filtra. */
   recentStationIds?: readonly string[];
+  /** IDs que ya salieron hoy; desempata antes que la recencia. */
+  sameDayStationIds?: readonly string[];
 }): SocialStationSelection<T> {
   const limit = Math.max(1, Math.trunc(input.limit ?? 3));
   const cohortSize = Math.max(limit, Math.trunc(input.cohortSize ?? 40));
   const recent = new Set(input.recentStationIds ?? []);
-  const { cohort, shareOf: emptyShare, hasProfiles } = buildCohort(
+  const sameDay = new Set(input.sameDayStationIds ?? []);
+  const {
+    cohort,
+    profiled,
+    shareOf: emptyShare,
+    hasProfiles,
+  } = buildCohort(
     input.stations,
     (input.profiles ?? []).map((profile) => ({
       stationId: profile.stationId,
@@ -861,6 +892,7 @@ export function selectMorningStations<T extends SocialStationCandidate>(input: {
     .sort(
       (left, right) =>
         left.bikesAvailable - right.bikesAvailable ||
+        sameDayPenalty(left.id, sameDay) - sameDayPenalty(right.id, sameDay) ||
         recentPenalty(left.id, recent) - recentPenalty(right.id, recent) ||
         emptyShare(right) - emptyShare(left) ||
         compareText(left.id, right.id)
@@ -880,6 +912,7 @@ export function selectMorningStations<T extends SocialStationCandidate>(input: {
     .sort(
       (left, right) =>
         left.bikesAvailable - right.bikesAvailable ||
+        sameDayPenalty(left.id, sameDay) - sameDayPenalty(right.id, sameDay) ||
         recentPenalty(left.id, recent) - recentPenalty(right.id, recent) ||
         emptyShare(right) - emptyShare(left) ||
         compareText(left.id, right.id)
@@ -892,8 +925,11 @@ export function selectMorningStations<T extends SocialStationCandidate>(input: {
   // Buenas noticias concretas: las habituales, con las bicis que tienen ahora.
   // Sin perfil historico no hay "habituales", asi que no se inventa la lista.
   // Aqui no hay gravedad: rotar es el unico criterio ademas del historico.
-  const rotatedCohort = [...cohort].sort(
+  // Se usa el conjunto completo con perfil, no solo la cohorte top, para que
+  // los dias sin incidencias alcancen la cola larga de estaciones.
+  const rotatedCohort = [...profiled].sort(
     (left, right) =>
+      sameDayPenalty(left.id, sameDay) - sameDayPenalty(right.id, sameDay) ||
       recentPenalty(left.id, recent) - recentPenalty(right.id, recent) ||
       emptyShare(right) - emptyShare(left) ||
       compareText(left.id, right.id)
@@ -917,7 +953,9 @@ export function selectMorningStations<T extends SocialStationCandidate>(input: {
  *    las dos caras.
  *
  * La recencia solo desempata entre estaciones con la misma gravedad (mismos
- * huecos); en modo `none` se prioriza a las no recientes para rotar la lista.
+ * huecos); las que ya salieron hoy pierden ese desempate antes que las
+ * recientes. En modo `none` se prioriza no-same-day, no-reciente, historico e
+ * id sobre todo el conjunto con perfil.
  */
 export function selectEveningStations<T extends SocialStationCandidate>(input: {
   stations: readonly T[];
@@ -927,11 +965,19 @@ export function selectEveningStations<T extends SocialStationCandidate>(input: {
   fallbackToCohort?: boolean;
   /** IDs que salieron en piezas recientes; solo desempata, no filtra. */
   recentStationIds?: readonly string[];
+  /** IDs que ya salieron hoy; desempata antes que la recencia. */
+  sameDayStationIds?: readonly string[];
 }): SocialStationSelection<T> {
   const limit = Math.max(1, Math.trunc(input.limit ?? 3));
   const cohortSize = Math.max(limit, Math.trunc(input.cohortSize ?? 40));
   const recent = new Set(input.recentStationIds ?? []);
-  const { cohort, shareOf: fullShare, hasProfiles } = buildCohort(
+  const sameDay = new Set(input.sameDayStationIds ?? []);
+  const {
+    cohort,
+    profiled,
+    shareOf: fullShare,
+    hasProfiles,
+  } = buildCohort(
     input.stations,
     (input.profiles ?? []).map((profile) => ({
       stationId: profile.stationId,
@@ -944,6 +990,7 @@ export function selectEveningStations<T extends SocialStationCandidate>(input: {
     .filter((station) => station.capacity > 0 && station.anchorsFree <= 0)
     .sort(
       (left, right) =>
+        sameDayPenalty(left.id, sameDay) - sameDayPenalty(right.id, sameDay) ||
         recentPenalty(left.id, recent) - recentPenalty(right.id, recent) ||
         fullShare(right) - fullShare(left) ||
         compareText(left.id, right.id)
@@ -958,6 +1005,7 @@ export function selectEveningStations<T extends SocialStationCandidate>(input: {
     .sort(
       (left, right) =>
         left.anchorsFree - right.anchorsFree ||
+        sameDayPenalty(left.id, sameDay) - sameDayPenalty(right.id, sameDay) ||
         recentPenalty(left.id, recent) - recentPenalty(right.id, recent) ||
         fullShare(right) - fullShare(left) ||
         compareText(left.id, right.id)
@@ -967,8 +1015,9 @@ export function selectEveningStations<T extends SocialStationCandidate>(input: {
     return { mode: 'low', stations: lowStations.slice(0, limit) };
   }
 
-  const rotatedCohort = [...cohort].sort(
+  const rotatedCohort = [...profiled].sort(
     (left, right) =>
+      sameDayPenalty(left.id, sameDay) - sameDayPenalty(right.id, sameDay) ||
       recentPenalty(left.id, recent) - recentPenalty(right.id, recent) ||
       fullShare(right) - fullShare(left) ||
       compareText(left.id, right.id)
@@ -1030,12 +1079,15 @@ export function findNearbyAlternative<
     return null;
   }
 
+  const district = best.station.district?.trim();
+
   return {
     fromStationId: origin.id,
     name: best.station.name,
     kind,
     distanceMeters: Math.max(10, Math.round(best.meters / 10) * 10),
     available: availableOf(best.station),
+    ...(district ? { district } : {}),
   };
 }
 
@@ -1100,6 +1152,8 @@ export function findDroppingStations<T extends SocialStationCandidate>(input: {
       continue;
     }
 
+    const district = station.district?.trim();
+
     dropping.push({
       stationId: station.id,
       name: station.name,
@@ -1107,6 +1161,7 @@ export function findDroppingStations<T extends SocialStationCandidate>(input: {
       bikesNow,
       minutes: Math.round(span),
       minutesToEmpty,
+      ...(district ? { district } : {}),
     });
   }
 
