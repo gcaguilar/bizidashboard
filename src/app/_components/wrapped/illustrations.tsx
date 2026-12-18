@@ -1,6 +1,7 @@
 /** Ilustraciones ligeras en SVG: sin assets externos ni dependencias. */
 
 import type { CSSProperties } from 'react';
+import { getCityName, getSystemName } from '@/lib/site';
 
 export function BikeIllustration({ className = 'wz-bike' }: { className?: string }) {
   return (
@@ -8,7 +9,7 @@ export function BikeIllustration({ className = 'wz-bike' }: { className?: string
       className={className}
       viewBox="0 0 320 180"
       role="img"
-      aria-label="Una bicicleta Bizi ilustrada pedaleando por Zaragoza"
+      aria-label={`Una bicicleta de ${getSystemName()} ilustrada pedaleando por ${getCityName()}`}
     >
       <defs>
         <linearGradient id="wz-frame" x1="0" y1="0" x2="1" y2="1">

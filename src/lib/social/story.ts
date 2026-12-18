@@ -1734,7 +1734,7 @@ export function buildWeeklyCarousel(input: SocialWeeklyCarouselInput): SocialCar
 
 export type SocialMonthlyCarouselInput = {
   report: MonthlyReport;
-  /** Ruta publica del informe; por defecto `datosbizi.com/informes/{monthKey}`. */
+  /** Ruta publica del informe; por defecto `/informes/{monthKey}` en el dominio configurado. */
   reportPath?: string;
 };
 

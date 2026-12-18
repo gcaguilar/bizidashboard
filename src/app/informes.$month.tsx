@@ -16,8 +16,8 @@ import { EmptyStateCard } from '@/components/ui/empty-state-card'
 import { getReportMonthPageData } from '@/server-functions/informes-month'
 import {
   DEFAULT_SOCIAL_IMAGE_HEIGHT,
-  DEFAULT_SOCIAL_IMAGE_PATH,
   DEFAULT_SOCIAL_IMAGE_WIDTH,
+  getDefaultSocialImagePath,
   getSiteUrl,
 } from '@/lib/site'
 import { RouteErrorReporter } from '@/lib/route-error-reporting'
@@ -69,6 +69,7 @@ export const Route = createFileRoute('/informes/$month')({
     const monthLabel = formatMonthLabel(month)
     const title = `Informe ${monthLabel} - ${getBrandName()}`
     const description = `Informe mensual de ${getSystemName()} ${getCityName()} para ${monthLabel}: resumen ejecutivo, evolución, barrios y problemas recurrentes del servicio.`
+    const socialImagePath = getDefaultSocialImagePath()
     return {
       meta: [
         { title },
@@ -80,7 +81,7 @@ export const Route = createFileRoute('/informes/$month')({
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: getBrandName() },
         { property: 'og:locale', content: 'es_ES' },
-        { property: 'og:image', content: `${getSiteUrl()}${DEFAULT_SOCIAL_IMAGE_PATH}` },
+        { property: 'og:image', content: `${getSiteUrl()}${socialImagePath}` },
         { property: 'og:image:type', content: 'image/png' },
         { property: 'og:image:width', content: String(DEFAULT_SOCIAL_IMAGE_WIDTH) },
         { property: 'og:image:height', content: String(DEFAULT_SOCIAL_IMAGE_HEIGHT) },
@@ -90,7 +91,7 @@ export const Route = createFileRoute('/informes/$month')({
         { property: 'article:modified_time', content: opts.loaderData?.report?.generatedAt ?? `${month}-01T00:00:00.000Z` },
         { name: 'robots', content: opts.loaderData?.monthRow ? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' : 'noindex, follow' },
         { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:image', content: `${getSiteUrl()}${DEFAULT_SOCIAL_IMAGE_PATH}` },
+        { name: 'twitter:image', content: `${getSiteUrl()}${socialImagePath}` },
         { name: 'twitter:image:alt', content: `${getBrandName()} · Informe ${monthLabel}` },
         { name: 'twitter:title', content: title },
         { name: 'twitter:description', content: description },

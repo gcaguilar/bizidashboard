@@ -176,14 +176,14 @@ function CloseIcon() {
   );
 }
 
-function renderFeedbackBanner(onDismiss: () => void) {
+function renderFeedbackBanner(onDismiss: () => void, brandName: string) {
   return (
     <div className="relative flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary)]/6 px-4 py-2.5">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="hidden shrink-0 text-sm sm:inline" aria-hidden="true">📝</span>
         <p className="min-w-0 text-xs text-[var(--foreground)]">
           <span className="font-bold">Ya conoces la web</span>
-          <span className="text-[var(--muted)]"> {' '}Cuéntanos qué te falta, qué te sobra o qué mejorarías en DatosBizi.</span>
+          <span className="text-[var(--muted)]"> {' '}Cuéntanos qué te falta, qué te sobra o qué mejorarías en {brandName}.</span>
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -421,7 +421,7 @@ export function BetaBanner() {
           {bannerVariant === 'biciradar' ? (
             renderBiciRadarBanner(openBiciRadarFromBanner, dismissBanner)
           ) : (
-            renderFeedbackBanner(dismissBanner)
+            renderFeedbackBanner(dismissBanner, instance.brandName)
           )}
           <style>{`
             @keyframes fadeSlideIn {

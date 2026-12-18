@@ -5,7 +5,7 @@ import {
   isMissingHour,
   normalizeForStorage,
 } from "../src/lib/dst";
-import { getEuropeMadridOffset } from "../src/lib/timezone";
+import { getTimezoneOffset } from "../src/lib/timezone";
 
 describe("DST transitions", () => {
   it("calculates correct transition dates for 2024", () => {
@@ -46,8 +46,8 @@ describe("DST transitions", () => {
     const before = new Date("2024-03-31T00:59:00Z");
     const after = new Date("2024-03-31T01:00:00Z");
 
-    expect(getEuropeMadridOffset(before)).toBe(60);
-    expect(getEuropeMadridOffset(after)).toBe(120);
+    expect(getTimezoneOffset(before)).toBe(60);
+    expect(getTimezoneOffset(after)).toBe(120);
   });
 
   it("tracks offsets around fall transition", () => {
@@ -56,10 +56,10 @@ describe("DST transitions", () => {
     const secondOccurrence = new Date("2024-10-27T01:00:00Z");
     const after = new Date("2024-10-27T02:00:00Z");
 
-    expect(getEuropeMadridOffset(before)).toBe(120);
-    expect(getEuropeMadridOffset(firstOccurrence)).toBe(120);
-    expect(getEuropeMadridOffset(secondOccurrence)).toBe(60);
-    expect(getEuropeMadridOffset(after)).toBe(60);
+    expect(getTimezoneOffset(before)).toBe(120);
+    expect(getTimezoneOffset(firstOccurrence)).toBe(120);
+    expect(getTimezoneOffset(secondOccurrence)).toBe(60);
+    expect(getTimezoneOffset(after)).toBe(60);
   });
 
   it("normalizes missing hour to the first valid instant", () => {

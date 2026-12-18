@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { buildSeoHead } from '@/lib/seo-head'
+import { getCityName, getSystemName } from '@/lib/site';
 import { useState } from 'react';
 import { z } from 'zod';
 import { getDashboardRebalancingPageData } from '@/server-functions/dashboard-redistribucion';
@@ -20,8 +21,8 @@ export const Route = createFileRoute('/dashboard/redistribucion/')({
   }),
   head: () =>
     buildSeoHead({
-      title: 'Redistribución | Dashboard Bizi',
-      description: 'Revisa dónde faltan bicis o huecos en Bizi Zaragoza y qué señales apuntan a un desequilibrio.',
+      title: `Redistribución | ${getSystemName()} ${getCityName()}`,
+      description: `Revisa dónde faltan bicis o huecos en ${getSystemName()} ${getCityName()} y qué señales apuntan a un desequilibrio.`,
       robots: 'noindex, nofollow',
     }),
   loader: ({ context }) => {

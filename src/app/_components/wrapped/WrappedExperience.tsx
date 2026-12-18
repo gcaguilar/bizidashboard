@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, TouchEvent } from 'react';
 
+import { getBrandName, getCityName, getSiteUrl, getSystemName } from '@/lib/site';
 import type { WrappedPayload } from '@/lib/wrapped/types';
 import { Confetti } from './illustrations';
 import {
@@ -29,6 +30,16 @@ type Slide = {
 const AUTOPLAY_MS = 6000;
 
 export function WrappedExperience({ payload }: { payload: WrappedPayload }) {
+  const brandName = getBrandName();
+  const cityName = getCityName();
+  const systemName = getSystemName();
+  const siteHost = (() => {
+    try {
+      return new URL(getSiteUrl()).host;
+    } catch {
+      return getSiteUrl().replace(/^https?:\/\//i, '').replace(/\/+$/u, '');
+    }
+  })();
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<'forward' | 'back'>('forward');
   const [playing, setPlaying] = useState(true);
@@ -61,12 +72,12 @@ export function WrappedExperience({ payload }: { payload: WrappedPayload }) {
       { id: 'dia', label: 'El día legendario', className: '', content: <PeakDayScreen {...statsProps} /> },
       { id: 'hora', label: 'La hora favorita', className: '', content: <PeakHourScreen {...statsProps} /> },
       { id: 'estacion', label: 'El barrio protagonista', className: '', content: <TopStationScreen {...statsProps} /> },
-      { id: 'semana', label: 'El ritmo de Zaragoza', className: '', content: <WeekdayScreen {...statsProps} /> },
+      { id: 'semana', label: `El ritmo de ${cityName}`, className: '', content: <WeekdayScreen {...statsProps} /> },
       { id: 'sorpresa', label: 'El momento inesperado', className: '', content: <SurpriseScreen {...statsProps} /> },
-      { id: 'movimiento', label: 'Zaragoza en movimiento', className: '', content: <MovementScreen {...statsProps} /> },
+      { id: 'movimiento', label: `${cityName} en movimiento`, className: '', content: <MovementScreen {...statsProps} /> },
       { id: 'cierre', label: 'El cierre y cómo compartir', className: 'wz-closing', content: <ClosingScreen payload={payload} /> },
     ];
-  }, [payload, goTo]);
+  }, [payload, goTo, cityName]);
 
   const total = slides.length;
   const safeIndex = Math.min(index, total - 1);
@@ -171,7 +182,7 @@ export function WrappedExperience({ payload }: { payload: WrappedPayload }) {
       className="wz-root"
       role="region"
       aria-roledescription="historia"
-      aria-label="Bizi Wrapped 2026"
+      aria-label={`${brandName} Wrapped ${payload.year}`}
     >
       <div
         className="wz-stage"
@@ -186,9 +197,9 @@ export function WrappedExperience({ payload }: { payload: WrappedPayload }) {
 
         <div className="wz-topbar">
           <div className="wz-brand">
-            <span><strong>datosbizi</strong>.com</span>
+            <span><strong>{siteHost}</strong></span>
             <span>
-              {payload.isSample ? <span className="wz-sample">Datos de ejemplo</span> : 'Bizi Zaragoza'}
+              {payload.isSample ? <span className="wz-sample">Datos de ejemplo</span> : `${systemName} ${cityName}`}
             </span>
           </div>
           <div className="wz-progress" data-playing={playing && pageVisible} aria-hidden="true">

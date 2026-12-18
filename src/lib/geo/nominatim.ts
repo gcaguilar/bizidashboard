@@ -1,7 +1,7 @@
 import { getCachedJson, setCachedJson } from '@/lib/cache/cache';
 import { captureWarningWithContext } from '@/lib/sentry-reporting';
 import { sleep } from '@/lib/retry';
-import { getSiteUrl, isFallbackSiteUrl, SITE_NAME } from '@/lib/site';
+import { getSiteName, getSiteUrl, isFallbackSiteUrl } from '@/lib/site';
 import * as Sentry from '@sentry/tanstackstart-react';
 
 const PUBLIC_NOMINATIM_BASE_URL = 'https://nominatim.openstreetmap.org';
@@ -113,10 +113,10 @@ function getNominatimUserAgent(): string {
   const identityParts = [referer, contactEmail].filter(Boolean);
 
   if (identityParts.length > 0) {
-    return `${SITE_NAME}/1.0 (${identityParts.join("; ")})`;
+    return `${getSiteName()}/1.0 (${identityParts.join("; ")})`;
   }
 
-  return `${SITE_NAME}/1.0`;
+  return `${getSiteName()}/1.0`;
 }
 
 function warnIfPublicNominatimIdentityLooksWeak(): void {

@@ -1,5 +1,5 @@
 /**
- * Tipos del contrato de Bizi Wrapped.
+ * Tipos del contrato de Wrapped.
  *
  * Toda cifra que aparece en la experiencia es un MOVIMIENTO estimado a partir de
  * los snapshots GBFS (variación de bicis y anclajes por estación). El sistema no
@@ -7,7 +7,7 @@
  * contrato se usa la palabra "viaje" como dato observado.
  */
 
-export const WRAPPED_YEAR = 2026;
+import { getInstanceConfig } from '@/lib/instance-config';
 
 export type WrappedDataStatus = 'ready' | 'unavailable' | 'sample';
 
@@ -22,7 +22,7 @@ export type WrappedDailyRow = {
 };
 
 export type WrappedHourRow = {
-  /** Hora local de Zaragoza (Europe/Madrid), 0-23. */
+  /** Hora local de la instancia, 0-23. */
   hour: number;
   /** Actividad media por día con muestra para esa hora. */
   demandPerDay: number;
@@ -144,8 +144,10 @@ export type WrappedPayload = {
 };
 
 /** Texto metodológico que se muestra en pantalla y en la imagen compartible. */
-export const WRAPPED_METHOD_NOTE =
-  'Estimación hecha con los datos abiertos de Bizi Zaragoza: se mide cuánto cambia el número de bicis y de huecos libres en cada estación. No son viajes individuales ni un recuento de personas.';
+export function getWrappedMethodNote(): string {
+  const { systemName, cityName } = getInstanceConfig();
+  return `Estimación hecha con los datos abiertos de ${systemName} ${cityName}: se mide cuánto cambia el número de bicis y de huecos libres en cada estación. No son viajes individuales ni un recuento de personas.`;
+}
 
 /** Explicación en lenguaje llano de qué cuenta como "movimiento". */
 export const WRAPPED_PLAIN_NOTE =

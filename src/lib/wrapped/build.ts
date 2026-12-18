@@ -8,7 +8,7 @@ import {
   formatWeekdayLabel,
   formatWeekdayShort,
 } from './format';
-import { WRAPPED_METHOD_NOTE } from './types';
+import { getInstanceConfig } from '@/lib/instance-config';
 import type {
   WrappedDataStatus,
   WrappedHourPeak,
@@ -225,11 +225,13 @@ function buildSurprise(input: {
     if (!bestGrowth || growth > bestGrowth.growth) bestGrowth = { month, previous, growth };
   }
 
+  const { cityName } = getInstanceConfig();
+
   if (bestGrowth && bestGrowth.growth >= 0.04) {
     const { month, previous, growth } = bestGrowth;
     return {
       kind: 'growth',
-      headline: `${month.label} fue el mes en el que Zaragoza más aceleró`,
+      headline: `${month.label} fue el mes en el que ${cityName} más aceleró`,
       valueLabel: `+${formatPercent(growth)}`,
       detail: `Actividad media por día frente a ${previous.label.toLowerCase()}: ${formatNumber(
         month.demandPerDay
@@ -243,7 +245,7 @@ function buildSurprise(input: {
       kind: 'weekend',
       headline: weekendWins
         ? 'El fin de semana también se pedalea. Y cómo.'
-      : 'Entre semana Zaragoza va a su ritmo (y al de la bici)',
+      : `Entre semana ${cityName} va a su ritmo (y al de la bici)`,
       valueLabel: formatPercent(weekendWins ? 1 / weekdayRatio - 1 : weekdayRatio - 1),
       detail: weekendWins
         ? 'La actividad media diaria de sábado y domingo superó a la de los días laborables.'
@@ -283,5 +285,3 @@ export function buildWrappedPayload(
     },
   };
 }
-
-export { WRAPPED_METHOD_NOTE };

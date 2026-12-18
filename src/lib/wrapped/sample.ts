@@ -1,6 +1,6 @@
+import { getWrappedYear } from '@/lib/site';
 import { buildWrappedPayload } from './build';
 import type { WrappedPayload, WrappedSource } from './types';
-import { WRAPPED_YEAR } from './types';
 
 /**
  * Fixture SOLO para desarrollo. Se activa con WRAPPED_SAMPLE_DATA=true y la
@@ -8,8 +8,9 @@ import { WRAPPED_YEAR } from './types';
  * como datos reales: el loader exige la variable explícitamente.
  */
 export function buildSampleWrappedSource(): WrappedSource {
+  const year = getWrappedYear();
   const daily: WrappedSource['daily'] = [];
-  const start = Date.UTC(WRAPPED_YEAR, 2, 3);
+  const start = Date.UTC(year, 2, 3);
   const dayMs = 86_400_000;
 
   for (let index = 0; index < 270; index += 1) {
@@ -21,7 +22,7 @@ export function buildSampleWrappedSource(): WrappedSource {
     const seasonal = 1 + 0.09 * Math.sin(((month - 2) / 12) * Math.PI * 2);
     const wave = 1 + 0.05 * Math.sin(index / 7);
     // Un pico artificial y redondo para comprobar la pantalla del día récord.
-    const spike = iso === `${WRAPPED_YEAR}-06-15` ? 1.45 : 1;
+    const spike = iso === `${year}-06-15` ? 1.45 : 1;
     const demand = Math.round((8200 * weekendDip * seasonal * wave * spike) / 100) * 100;
     daily.push({
       date: iso,
@@ -59,7 +60,7 @@ export function buildSampleWrappedSource(): WrappedSource {
   }));
 
   return {
-    year: WRAPPED_YEAR,
+    year,
     coverage: {
       firstDate: daily[0]?.date ?? null,
       lastDate: daily.at(-1)?.date ?? null,

@@ -3,12 +3,11 @@ import { localHour } from '@/analytics/queries/local-time-sql';
 import { withCache } from '@/lib/cache/cache';
 import { prisma } from '@/lib/db';
 import { getInstanceTimezone } from '@/lib/instance-config';
+import { getWrappedYear } from '@/lib/site';
 
 import { buildWrappedPayload } from './build';
 import type { WrappedPayload } from './types';
-import { WRAPPED_YEAR } from './types';
 
-const CACHE_KEY = `wrapped:payload:v1:${WRAPPED_YEAR}`;
 const CACHE_TTL_SECONDS = 60 * 60;
 
 type RawDailyRow = {
@@ -47,9 +46,9 @@ function toNumber(value: unknown): number {
  * ya tiene los rollups diarios (retención permanente) y horarios (365 días).
  * No se escanean los snapshots crudos, que solo conservan 40 días.
  */
-async function readWrappedSource() {
-  const yearStart = `${WRAPPED_YEAR}-01-01`;
-  const yearEnd = `${WRAPPED_YEAR + 1}-01-01`;
+async function readWrappedSource(year: number) {
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year + 1}-01-01`;
   const generatedAt = new Date().toISOString();
 
   const [dailyRows, hourRows, stationRows, activeStations] = await Promise.all([
@@ -130,7 +129,7 @@ async function readWrappedSource() {
   }));
 
   return {
-    year: WRAPPED_YEAR,
+    year,
     coverage: {
       firstDate: daily[0]?.date ?? null,
       lastDate: daily.at(-1)?.date ?? null,
@@ -146,8 +145,9 @@ async function readWrappedSource() {
 
 /** Payload real, cacheado una hora: el año cambia despacio y el día en curso no es crítico. */
 export function getWrappedPayload(): Promise<WrappedPayload> {
-  return withCache(CACHE_KEY, CACHE_TTL_SECONDS, async () =>
-    buildWrappedPayload(await readWrappedSource(), {
+  const year = getWrappedYear();
+  return withCache(`wrapped:payload:v1:${year}`, CACHE_TTL_SECONDS, async () =>
+    buildWrappedPayload(await readWrappedSource(year), {
       status: 'ready',
       isSample: false,
     })
@@ -158,7 +158,7 @@ export function getWrappedPayload(): Promise<WrappedPayload> {
 export function buildUnavailableWrappedPayload(): WrappedPayload {
   return buildWrappedPayload(
     {
-      year: WRAPPED_YEAR,
+      year: getWrappedYear(),
       coverage: {
         firstDate: null,
         lastDate: null,

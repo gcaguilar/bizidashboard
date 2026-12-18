@@ -1,9 +1,10 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { appRoutes } from '@/lib/routes';
+import { getBrandName } from '@/lib/site';
 
 export const Route = createFileRoute('/dashboard/status/')({
   head: () => {
-    const title = 'Estado de DatosBizi - redirigiendo...';
+    const title = `Estado de ${getBrandName()} - redirigiendo...`;
     return {
       meta: [
         { title },

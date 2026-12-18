@@ -319,7 +319,8 @@ export function McpInstallGuide() {
               : 'border-[var(--primary)]/25 bg-[var(--primary)]/10 text-[var(--foreground)]'
           }`}
         >
-          {notice?.text ?? 'Al añadir el conector, iniciarás sesión con DatosBizi en una ventana segura.'}
+          {notice?.text ??
+            `Al añadir el conector, iniciarás sesión con ${getInstanceConfig().brandName} en una ventana segura.`}
         </p>
       </section>
 

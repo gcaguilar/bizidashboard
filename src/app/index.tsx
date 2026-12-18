@@ -14,14 +14,13 @@ import { useT } from '@/lib/i18n/use-locale';
 import type { Locale } from '@/lib/i18n/locales';
 import {
   DEFAULT_SOCIAL_IMAGE_HEIGHT,
-  DEFAULT_SOCIAL_IMAGE_PATH,
   DEFAULT_SOCIAL_IMAGE_WIDTH,
   getBrandName,
   getCityName,
+  getDefaultSocialImagePath,
+  getSeoHomeDescription,
+  getSeoHomeTitle,
   getSiteUrl,
-  SEO_SITE_NAME,
-  SEO_HOME_TITLE,
-  SEO_HOME_DESCRIPTION,
 } from '@/lib/site';
 import { getHomePageData } from '@/server-functions/home';
 import { toJsonLdScript } from '@/lib/structured-data';
@@ -63,7 +62,7 @@ export function buildHomeFaqPage(locale: Locale) {
 /** Título y descripción SEO: en español siguen viniendo de `site.ts`. */
 function getHomeSeoCopy(locale: Locale) {
   return locale === 'es'
-    ? { title: SEO_HOME_TITLE, description: SEO_HOME_DESCRIPTION }
+    ? { title: getSeoHomeTitle(), description: getSeoHomeDescription() }
     : {
         title: translate(locale, 'home.seo.title', { city: getCityName() }),
         description: translate(locale, 'home.seo.description', { city: getCityName() }),
@@ -83,6 +82,7 @@ export const Route = createFileRoute('/')({
     const locale = match.context.locale;
     const { title, description } = getHomeSeoCopy(locale);
     const url = getHomeUrl(locale);
+    const socialImagePath = getDefaultSocialImagePath();
     return {
       meta: [
         { title },
@@ -92,9 +92,9 @@ export const Route = createFileRoute('/')({
         { property: 'og:title', content: title },
         { property: 'og:description', content: description },
         { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: SEO_SITE_NAME },
+        { property: 'og:site_name', content: getBrandName() },
         ...buildOgLocaleMeta('/', locale),
-        { property: 'og:image', content: `${getSiteUrl()}${DEFAULT_SOCIAL_IMAGE_PATH}` },
+        { property: 'og:image', content: `${getSiteUrl()}${socialImagePath}` },
         { property: 'og:image:type', content: 'image/png' },
         { property: 'og:image:width', content: String(DEFAULT_SOCIAL_IMAGE_WIDTH) },
         { property: 'og:image:height', content: String(DEFAULT_SOCIAL_IMAGE_HEIGHT) },
@@ -102,7 +102,7 @@ export const Route = createFileRoute('/')({
         { property: 'og:url', content: url },
         { name: 'robots', content: 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' },
         { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:image', content: `${getSiteUrl()}${DEFAULT_SOCIAL_IMAGE_PATH}` },
+        { name: 'twitter:image', content: `${getSiteUrl()}${socialImagePath}` },
         { name: 'twitter:image:alt', content: `${getBrandName()} · ${getCityName()}` },
         { name: 'twitter:title', content: title },
         { name: 'twitter:description', content: description },
@@ -156,7 +156,7 @@ function Home() {
                 isAccessibleForFree: true,
                 publisher: {
                   '@type': 'Organization',
-                  name: SEO_SITE_NAME,
+                  name: getBrandName(),
                   url: getSiteUrl(),
                 },
               },

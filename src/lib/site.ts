@@ -48,25 +48,23 @@ export function getOgImagePath(): string {
   return getInstanceConfig().ogImagePath;
 }
 
-export const SITE_NAME = getBrandName();
-export const SITE_TITLE = getSiteTitle();
-export const SITE_DESCRIPTION = getSiteDescription();
-export const SEO_SITE_NAME = getBrandName();
-export const SEO_SITE_TITLE = getSeoTitle();
-export const SEO_SITE_DESCRIPTION = getSeoDescription();
-export const SEO_HOME_TITLE = getSeoHomeTitle();
-export const SEO_HOME_DESCRIPTION = getSeoHomeDescription();
+export function getWrappedYear(): number {
+  return getInstanceConfig().wrappedYear;
+}
 
 /** Tipografía variable self-hosted (SIL OFL) que evita depender de Google Fonts. */
 export const INTER_FONT_PATH = '/fonts/inter-latin.woff2';
 
 /** Imagen Open Graph por defecto (PNG raster versionado en `public/`). */
-export const DEFAULT_SOCIAL_IMAGE_PATH = getOgImagePath();
+export function getDefaultSocialImagePath(): string {
+  return getOgImagePath();
+}
+
 export const DEFAULT_SOCIAL_IMAGE_WIDTH = 1200;
 export const DEFAULT_SOCIAL_IMAGE_HEIGHT = 630;
 
-// Keep production metadata valid even if APP_URL/VITE_APP_URL is missing.
-// Local development still uses an explicit APP_URL from .env.example/.env.local.
+// Fallback origin for local development, tests and missing configuration.
+// Production requires an explicit APP_URL (validated in security/config).
 const FALLBACK_SITE_URL = 'http://localhost:3000';
 
 function ensureProtocol(value: string): string {

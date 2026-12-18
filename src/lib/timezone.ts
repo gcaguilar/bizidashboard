@@ -1,7 +1,5 @@
 import { getInstanceTimezone } from './instance-config';
 
-export const TIMEZONE = getInstanceTimezone();
-
 function makeDateTimeFormatter(timeZone: string): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone,
@@ -103,13 +101,6 @@ export function getTimezoneOffset(date: NullableDate, timeZone: string = getInst
   return getOffsetFromFormatter(date, timeZone);
 }
 
-export function getEuropeMadridOffset(
-  date: NullableDate,
-  timeZone: string = getInstanceTimezone()
-): number {
-  return getTimezoneOffset(date, timeZone);
-}
-
 export function isDST(date: NullableDate, timeZone: string = getInstanceTimezone()): boolean {
   if (!date || !isValidDate(date)) {
     return false;
@@ -152,11 +143,4 @@ export function toZonedDateTime(
   const zoneSuffix = abbreviation ? ` ${abbreviation}` : "";
 
   return `${formatted}${zoneSuffix}${offsetSuffix}`.trim();
-}
-
-export function toEuropeMadrid(
-  date: NullableDate,
-  timeZone: string = getInstanceTimezone()
-): string {
-  return toZonedDateTime(date, timeZone);
 }

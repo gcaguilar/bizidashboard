@@ -1,9 +1,18 @@
+import { getBrandName, getCityName, getSiteUrl, getSystemName } from '@/lib/site';
 import { formatCompact, formatDayLabel, formatNumber } from '@/lib/wrapped/format';
 import type { WrappedPayload } from '@/lib/wrapped/types';
-import { WRAPPED_METHOD_NOTE } from '@/lib/wrapped/types';
+import { getWrappedMethodNote } from '@/lib/wrapped/types';
 
 const WIDTH = 1080;
 const HEIGHT = 1350;
+
+function siteHost(): string {
+  try {
+    return new URL(getSiteUrl()).host;
+  } catch {
+    return getSiteUrl().replace(/^https?:\/\//i, '').replace(/\/+$/u, '');
+  }
+}
 
 function roundedRect(
   ctx: CanvasRenderingContext2D,
@@ -55,7 +64,11 @@ export function renderWrappedCard(payload: WrappedPayload): HTMLCanvasElement {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D no disponible');
 
-  const { stats, coverage } = payload;
+  const { stats, coverage, year } = payload;
+  const city = getCityName();
+  const system = getSystemName();
+  const brand = getBrandName();
+  const host = siteHost();
 
   const background = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
   background.addColorStop(0, '#260b18');
@@ -79,21 +92,21 @@ export function renderWrappedCard(payload: WrappedPayload): HTMLCanvasElement {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = 'rgba(255,245,236,0.66)';
   ctx.font = '700 24px Inter, sans-serif';
-  ctx.fillText('datosbizi.com', 72, 86);
+  ctx.fillText(host, 72, 86);
 
   ctx.fillStyle = '#ffd27d';
   ctx.font = '800 25px Inter, sans-serif';
-  ctx.fillText('BIZI WRAPPED 2026', 72, 150);
+  ctx.fillText(`${brand.toUpperCase()} WRAPPED ${year}`, 72, 150);
 
   ctx.fillStyle = '#fff5ec';
   ctx.font = '900 62px Inter, sans-serif';
-  wrapText(ctx, 'Zaragoza, este año', 72, 244, WIDTH - 144, 70, 2);
+  wrapText(ctx, `${city}, este año`, 72, 244, WIDTH - 144, 70, 2);
   ctx.fillStyle = '#ff8a5b';
   wrapText(ctx, 'tampoco ha parado.', 72, 314, WIDTH - 144, 70, 2);
 
   ctx.fillStyle = 'rgba(255,245,236,0.78)';
   ctx.font = '600 26px Inter, sans-serif';
-  ctx.fillText('MOVIMIENTOS EN LAS ESTACIONES · 2026', 72, 408);
+  ctx.fillText(`MOVIMIENTOS EN LAS ESTACIONES · ${year}`, 72, 408);
 
   ctx.fillStyle = '#ff8a5b';
   ctx.font = '900 180px Inter, sans-serif';
@@ -132,16 +145,16 @@ export function renderWrappedCard(payload: WrappedPayload): HTMLCanvasElement {
   ctx.font = '800 34px Inter, sans-serif';
   const monthText = coverage.firstDate && coverage.lastDate
     ? `${coverage.daysWithData} días con datos · ${coverage.activeStations} estaciones`
-    : 'Datos del observatorio de Bizi Zaragoza';
+    : `Datos del observatorio de ${system} ${city}`;
   wrapText(ctx, monthText, 72, 1010, WIDTH - 144, 44, 2);
 
   ctx.fillStyle = 'rgba(255,245,236,0.54)';
   ctx.font = '500 22px Inter, sans-serif';
-  wrapText(ctx, WRAPPED_METHOD_NOTE, 72, 1130, WIDTH - 144, 32, 4);
+  wrapText(ctx, getWrappedMethodNote(), 72, 1130, WIDTH - 144, 32, 4);
 
   ctx.fillStyle = '#ff8a5b';
   ctx.font = '800 24px Inter, sans-serif';
-  ctx.fillText('datosbizi.com/wrapped', 72, 1270);
+  ctx.fillText(`${host}/wrapped`, 72, 1270);
 
   return canvas;
 }
@@ -157,7 +170,7 @@ export function downloadWrappedCard(payload: WrappedPayload): Promise<boolean> {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'bizi-wrapped-2026.png';
+    anchor.download = `wrapped-${payload.year}.png`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -181,7 +194,7 @@ export async function shareWrappedCard(
     try {
       const blob = await toBlob(renderWrappedCard(payload));
       if (blob) {
-        const file = new File([blob], 'bizi-wrapped-2026.png', { type: 'image/png' });
+        const file = new File([blob], `wrapped-${payload.year}.png`, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title, text });
           return 'shared-image';

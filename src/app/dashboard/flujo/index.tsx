@@ -13,6 +13,7 @@ import { PageShell } from '@/components/layout/page-shell';
 import { getDashboardFlowPageData } from '@/server-functions/dashboard-flujo';
 import { PERIODS } from '@/app/dashboard/_components/mobility-insights-model';
 import { toJsonLdScript } from '@/lib/structured-data';
+import { getCityName, getSystemName } from '@/lib/site';
 
 // Dashboard sections contract: dashboard, stations, flow, conclusions, redistribucion, help.
 
@@ -23,8 +24,8 @@ export const Route = createFileRoute('/dashboard/flujo/')({
   }),
   head: () =>
     buildSeoHead({
-      title: 'Análisis de flujo - Dashboard Bizi',
-      description: 'Analiza patrones de movimiento de Bizi Zaragoza, demanda por horas y diferencias entre zonas.',
+      title: `Análisis de flujo - ${getSystemName()} ${getCityName()}`,
+      description: `Analiza patrones de movimiento de ${getSystemName()} ${getCityName()}, demanda por horas y diferencias entre zonas.`,
       path: appRoutes.dashboardFlow(),
       robots: 'noindex, nofollow',
     }),

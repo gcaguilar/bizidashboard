@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { appRoutes } from '@/lib/routes';
-import { getSiteUrl } from '@/lib/site';
+import { getBrandName, getCityName, getSiteUrl, getSystemName, getWrappedYear } from '@/lib/site';
 import {
   formatCompact,
   formatDayLabel,
@@ -11,7 +11,7 @@ import {
   formatPercent,
 } from '@/lib/wrapped/format';
 import {
-  WRAPPED_METHOD_NOTE,
+  getWrappedMethodNote,
   WRAPPED_PLAIN_NOTE,
   WRAPPED_SAMPLE_NOTE,
   type WrappedChartData,
@@ -26,29 +26,40 @@ import { copyWrappedLink, downloadWrappedCard, shareWrappedCard, type ShareResul
 type ScreenProps = { payload: WrappedPayload };
 type StatsProps = { stats: WrappedStats; chartData?: WrappedChartData };
 
+function siteHost(): string {
+  try {
+    return new URL(getSiteUrl()).host;
+  } catch {
+    return getSiteUrl().replace(/^https?:\/\//i, '').replace(/\/+$/u, '');
+  }
+}
+
 export function CoverScreen({ payload, onStart }: ScreenProps & { onStart?: () => void }) {
-  const { coverage } = payload;
+  const { coverage, year } = payload;
+  const brandName = getBrandName();
+  const cityName = getCityName();
+  const systemName = getSystemName();
   const range = coverage.firstDate && coverage.lastDate
     ? `Del ${formatDayLabel(coverage.firstDate)} al ${formatDayLabel(coverage.lastDate)}`
-    : 'Serie histórica de Bizi Zaragoza';
+    : `Serie histórica de ${systemName} ${cityName}`;
 
   return (
     <>
       <div className="wz-copy">
-        <p className="wz-kicker">Navidad 2026 · DatosBizi</p>
+        <p className="wz-kicker">Navidad {year} · {brandName}</p>
         <h1 className="wz-title wz-cover-title">
-          <span>BIZI</span>
+          <span>{systemName}</span>
           <span>WRAPPED</span>
-          <span>2026</span>
+          <span>{year}</span>
         </h1>
-        <p className="wz-lead">Zaragoza, este año tampoco has parado.</p>
+        <p className="wz-lead">{cityName}, este año tampoco has parado.</p>
       </div>
       <div className="wz-body">
         <div className="wz-spacer" />
         <BikeIllustration />
         <div className="wz-spacer" />
         <button type="button" className="wz-cta" onClick={onStart}>
-          Revivir nuestro 2026 <span aria-hidden="true">→</span>
+          Revivir nuestro {year} <span aria-hidden="true">→</span>
         </button>
         <p className="wz-note">
           {range} · {coverage.daysWithData} días con datos · {coverage.activeStations} estaciones.
@@ -61,16 +72,18 @@ export function CoverScreen({ payload, onStart }: ScreenProps & { onStart?: () =
 }
 
 export function TotalScreen({ stats, coverage }: StatsProps & { coverage?: WrappedCoverage }) {
+  const cityName = getCityName();
+  const year = getWrappedYear();
   return (
     <>
       <div className="wz-copy">
         <p className="wz-kicker">El año en cifras</p>
-        <h2 className="wz-title">Zaragoza ha decidido que las piernas eran opcionales.</h2>
+        <h2 className="wz-title">{cityName} ha decidido que las piernas eran opcionales.</h2>
       </div>
       <div className="wz-body">
         <p className="wz-hero-number">{formatCompact(stats.totalDemand)}</p>
         <p className="wz-subnumber">
-          {formatNumber(stats.totalDemand)} movimientos en las estaciones <small>durante 2026</small>
+          {formatNumber(stats.totalDemand)} movimientos en las estaciones <small>durante {year}</small>
         </p>
         <div className="wz-spacer" />
         <div className="wz-stat-row">
@@ -96,6 +109,7 @@ export function TotalScreen({ stats, coverage }: StatsProps & { coverage?: Wrapp
 
 export function PeakDayScreen({ stats, chartData }: StatsProps) {
   const peak = stats.peakDay;
+  const cityName = getCityName();
   if (!peak) return <FallbackScreen message="Todavía no hay un día récord con datos suficientes." />;
 
   const values = (chartData?.daily ?? []).map((row) => row.demand);
@@ -107,7 +121,7 @@ export function PeakDayScreen({ stats, chartData }: StatsProps) {
       <div className="wz-copy">
         <p className="wz-kicker">El día legendario</p>
         <h2 className="wz-title">
-          El <em>{peak.label}</em> Zaragoza tenía cosas que hacer. Y decidió hacerlas sobre ruedas.
+          El <em>{peak.label}</em> {cityName} tenía cosas que hacer. Y decidió hacerlas sobre ruedas.
         </h2>
       </div>
       <div className="wz-body">
@@ -131,6 +145,8 @@ export function PeakDayScreen({ stats, chartData }: StatsProps) {
 
 export function PeakHourScreen({ stats, chartData }: StatsProps) {
   const peak = stats.peakHour;
+  const cityName = getCityName();
+  const year = getWrappedYear();
   if (!peak) return <FallbackScreen message="Todavía no hay una hora punta con datos suficientes." />;
 
   const hours = chartData?.hourly?.length
@@ -140,7 +156,7 @@ export function PeakHourScreen({ stats, chartData }: StatsProps) {
   return (
     <>
       <div className="wz-copy">
-        <p className="wz-kicker">Zaragoza madruga (o no)</p>
+        <p className="wz-kicker">{cityName} madruga (o no)</p>
         <h2 className="wz-title">Tu ciudad tiene una hora favorita para huir de casa.</h2>
       </div>
       <div className="wz-body">
@@ -152,9 +168,9 @@ export function PeakHourScreen({ stats, chartData }: StatsProps) {
         <HourChart
           hours={hours}
           peakHour={peak.hour}
-          label={`Perfil horario de 2026. Hora punta: ${peak.label}`}
+          label={`Perfil horario de ${year}. Hora punta: ${peak.label}`}
         />
-        <p className="wz-note">Franjas en hora de Zaragoza. Actividad estimada, no viajes contados.</p>
+        <p className="wz-note">Franjas en hora de {cityName}. Actividad estimada, no viajes contados.</p>
       </div>
     </>
   );
@@ -162,6 +178,7 @@ export function PeakHourScreen({ stats, chartData }: StatsProps) {
 
 export function TopStationScreen({ stats }: StatsProps) {
   const top = stats.topStation;
+  const cityName = getCityName();
   if (!top) return <FallbackScreen message="Todavía no hay estaciones con datos suficientes." />;
 
   return (
@@ -178,7 +195,7 @@ export function TopStationScreen({ stats }: StatsProps) {
         <div className="wz-map" aria-hidden="true">
           <CityGridIllustration />
           <span className="wz-pin" />
-          <span className="wz-map-label">Zaragoza · estación con más actividad</span>
+          <span className="wz-map-label">{cityName} · estación con más actividad</span>
         </div>
         <div className="wz-spacer" />
         {stats.stationsRanking.length > 1 ? (
@@ -202,10 +219,11 @@ export function TopStationScreen({ stats }: StatsProps) {
 
 export function WeekdayScreen({ stats }: StatsProps) {
   const top = [...stats.weekdays].sort((a, b) => b.demandPerDay - a.demandPerDay)[0];
+  const cityName = getCityName();
   return (
     <>
       <div className="wz-copy">
-        <p className="wz-kicker">El ritmo de Zaragoza</p>
+        <p className="wz-kicker">El ritmo de {cityName}</p>
         <h2 className="wz-title">Los lunes también se puede ser feliz. Estadísticamente, al menos.</h2>
       </div>
       <div className="wz-body">
@@ -260,7 +278,7 @@ export function SurpriseScreen({ stats }: StatsProps) {
         <div className="wz-spacer" />
         <p className="wz-lead">{surprise.detail}</p>
         <p className="wz-note">
-          Se comparan meses con cobertura completa y se normaliza por días con datos. {WRAPPED_METHOD_NOTE}
+          Se comparan meses con cobertura completa y se normaliza por días con datos. {getWrappedMethodNote()}
         </p>
       </div>
     </>
@@ -270,10 +288,12 @@ export function SurpriseScreen({ stats }: StatsProps) {
 export function MovementScreen({ stats }: StatsProps) {
   const peak = stats.peakMonth;
   const calm = stats.calmMonth;
+  const cityName = getCityName();
+  const year = getWrappedYear();
   return (
     <>
       <div className="wz-copy">
-        <p className="wz-kicker">Zaragoza en movimiento</p>
+        <p className="wz-kicker">{cityName} en movimiento</p>
         <h2 className="wz-title">Hay meses que pedalean solos.</h2>
       </div>
       <div className="wz-body">
@@ -290,7 +310,7 @@ export function MovementScreen({ stats }: StatsProps) {
         <div className="wz-spacer" />
         <MonthlyChart
           months={stats.months}
-          label="Actividad media diaria por mes en 2026. Los meses parciales aparecen con trazo discontinuo."
+          label={`Actividad media diaria por mes en ${year}. Los meses parciales aparecen con trazo discontinuo.`}
         />
         <p className="wz-note">
           <strong>Con pies en la tierra:</strong> no atribuimos cada movimiento a un coche menos ni calculamos CO₂ evitado. Esto es actividad estimada, no impacto ambiental medido. Meses con trazo discontinuo tienen cobertura parcial.
@@ -302,14 +322,19 @@ export function MovementScreen({ stats }: StatsProps) {
 
 export function ClosingScreen({ payload }: ScreenProps) {
   const link = useMemo(() => `${getSiteUrl()}${appRoutes.wrapped()}`, []);
-  const shareText = 'Bizi Wrapped 2026: Zaragoza, este año tampoco has parado.';
+  const brandName = getBrandName();
+  const cityName = getCityName();
+  const year = payload.year;
+  const host = siteHost();
+  const shareTitle = `${brandName} Wrapped ${year}`;
+  const shareText = `${shareTitle}: ${cityName}, este año tampoco has parado.`;
   const [status, setStatus] = useState<string>('');
   const [busy, setBusy] = useState(false);
 
   async function handleShare() {
     setBusy(true);
     setStatus('Preparando la tarjeta…');
-    const result: ShareResult = await shareWrappedCard(payload, link, 'Bizi Wrapped 2026', shareText);
+    const result: ShareResult = await shareWrappedCard(payload, link, shareTitle, shareText);
 
     if (result === 'shared-image' || result === 'shared-link') {
       setBusy(false);
@@ -360,12 +385,12 @@ export function ClosingScreen({ payload }: ScreenProps) {
     <>
       <div className="wz-copy">
         <p className="wz-kicker">El cierre</p>
-        <h2 className="wz-title">Y Zaragoza ha seguido moviéndose.</h2>
-        <p className="wz-lead">2026 ha sido un año de pedales, prisas, recados, cafés y alguna que otra cuesta.</p>
+        <h2 className="wz-title">Y {cityName} ha seguido moviéndose.</h2>
+        <p className="wz-lead">{year} ha sido un año de pedales, prisas, recados, cafés y alguna que otra cuesta.</p>
       </div>
       <div className="wz-body">
         <div className="wz-spacer" />
-        <p className="wz-closing-year">Nos vemos en 2027.</p>
+        <p className="wz-closing-year">Nos vemos en {year + 1}.</p>
         <div className="wz-share">
           <button type="button" className="wz-cta" onClick={handleShare} disabled={busy}>
             Compartir el Wrapped <span aria-hidden="true">↗</span>
@@ -381,16 +406,18 @@ export function ClosingScreen({ payload }: ScreenProps) {
           </a>
         </div>
         <p className="wz-share-status" role="status" aria-live="polite">{status}</p>
-        <p className="wz-note">{WRAPPED_METHOD_NOTE} Hecho con cariño en datosbizi.com.</p>
+        <p className="wz-note">{getWrappedMethodNote()} Hecho con cariño en {host}.</p>
       </div>
     </>
   );
 }
 
 function FallbackScreen({ message }: { message: string }) {
+  const brandName = getBrandName();
+  const year = getWrappedYear();
   return (
     <div className="wz-copy">
-      <p className="wz-kicker">Bizi Wrapped 2026</p>
+      <p className="wz-kicker">{brandName} Wrapped {year}</p>
       <h2 className="wz-title">Esta historia todavía se está escribiendo.</h2>
       <p className="wz-lead">{message}</p>
     </div>
@@ -398,16 +425,21 @@ function FallbackScreen({ message }: { message: string }) {
 }
 
 export function UnavailableScreen() {
+  const brandName = getBrandName();
+  const cityName = getCityName();
+  const systemName = getSystemName();
+  const year = getWrappedYear();
+  const host = siteHost();
   return (
     <div className="wz-empty">
-      <p className="wz-kicker">Bizi Wrapped 2026</p>
+      <p className="wz-kicker">{brandName} Wrapped {year}</p>
       <h2 className="wz-title">Aquí no hay cifras inventadas.</h2>
       <p className="wz-lead">
-        Ahora mismo no hay datos disponibles para contar el 2026 de la Bizi. Prefieren esperar a tener la historia verdadera.
+        Ahora mismo no hay datos disponibles para contar el {year} de {systemName} en {cityName}. Prefieren esperar a tener la historia verdadera.
       </p>
       <div className="wz-spacer" />
       <a className="wz-cta wz-cta--ghost" href={appRoutes.home()}>
-        Volver a datosbizi.com
+        Volver a {host}
       </a>
       <p className="wz-note">La experiencia se sirve solo con datos reales del observatorio.</p>
     </div>

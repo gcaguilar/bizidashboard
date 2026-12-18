@@ -3,7 +3,8 @@ import { buildWrappedPayload, buildWrappedStats } from '@/lib/wrapped/build';
 import { formatHourLabel, formatNumber } from '@/lib/wrapped/format';
 import { isWrappedPath } from '@/lib/wrapped/path';
 import { buildSampleWrappedSource } from '@/lib/wrapped/sample';
-import { WRAPPED_YEAR, type WrappedSource } from '@/lib/wrapped/types';
+import { getWrappedYear } from '@/lib/site';
+import type { WrappedSource } from '@/lib/wrapped/types';
 
 function sourceWith(overrides: Partial<WrappedSource> = {}): WrappedSource {
   const base = buildSampleWrappedSource();
@@ -107,7 +108,7 @@ describe('Bizi Wrapped — cálculo de métricas', () => {
 
   it('el payload mantiene el estado de procedencia y las series para los gráficos', () => {
     const payload = buildWrappedPayload(sourceWith(), { status: 'sample', isSample: true });
-    expect(payload.year).toBe(WRAPPED_YEAR);
+    expect(payload.year).toBe(getWrappedYear());
     expect(payload.status).toBe('sample');
     expect(payload.isSample).toBe(true);
     expect(payload.chartData.daily.length).toBe(payload.stats.daysWithData);

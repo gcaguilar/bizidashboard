@@ -1,9 +1,7 @@
 import { AlertType, DayType } from '@/analytics/types';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { translate } from '@/lib/i18n/messages';
-import { TIMEZONE } from '@/lib/timezone';
-
-export const DEFAULT_TIME_ZONE = TIMEZONE;
+import { getInstanceTimezone } from '@/lib/instance-config';
 
 const INTL_LOCALE: Record<Locale, string> = { es: 'es-ES', en: 'en-US' };
 
@@ -91,7 +89,7 @@ export function formatPercent(value?: number | null): string {
 
 export function formatHourMinute(
   value: string | Date,
-  timeZone: string = DEFAULT_TIME_ZONE,
+  timeZone: string = getInstanceTimezone(),
   locale: Locale = DEFAULT_LOCALE,
 ): string {
   const date = value instanceof Date ? value : new Date(value);
@@ -107,7 +105,7 @@ export function formatHourMinute(
   });
 }
 
-export function formatDateLabel(value: string | Date, timeZone: string = DEFAULT_TIME_ZONE): string {
+export function formatDateLabel(value: string | Date, timeZone: string = getInstanceTimezone()): string {
   const date = value instanceof Date ? value : new Date(value);
 
   if (Number.isNaN(date.getTime())) {
@@ -122,7 +120,7 @@ export function formatDateLabel(value: string | Date, timeZone: string = DEFAULT
   });
 }
 
-export function formatDateTimeLabel(value: string | Date, timeZone: string = DEFAULT_TIME_ZONE): string {
+export function formatDateTimeLabel(value: string | Date, timeZone: string = getInstanceTimezone()): string {
   const date = value instanceof Date ? value : new Date(value);
 
   if (Number.isNaN(date.getTime())) {

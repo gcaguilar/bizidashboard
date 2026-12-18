@@ -4,17 +4,18 @@ import { appRoutes } from '@/lib/routes';
 import { buildSeoHead } from '@/lib/seo-head';
 import { getWrappedPageData } from '@/server-functions/wrapped';
 import { getInstanceConfig } from '@/lib/instance-config';
-import { getBrandName, getCityName, getSystemName } from '@/lib/site';
+import { getBrandName, getCityName, getSystemName, getWrappedYear } from '@/lib/site';
 
 import wrappedCss from './_components/wrapped/wrapped.css?url';
 
 
 export const Route = createFileRoute('/wrapped')({
   head: () => {
+    const wrappedTitle = `${getBrandName()} Wrapped ${getWrappedYear()}`;
     const seo = buildSeoHead({
-      title: `Bici Wrapped · ${getCityName()} | ${getBrandName()}`,
+      title: `${wrappedTitle} · ${getCityName()} | ${getBrandName()}`,
       description: `Resumen anual de ${getSystemName()} en ${getCityName()} con datos reales del observatorio.`,
-      socialTitle: 'Bici Wrapped',
+      socialTitle: wrappedTitle,
       socialDescription: `${getCityName()}, este año en datos.`,
       path: appRoutes.wrapped(),
     });

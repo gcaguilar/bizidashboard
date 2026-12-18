@@ -1,13 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { appRoutes } from '@/lib/routes';
-import { getSiteUrl, SITE_NAME, SEO_SITE_DESCRIPTION } from '@/lib/site';
+import { getSeoDescription, getSiteName, getSiteUrl } from '@/lib/site';
 
 export function buildManifestResponse(): Response {
         const siteUrl = getSiteUrl();
+        const siteName = getSiteName();
         const manifest = {
-          name: SITE_NAME,
-          short_name: SITE_NAME,
-          description: SEO_SITE_DESCRIPTION,
+          name: siteName,
+          short_name: siteName,
+          description: getSeoDescription(),
           start_url: appRoutes.home(),
           scope: appRoutes.home(),
           display: 'standalone',

@@ -12,7 +12,7 @@ import { formatMonthLabel } from '@/lib/months';
 import { openApiDocument } from '@/lib/openapi-document';
 import { appRoutes } from '@/lib/routes';
 import { buildItemListStructuredData, toJsonLdScript } from '@/lib/structured-data';
-import { getBrandName, getCityName, getSystemName, SEO_SITE_NAME } from '@/lib/site';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { PageShell } from '@/components/layout/page-shell';
 import { Card } from '@/components/ui/card';
 import {
@@ -97,7 +97,7 @@ function DevelopersPage() {
                 ...(datasetTemporalCoverage ? { temporalCoverage: datasetTemporalCoverage } : {}),
                 publisher: {
                   '@type': 'Organization',
-                  name: SEO_SITE_NAME,
+                  name: getBrandName(),
                   url: siteUrl,
                 },
                 distribution: csvDownloads.map((item) => ({

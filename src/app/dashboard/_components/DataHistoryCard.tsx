@@ -7,7 +7,8 @@ import { TrackedAnchor } from '@/app/_components/TrackedAnchor';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { DataStateNotice } from '@/app/_components/DataStateNotice';
 import { resolveDataState, shouldShowDataStateNotice, type DataState } from '@/lib/data-state';
-import { DEFAULT_TIME_ZONE, formatPercent } from '@/lib/format';
+import { formatPercent } from '@/lib/format';
+import { getInstanceTimezone } from '@/lib/instance-config';
 import { appRoutes } from '@/lib/routes';
 import { buildExportClickEvent, buildPanelOpenEvent } from '@/lib/analytics';
 import { ChartWrapper } from './ChartWrapper';
@@ -36,7 +37,7 @@ function formatDayLabel(value: string): string {
     return value;
   }
 
-  return parsed.toLocaleDateString('es-ES', { timeZone: DEFAULT_TIME_ZONE, day: '2-digit', month: '2-digit' });
+  return parsed.toLocaleDateString('es-ES', { timeZone: getInstanceTimezone(), day: '2-digit', month: '2-digit' });
 }
 
 export function DataHistoryCard() {
