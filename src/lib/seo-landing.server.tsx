@@ -2,6 +2,7 @@ import { activityIndexUnits } from '@/lib/product-copy';
 import type { StationSnapshot } from '@/lib/api-types';
 import { average, formatDateLabel, formatDecimal, formatHourRange, formatInteger, formatPercent } from '@/lib/format';
 import { formatMonthLabel, isValidMonthKey } from '@/lib/months';
+import { getInstanceConfig } from '@/lib/instance-config';
 import { appRoutes } from '@/lib/routes';
 import { buildPageMetadata, type PageMetadata } from '@/lib/seo';
 import { evaluatePageIndexability, type SeoIndexabilityInput } from '@/lib/seo-policy';
@@ -784,6 +785,7 @@ async function buildMonthlyReportsContent(
   config: SeoPageConfig,
   sources: SeoLandingSources
 ): Promise<SeoLandingContent> {
+  const { systemName, cityName } = getInstanceConfig();
   const [monthsResponse, monthlySeries] = await Promise.all([
     sources.loadAvailableMonths(),
     sources.loadMonthlySeries(36),
@@ -819,8 +821,7 @@ async function buildMonthlyReportsContent(
 
   return {
     generatedAt: monthsResponse.generatedAt,
-    summary:
-      'Consulta los informes mensuales de Bizi Zaragoza y abre cada mes para ver su evolución en detalle.',
+    summary: `Consulta los informes mensuales de ${systemName} ${cityName} y abre cada mes para ver su evolución en detalle.`,
     stats: [
       {
         label: 'Meses publicados',
@@ -930,6 +931,190 @@ export async function buildRedistribucionContent(
   };
 }
 
+async function buildStationCountContent(
+  config: SeoPageConfig,
+  sources: SeoLandingSources
+): Promise<SeoLandingContent> {
+  const { cityName, systemName } = getInstanceConfig();
+  const stationsResponse = await sources.loadStations();
+  const stations = stationsResponse.stations;
+
+  if (stations.length === 0) {
+    return fallbackContent(config, stationsResponse.generatedAt);
+  }
+
+  const totalAnchors = stations.reduce((sum, station) => sum + station.anchorsFree, 0);
+  const topByBikes = sortByBikesDesc(stations).slice(0, 8);
+
+  return {
+    generatedAt: stationsResponse.generatedAt,
+    summary: `La red de ${systemName} ${cityName} cuenta ahora con ${formatInteger(stations.length)} estaciones activas. Consulta cuántas bicis y anclajes hay disponibles y abre el directorio para verlas todas.`,
+    stats: [
+      {
+        label: 'Estaciones activas',
+        value: formatInteger(stations.length),
+        detail: 'Estaciones presentes en la última actualización.',
+      },
+      {
+        label: 'Bicis disponibles',
+        value: formatInteger(sumBikes(stations)),
+        detail: 'Total de bicis disponibles ahora mismo.',
+      },
+      {
+        label: 'Anclajes libres',
+        value: formatInteger(totalAnchors),
+        detail: 'Huecos libres para devolver una bici.',
+      },
+    ],
+    sectionTitle: 'Estaciones con más bicis ahora',
+    sectionItems: topByBikes.map((station, index) => ({
+      title: `${index + 1}. ${station.name}`,
+      detail: `${formatInteger(station.bikesAvailable)} bicis · ${formatInteger(station.anchorsFree)} anclajes libres · capacidad ${formatInteger(station.capacity)}`,
+      href: appRoutes.stationDetail(station.id),
+      badge: `${station.bikesAvailable} bicis`,
+    })),
+  };
+}
+
+async function buildWhereBikesContent(
+  config: SeoPageConfig,
+  sources: SeoLandingSources
+): Promise<SeoLandingContent> {
+  const stationsResponse = await sources.loadStations();
+  const stations = stationsResponse.stations;
+
+  if (stations.length === 0) {
+    return fallbackContent(config, stationsResponse.generatedAt);
+  }
+
+  const withBikes = stations.filter((station) => station.bikesAvailable > 0);
+  const sortedByBikes = sortByBikesDesc(stations);
+
+  return {
+    generatedAt: stationsResponse.generatedAt,
+    summary:
+      'Estas son las estaciones con más bicis disponibles en la última actualización. Ábrelas para comprobar su estado antes de ir.',
+    stats: [
+      {
+        label: 'Estaciones con bicis',
+        value: formatInteger(withBikes.length),
+        detail: 'Estaciones con al menos una bici disponible.',
+      },
+      {
+        label: 'Bicis totales',
+        value: formatInteger(sumBikes(stations)),
+        detail: 'Total de bicis disponibles en la última actualización.',
+      },
+      {
+        label: 'Ocupación media',
+        value: formatPercent(averageOccupancy(stations)),
+        detail: 'Promedio de ocupación de la red ahora.',
+      },
+    ],
+    sectionTitle: 'Dónde hay bici ahora',
+    sectionItems: sortedByBikes.slice(0, 10).map((station, index) => ({
+      title: `${index + 1}. ${station.name}`,
+      detail: `${formatInteger(station.bikesAvailable)} bicis · ${formatInteger(station.anchorsFree)} huecos libres`,
+      href: appRoutes.stationDetail(station.id),
+      badge: `${station.bikesAvailable} bicis`,
+    })),
+  };
+}
+
+function buildHowItWorksContent(config: SeoPageConfig, nowIso: string): SeoLandingContent {
+  const { cityName, systemName, brandName } = getInstanceConfig();
+
+  return {
+    generatedAt: nowIso,
+    summary: `${cityName} cuenta con una red de estaciones de ${systemName} con bicis y anclajes. ${brandName} mide su disponibilidad y su evolución, pero no gestiona el servicio ni vende abonos.`,
+    stats: [
+      {
+        label: 'Qué mide',
+        value: 'Disponibilidad',
+        detail: 'Bicis y anclajes libres por estación, ocupación y evolución.',
+      },
+      {
+        label: 'Fuente',
+        value: 'Feed GBFS',
+        detail: `Datos abiertos publicados por el operador de ${systemName}.`,
+      },
+      {
+        label: 'Alcance',
+        value: 'Observatorio',
+        detail: 'No es la web oficial ni el operador del servicio.',
+      },
+    ],
+    sectionTitle: 'El servicio, en tres pasos',
+    sectionItems: [
+      {
+        title: '1. Consulta',
+        detail: 'Localiza una estación con bicis disponibles y comprueba que tiene anclajes si vas a devolver una.',
+      },
+      {
+        title: '2. Recoge',
+        detail: `El uso y las condiciones dependen del operador de ${systemName}. ${brandName} no gestiona altas, pagos ni desbloqueos.`,
+      },
+      {
+        title: '3. Devuelve',
+        detail: 'Comprueba que la estación de destino tiene huecos libres; si está llena, busca una alternativa cercana.',
+      },
+    ],
+  };
+}
+
+function buildWhichAppContent(config: SeoPageConfig, nowIso: string): SeoLandingContent {
+  const { cityName, systemName } = getInstanceConfig();
+
+  return {
+    generatedAt: nowIso,
+    summary: `Estas son las formas de consultar la disponibilidad de ${systemName} en ${cityName} y resolver dudas sobre su uso.`,
+    stats: [
+      {
+        label: 'Tiempo real',
+        value: 'Mapa y directorio',
+        detail: 'Consulta las estaciones con bicis y huecos actualizados.',
+      },
+      {
+        label: 'Histórico',
+        value: 'Estadísticas',
+        detail: 'Compara barrios, horarios y evolución de la red.',
+      },
+      {
+        label: 'Dudas frecuentes',
+        value: 'Preguntas frecuentes',
+        detail: `Respuestas sobre ${systemName} y sobre qué mide el observatorio.`,
+      },
+    ],
+    sectionTitle: 'Formas de consultar el servicio',
+    sectionItems: [
+      {
+        title: 'Mapa en vivo',
+        detail: 'Comprueba la disponibilidad actual de todas las estaciones.',
+        href: appRoutes.dashboard(),
+        badge: 'Ahora',
+      },
+      {
+        title: 'Directorio de estaciones',
+        detail: 'Busca por nombre o filtra por bicis, huecos y disponibilidad.',
+        href: appRoutes.statsEstaciones(),
+        badge: 'Directorio',
+      },
+      {
+        title: 'Preguntas frecuentes',
+        detail: `Dudas habituales sobre ${systemName} y sobre cómo leer los datos.`,
+        href: appRoutes.faq(),
+        badge: 'Ayuda',
+      },
+      {
+        title: 'Metodología',
+        detail: 'Qué mide el observatorio, de dónde salen los datos y qué límites tiene.',
+        href: appRoutes.methodology(),
+        badge: 'Datos',
+      },
+    ],
+  };
+}
+
 async function buildSeoLandingContent(
   slug: SeoPageSlug,
   nowIso: string,
@@ -958,6 +1143,14 @@ async function buildSeoLandingContent(
       return buildMonthlyReportsContent(config, sources);
     case 'redistribucion':
       return buildRedistribucionContent(config, nowIso, sources);
+    case 'cuantas-estaciones-tiene':
+      return buildStationCountContent(config, sources);
+    case 'donde-hay-bici':
+      return buildWhereBikesContent(config, sources);
+    case 'como-funciona':
+      return buildHowItWorksContent(config, nowIso);
+    case 'que-app-usar-bici-publica':
+      return buildWhichAppContent(config, nowIso);
     default:
       return fallbackContent(config, nowIso);
   }

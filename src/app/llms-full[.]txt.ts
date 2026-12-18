@@ -59,6 +59,7 @@ function buildLlmsFullTxt(): string {
     `- ${siteUrl}${appRoutes.developers()} - API, OpenAPI y descargas CSV`,
     `- ${siteUrl}${appRoutes.methodology()} - Metodología, límites y definiciones`,
     ...(config.features.mcp ? [`- ${siteUrl}${appRoutes.mcp()} - Conector MCP para asistentes`] : []),
+    ...(config.features.wrapped ? [`- ${siteUrl}${appRoutes.wrapped()} - Resumen anual de ${system} ${city}`] : []),
     ...(config.features.biciradarPromo ? [`- ${siteUrl}${appRoutes.biciradar()} - App BiciRadar`] : []),
     `- ${siteUrl}${appRoutes.about()} - Autoría, independencia y alcance`,
     `- ${siteUrl}${appRoutes.prensa()} - Cifras clave, citación y contacto de prensa`,

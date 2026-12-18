@@ -20,6 +20,10 @@ export const SEO_PAGE_SLUGS = [
   'estaciones-con-mas-bicis',
   'informes-mensuales-bizi-zaragoza',
   'redistribucion',
+  'cuantas-estaciones-tiene',
+  'donde-hay-bici',
+  'como-funciona',
+  'que-app-usar-bici-publica',
 ] as const;
 
 export type SeoPageSlug = (typeof SEO_PAGE_SLUGS)[number];
@@ -69,7 +73,7 @@ export const PRIMARY_SEO_PAGE_SLUGS = [
 ] as const satisfies readonly SeoPageSlug[];
 
 export function buildSeoPageConfigs(): Record<SeoPageSlug, SeoPageConfig> {
-  const { cityName: city, systemName: system } = getInstanceConfig();
+  const { cityName: city, systemName: system, brandName: brand } = getInstanceConfig();
   const label = `${system} ${city}`;
   const keywords = (terms: string[]) =>
     terms.flatMap((term) => [term, `${term} ${city.toLowerCase()}`]);
@@ -227,6 +231,66 @@ export function buildSeoPageConfigs(): Record<SeoPageSlug, SeoPageConfig> {
         destination: 'dashboard_redistribucion',
       },
     },
+    'cuantas-estaciones-tiene': {
+      slug: 'cuantas-estaciones-tiene',
+      title: `¿Cuántas estaciones tiene ${label}?`,
+      metadataTitle: `¿Cuántas estaciones tiene ${label}? | Dato actualizado`,
+      description: `Consulta cuántas estaciones tiene ${label}, cuántas bicis y anclajes libres hay ahora y abre el directorio completo.`,
+      keywords: keywords(['cuantas estaciones tiene', 'numero de estaciones', 'estaciones activas', 'bicis publicas']),
+      cadenceLabel: 'Actualización diaria',
+      heroKicker: 'Dato de red',
+      pageRole: 'ENTRY_SEO',
+      primaryCta: {
+        href: appRoutes.statsEstaciones(),
+        label: 'Ver directorio de estaciones',
+        destination: 'seo_or_hub',
+      },
+    },
+    'donde-hay-bici': {
+      slug: 'donde-hay-bici',
+      title: `Dónde hay bici ahora en ${city}`,
+      metadataTitle: `Dónde hay bici en ${city} | Disponibilidad en tiempo real`,
+      description: `Consulta dónde hay bicis y huecos libres en ${label}, encuentra una estación cercana y comprueba su estado antes de ir.`,
+      keywords: keywords(['donde hay bici', 'bicis disponibles', 'estaciones cerca', 'huecos libres']),
+      cadenceLabel: 'Actualización horaria',
+      heroKicker: 'Disponibilidad actual',
+      pageRole: 'ENTRY_SEO',
+      primaryCta: {
+        href: appRoutes.dashboard(),
+        label: 'Abrir el mapa en vivo',
+        destination: 'dashboard_overview',
+      },
+    },
+    'como-funciona': {
+      slug: 'como-funciona',
+      title: `Cómo funciona ${label}`,
+      metadataTitle: `Cómo funciona ${label} | Estaciones, bicis y datos`,
+      description: `Cómo funciona ${label}: estaciones y anclajes, qué mide ${brand} y de dónde salen los datos GBFS.`,
+      keywords: keywords(['como funciona', 'estaciones y anclajes', 'datos abiertos', 'observatorio']),
+      cadenceLabel: 'Actualización semanal',
+      heroKicker: 'Contexto',
+      pageRole: 'ENTRY_SEO',
+      primaryCta: {
+        href: appRoutes.methodology(),
+        label: 'Leer metodología',
+        destination: 'seo_or_hub',
+      },
+    },
+    'que-app-usar-bici-publica': {
+      slug: 'que-app-usar-bici-publica',
+      title: `Qué app usar para ${label}`,
+      metadataTitle: `Qué app usar para bicis públicas en ${city} | Formas de consultar`,
+      description: `Formas de consultar la disponibilidad de ${label}: mapa en vivo, directorio de estaciones, preguntas frecuentes y ${brand}.`,
+      keywords: keywords(['que app usar', 'bicis publicas', 'consultar bicicletas', 'app bicicleta']),
+      cadenceLabel: 'Actualización mensual',
+      heroKicker: 'Formas de consultar',
+      pageRole: 'HUB',
+      primaryCta: {
+        href: appRoutes.dashboard(),
+        label: 'Abrir el mapa en vivo',
+        destination: 'dashboard_overview',
+      },
+    },
   };
 }
 
@@ -237,5 +301,5 @@ export function isSeoPageSlug(value: string): value is SeoPageSlug {
 }
 
 export function getSeoPageConfig(slug: SeoPageSlug): SeoPageConfig {
-  return SEO_PAGE_CONFIGS[slug];
+  return buildSeoPageConfigs()[slug];
 }

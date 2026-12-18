@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -6,7 +6,9 @@ import {
   PRIMARY_SEO_PAGE_SLUGS,
   SEO_PAGE_CONFIGS,
   UTILITY_LANDING_NAV_CONFIG,
+  getSeoPageConfig,
 } from '@/lib/seo-pages';
+import { resetInstanceConfig } from '@/lib/instance-config';
 import { buildSeoHead } from '@/lib/seo-head';
 
 const SEO_DESTINATION_ROLE_MAP = {
@@ -215,11 +217,67 @@ describe('seo navigation contract', () => {
       'src/app/ranking-estaciones-bizi.tsx',
       'src/app/redistribucion.tsx',
       'src/app/informes-mensuales-bizi-zaragoza.tsx',
+      'src/app/cuantas-estaciones-tiene-bizi-zaragoza.tsx',
+      'src/app/donde-hay-bici-zaragoza.tsx',
+      'src/app/como-funciona-bizi-zaragoza.tsx',
     ];
 
     for (const file of aliases) {
       expect(readFileSync(path.join(process.cwd(), file), 'utf8'), file).toContain('statusCode: 308');
     }
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetInstanceConfig();
+  });
+
+  it('defines generic canonical landing configs with configured identity', () => {
+    vi.stubEnv('CITY', 'valencia');
+    vi.stubEnv('BRAND_NAME', 'Observatorio Valencia');
+    resetInstanceConfig();
+    for (const slug of [
+      'cuantas-estaciones-tiene',
+      'donde-hay-bici',
+      'como-funciona',
+      'que-app-usar-bici-publica',
+    ] as const) {
+      const config = getSeoPageConfig(slug);
+      expect(config, slug).toBeDefined();
+      expect(config.slug, slug).toBe(slug);
+      expect(config.title, slug).not.toMatch(/Zaragoza|DatosBizi/);
+      expect(config.description, slug).not.toMatch(/Zaragoza|DatosBizi/);
+      expect(`${config.title} ${config.description}`).toContain('Valencia');
+    }
+  });
+
+  it('ships real components for the generic canonical landings', () => {
+    for (const file of [
+      'src/app/cuantas-estaciones-tiene.tsx',
+      'src/app/donde-hay-bici.tsx',
+      'src/app/como-funciona.tsx',
+      'src/app/que-app-usar-bici-publica.tsx',
+    ]) {
+      const source = readFileSync(path.join(process.cwd(), file), 'utf8');
+      expect(source, file).toContain('SeoLandingPageComponent');
+      expect(source, file).toContain("fetchSeoLandingData");
+    }
+  });
+
+  it('sends the legacy map URL straight to the dashboard with a 308', () => {
+    const mapper = readFileSync(
+      path.join(process.cwd(), 'src/app/mapa-estaciones-bizi-zaragoza.tsx'),
+      'utf8'
+    );
+    const direct = readFileSync(
+      path.join(process.cwd(), 'src/app/estadisticas/mapa.tsx'),
+      'utf8'
+    );
+
+    expect(mapper).toContain('appRoutes.dashboard()');
+    expect(mapper).toContain('statusCode: 308');
+    expect(direct).toContain('appRoutes.dashboard()');
+    expect(direct).toContain('statusCode: 308');
   });
 
   it('keeps the homepage social metadata complete', () => {
@@ -236,7 +294,7 @@ describe('seo navigation contract', () => {
     expect(source).toContain("'@type': 'FAQPage'");
     expect(source).toContain('id="home-faq-title"');
     expect(source).toContain('HOME_FAQ.map((item)');
-    expect(source).toContain("name: SEO_SITE_NAME");
+    expect(source).toContain('name: getBrandName()');
   });
 
   it('keeps legacy aliases canonicalized through explicit public destinations', () => {

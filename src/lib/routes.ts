@@ -1,10 +1,13 @@
 import type { DashboardViewMode } from '@/lib/dashboard-modes';
-import { DEFAULT_SOCIAL_IMAGE_PATH, getBrandName, getCityName, getSiteUrl, getSystemName } from '@/lib/site';
+import { getInstanceConfig, type InstanceConfig } from '@/lib/instance-config';
+import { getDefaultSocialImagePath, getSiteUrl } from '@/lib/site';
 
 export const CITY_SEGMENTS = ['zaragoza', 'madrid', 'barcelona'] as const;
 
 type QueryValue = string | number | boolean | null | undefined;
 type SitemapChangeFrequency = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
+
+export type StaticRouteFeature = 'wrapped' | 'mcp' | 'biciradarPromo';
 
 type StaticRouteEntry = {
   id: string;
@@ -14,6 +17,8 @@ type StaticRouteEntry = {
     changeFrequency: SitemapChangeFrequency;
     priority: number;
   };
+  /** Feature flag required for the route to be indexed and linked. */
+  feature?: StaticRouteFeature;
 };
 
 type RedirectEntry = {
@@ -79,10 +84,10 @@ export const appRoutes = {
   avisoLegal: () => '/aviso-legal',
   faq: () => '/preguntas-frecuentes',
   feed: () => '/feed.xml',
-  cuantasEstaciones: () => '/cuantas-estaciones-tiene-bizi-zaragoza',
-  dondeHayBici: () => '/donde-hay-bici-zaragoza',
+  cuantasEstaciones: () => '/cuantas-estaciones-tiene',
+  dondeHayBici: () => '/donde-hay-bici',
   queAppBiciPublica: () => '/que-app-usar-bici-publica',
-  comoFuncionaBizi: () => '/como-funciona-bizi-zaragoza',
+  comoFuncionaBizi: () => '/como-funciona',
   biciradar: () => '/biciradar',
   wrapped: () => '/wrapped',
   planner: () => '/planificar',
@@ -246,209 +251,218 @@ export const DASHBOARD_ROUTE_CONFIG = {
   },
 } as const;
 
-export const INDEXABLE_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
-  {
-    id: 'home',
-    href: appRoutes.home(),
-    label: 'Inicio',
-    sitemap: {
-      changeFrequency: 'hourly',
-      priority: 1,
+export function getIndexablePublicRouteRegistry(
+  config: InstanceConfig = getInstanceConfig()
+): StaticRouteEntry[] {
+  const entries: StaticRouteEntry[] = [
+    {
+      id: 'home',
+      href: appRoutes.home(),
+      label: 'Inicio',
+      sitemap: {
+        changeFrequency: 'hourly',
+        priority: 1,
+      },
     },
-  },
-  {
-    id: 'dashboard',
-    href: appRoutes.dashboard(),
-    label: 'Rendimiento de red',
-    sitemap: {
-      changeFrequency: 'hourly',
-      priority: 0.9,
+    {
+      id: 'dashboard',
+      href: appRoutes.dashboard(),
+      label: 'Rendimiento de red',
+      sitemap: {
+        changeFrequency: 'hourly',
+        priority: 0.9,
+      },
     },
-  },
-  {
-    id: 'about',
-    href: appRoutes.about(),
-    label: `Sobre ${getBrandName()}`,
-    sitemap: {
-      changeFrequency: 'monthly',
-      priority: 0.5,
+    {
+      id: 'about',
+      href: appRoutes.about(),
+      label: `Sobre ${config.brandName}`,
+      sitemap: {
+        changeFrequency: 'monthly',
+        priority: 0.5,
+      },
     },
-  },
-  {
-    id: 'prensa',
-    href: appRoutes.prensa(),
-    label: 'Prensa',
-    sitemap: {
-      changeFrequency: 'monthly',
-      priority: 0.55,
+    {
+      id: 'prensa',
+      href: appRoutes.prensa(),
+      label: 'Prensa',
+      sitemap: {
+        changeFrequency: 'monthly',
+        priority: 0.55,
+      },
     },
-  },
-  {
-    id: 'contacto',
-    href: appRoutes.contacto(),
-    label: 'Contacto',
-    sitemap: {
-      changeFrequency: 'yearly',
-      priority: 0.4,
+    {
+      id: 'contacto',
+      href: appRoutes.contacto(),
+      label: 'Contacto',
+      sitemap: {
+        changeFrequency: 'yearly',
+        priority: 0.4,
+      },
     },
-  },
-  {
-    id: 'faq',
-    href: appRoutes.faq(),
-    label: 'Preguntas frecuentes',
-    sitemap: {
-      changeFrequency: 'weekly',
-      priority: 0.7,
+    {
+      id: 'faq',
+      href: appRoutes.faq(),
+      label: 'Preguntas frecuentes',
+      sitemap: {
+        changeFrequency: 'weekly',
+        priority: 0.7,
+      },
     },
-  },
-  {
-    id: 'cuantas-estaciones',
-    href: appRoutes.cuantasEstaciones(),
-    label: `Cuántas estaciones tiene ${getSystemName()} ${getCityName()}`,
-    sitemap: {
-      changeFrequency: 'weekly',
-      priority: 0.75,
+    {
+      id: 'cuantas-estaciones',
+      href: appRoutes.cuantasEstaciones(),
+      label: `Cuántas estaciones tiene ${config.systemName} ${config.cityName}`,
+      sitemap: {
+        changeFrequency: 'weekly',
+        priority: 0.75,
+      },
     },
-  },
-  {
-    id: 'donde-hay-bici',
-    href: appRoutes.dondeHayBici(),
-    label: `Dónde hay bici en ${getCityName()}`,
-    sitemap: {
-      changeFrequency: 'daily',
-      priority: 0.8,
+    {
+      id: 'donde-hay-bici',
+      href: appRoutes.dondeHayBici(),
+      label: `Dónde hay bici en ${config.cityName}`,
+      sitemap: {
+        changeFrequency: 'daily',
+        priority: 0.8,
+      },
     },
-  },
-  {
-    id: 'que-app-bici-publica',
-    href: appRoutes.queAppBiciPublica(),
-    label: 'Qué app usar para bicis públicas',
-    sitemap: {
-      changeFrequency: 'monthly',
-      priority: 0.7,
+    {
+      id: 'que-app-bici-publica',
+      href: appRoutes.queAppBiciPublica(),
+      label: 'Qué app usar para bicis públicas',
+      sitemap: {
+        changeFrequency: 'monthly',
+        priority: 0.7,
+      },
     },
-  },
-  {
-    id: 'como-funciona-bizi',
-    href: appRoutes.comoFuncionaBizi(),
-    label: `Cómo funciona ${getSystemName()} ${getCityName()}`,
-    sitemap: {
-      changeFrequency: 'monthly',
-      priority: 0.65,
+    {
+      id: 'como-funciona-bizi',
+      href: appRoutes.comoFuncionaBizi(),
+      label: `Cómo funciona ${config.systemName} ${config.cityName}`,
+      sitemap: {
+        changeFrequency: 'monthly',
+        priority: 0.65,
+      },
     },
-  },
-  {
-    id: 'biciradar',
-    href: appRoutes.biciradar(),
-    label: 'Bici Radar',
-    sitemap: {
-      changeFrequency: 'weekly',
-      priority: 0.76,
+    {
+      id: 'biciradar',
+      href: appRoutes.biciradar(),
+      label: 'Bici Radar',
+      feature: 'biciradarPromo',
+      sitemap: {
+        changeFrequency: 'weekly',
+        priority: 0.76,
+      },
     },
-  },
-  {
-    id: 'planner',
-    href: appRoutes.planner(),
-    label: 'Planificar trayecto',
-    sitemap: {
-      changeFrequency: 'weekly',
-      priority: 0.7,
+    {
+      id: 'planner',
+      href: appRoutes.planner(),
+      label: 'Planificar trayecto',
+      sitemap: {
+        changeFrequency: 'weekly',
+        priority: 0.7,
+      },
     },
-  },
-  {
-    id: 'developers',
-    href: appRoutes.developers(),
-    label: 'API',
-    sitemap: {
-      changeFrequency: 'weekly',
-      priority: 0.72,
+    {
+      id: 'developers',
+      href: appRoutes.developers(),
+      label: 'API',
+      sitemap: {
+        changeFrequency: 'weekly',
+        priority: 0.72,
+      },
     },
-  },
-  {
-    id: 'mcp',
-    href: appRoutes.mcp(),
-    label: 'Conectar con IA',
-    sitemap: {
-      changeFrequency: 'monthly',
-      priority: 0.6,
+    {
+      id: 'mcp',
+      href: appRoutes.mcp(),
+      label: 'Conectar con IA',
+      feature: 'mcp',
+      sitemap: {
+        changeFrequency: 'monthly',
+        priority: 0.6,
+      },
     },
-  },
-  {
-    id: 'stats-hub',
-    href: '/estadisticas',
-    label: 'Estadísticas',
-    sitemap: { changeFrequency: 'daily', priority: 0.85 },
-  },
-  {
-    id: 'stats-estaciones',
-    href: '/estadisticas/estaciones',
-    label: 'Estaciones',
-    sitemap: { changeFrequency: 'daily', priority: 0.80 },
-  },
-  {
-    id: 'stats-barrios',
-    href: '/estadisticas/barrios',
-    label: 'Barrios',
-    sitemap: { changeFrequency: 'daily', priority: 0.78 },
-  },
-  {
-    id: 'stats-horarios',
-    href: '/estadisticas/horarios',
-    label: 'Horarios',
-    sitemap: { changeFrequency: 'daily', priority: 0.76 },
-  },
-  {
-    id: 'stats-viajes',
-    href: '/estadisticas/viajes',
-    label: 'Viajes',
-    sitemap: { changeFrequency: 'daily', priority: 0.76 },
-  },
-  {
-    id: 'stats-redistribucion',
-    href: '/estadisticas/redistribucion',
-    label: 'Redistribución',
-    sitemap: { changeFrequency: 'daily', priority: 0.74 },
-  },
-  {
-    id: 'stats-evolucion',
-    href: appRoutes.statsEvolucion(),
-    label: 'Evolución de la red',
-    sitemap: { changeFrequency: 'weekly', priority: 0.82 },
-  },
-  {
-    id: 'wrapped',
-    href: appRoutes.wrapped(),
-    label: 'Bizi Wrapped 2026',
-    sitemap: { changeFrequency: 'weekly', priority: 0.8 },
-  },
-  {
-    id: 'methodology',
-    href: appRoutes.methodology(),
-    label: 'Metodología',
-    sitemap: {
-      changeFrequency: 'weekly',
-      priority: 0.64,
+    {
+      id: 'stats-hub',
+      href: '/estadisticas',
+      label: 'Estadísticas',
+      sitemap: { changeFrequency: 'daily', priority: 0.85 },
     },
-  },
-  {
-    id: 'reports',
-    href: appRoutes.reports(),
-    label: 'Informes',
-    sitemap: {
-      changeFrequency: 'daily',
-      priority: 0.82,
+    {
+      id: 'stats-estaciones',
+      href: '/estadisticas/estaciones',
+      label: 'Estaciones',
+      sitemap: { changeFrequency: 'daily', priority: 0.80 },
     },
-  },
-  {
-    id: 'status',
-    href: appRoutes.status(),
-    label: 'Estado',
-    sitemap: {
-      changeFrequency: 'hourly',
-      priority: 0.68,
+    {
+      id: 'stats-barrios',
+      href: '/estadisticas/barrios',
+      label: 'Barrios',
+      sitemap: { changeFrequency: 'daily', priority: 0.78 },
     },
-  },
-];
+    {
+      id: 'stats-horarios',
+      href: '/estadisticas/horarios',
+      label: 'Horarios',
+      sitemap: { changeFrequency: 'daily', priority: 0.76 },
+    },
+    {
+      id: 'stats-viajes',
+      href: '/estadisticas/viajes',
+      label: 'Viajes',
+      sitemap: { changeFrequency: 'daily', priority: 0.76 },
+    },
+    {
+      id: 'stats-redistribucion',
+      href: '/estadisticas/redistribucion',
+      label: 'Redistribución',
+      sitemap: { changeFrequency: 'daily', priority: 0.74 },
+    },
+    {
+      id: 'stats-evolucion',
+      href: appRoutes.statsEvolucion(),
+      label: 'Evolución de la red',
+      sitemap: { changeFrequency: 'weekly', priority: 0.82 },
+    },
+    {
+      id: 'wrapped',
+      href: appRoutes.wrapped(),
+      label: `${config.brandName} Wrapped ${config.wrappedYear}`,
+      feature: 'wrapped',
+      sitemap: { changeFrequency: 'weekly', priority: 0.8 },
+    },
+    {
+      id: 'methodology',
+      href: appRoutes.methodology(),
+      label: 'Metodología',
+      sitemap: {
+        changeFrequency: 'weekly',
+        priority: 0.64,
+      },
+    },
+    {
+      id: 'reports',
+      href: appRoutes.reports(),
+      label: 'Informes',
+      sitemap: {
+        changeFrequency: 'daily',
+        priority: 0.82,
+      },
+    },
+    {
+      id: 'status',
+      href: appRoutes.status(),
+      label: 'Estado',
+      sitemap: {
+        changeFrequency: 'hourly',
+        priority: 0.68,
+      },
+    },
+  ];
+
+  return entries.filter((entry) => !entry.feature || config.features[entry.feature]);
+}
 
 export const TOOL_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
   {
@@ -534,12 +548,17 @@ export const TOOL_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
   },
 ];
 
-export const STATIC_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [
-  ...INDEXABLE_PUBLIC_ROUTE_REGISTRY,
-  ...TOOL_PUBLIC_ROUTE_REGISTRY,
-];
+export function getStaticPublicRouteRegistry(
+  config: InstanceConfig = getInstanceConfig()
+): StaticRouteEntry[] {
+  return [
+    ...getIndexablePublicRouteRegistry(config),
+    ...TOOL_PUBLIC_ROUTE_REGISTRY,
+  ];
+}
 
-const EXACT_REDIRECT_ENTRIES: RedirectEntry[] = [
+function buildExactRedirectEntries(): RedirectEntry[] {
+  return [
   {
     source: appRoutes.beta(),
     destination: appRoutes.biciradar(),
@@ -568,12 +587,15 @@ const EXACT_REDIRECT_ENTRIES: RedirectEntry[] = [
     source: appRoutes.helpAlias(),
     destination: appRoutes.methodology(),
   },
+  { source: '/cuantas-estaciones-tiene-bizi-zaragoza', destination: appRoutes.cuantasEstaciones() },
+  { source: '/donde-hay-bici-zaragoza', destination: appRoutes.dondeHayBici() },
+  { source: '/como-funciona-bizi-zaragoza', destination: appRoutes.comoFuncionaBizi() },
   { source: '/estaciones-mas-usadas-zaragoza', destination: '/estadisticas/estaciones' },
   { source: '/ranking-estaciones-bizi', destination: '/estadisticas/estaciones' },
   { source: '/estaciones-con-mas-bicis', destination: '/estadisticas/estaciones' },
   { source: '/uso-bizi-por-estacion', destination: '/estadisticas/estaciones' },
   { source: '/barrios-bizi-zaragoza', destination: '/estadisticas/barrios' },
-  { source: '/mapa-estaciones-bizi-zaragoza', destination: '/estadisticas/mapa' },
+  { source: '/mapa-estaciones-bizi-zaragoza', destination: appRoutes.dashboard() },
   { source: '/uso-bizi-por-hora', destination: '/estadisticas/horarios' },
   { source: '/viajes-por-dia-zaragoza', destination: '/estadisticas/viajes' },
   { source: '/viajes-por-mes-zaragoza', destination: '/estadisticas/viajes' },
@@ -581,8 +603,8 @@ const EXACT_REDIRECT_ENTRIES: RedirectEntry[] = [
   // Legacy URLs still present in Google's historical crawl data.
   { source: '/explorar-Explorar', destination: '/estadisticas' },
   { source: '/redistribucion-bizi-zaragoza', destination: '/estadisticas/redistribucion' },
-  { source: '/opengraph-image', destination: DEFAULT_SOCIAL_IMAGE_PATH },
-  { source: '/twitter-image', destination: DEFAULT_SOCIAL_IMAGE_PATH },
+  { source: '/opengraph-image', destination: getDefaultSocialImagePath() },
+  { source: '/twitter-image', destination: getDefaultSocialImagePath() },
   { source: '/$', destination: '/' },
   { source: '/barrios/actur-arrabal', destination: '/estadisticas/barrios/actur-rey-fernando' },
   ...CITY_SEGMENTS.flatMap((city) => [
@@ -627,16 +649,16 @@ const EXACT_REDIRECT_ENTRIES: RedirectEntry[] = [
       destination: appRoutes.dashboardStations(),
     },
   ]),
-];
-
-const EXACT_REDIRECT_MAP = new Map(EXACT_REDIRECT_ENTRIES.map((entry) => [entry.source, entry.destination]));
+  ];
+}
 
 export function getExactRedirectEntries(): RedirectEntry[] {
-  return EXACT_REDIRECT_ENTRIES;
+  return buildExactRedirectEntries();
 }
 
 export function resolveRedirectTarget(pathname: string): string | null {
-  const directTarget = EXACT_REDIRECT_MAP.get(pathname);
+  const entries = getExactRedirectEntries();
+  const directTarget = entries.find((entry) => entry.source === pathname)?.destination;
 
   if (directTarget) {
     return directTarget;
@@ -650,7 +672,7 @@ export function resolveRedirectTarget(pathname: string): string | null {
   }
 
   const strippedPath = segments.length === 1 ? appRoutes.dashboard() : `/${segments.slice(1).join('/')}`;
-  return EXACT_REDIRECT_MAP.get(strippedPath) ?? strippedPath;
+  return entries.find((entry) => entry.source === strippedPath)?.destination ?? strippedPath;
 }
 
 export function toAbsoluteRouteUrl(pathname: string): string {

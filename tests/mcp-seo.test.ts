@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ROBOTS } from '@/lib/seo-head';
-import { appRoutes, INDEXABLE_PUBLIC_ROUTE_REGISTRY } from '@/lib/routes';
+import { appRoutes, getIndexablePublicRouteRegistry } from '@/lib/routes';
 import { Route } from '@/app/mcp';
 import { resetInstanceConfig } from '@/lib/instance-config';
 
@@ -11,7 +11,7 @@ describe('/mcp SEO', () => {
     resetInstanceConfig();
     const head = await Route.options.head?.({} as never);
 
-    expect(INDEXABLE_PUBLIC_ROUTE_REGISTRY).toContainEqual(expect.objectContaining({
+    expect(getIndexablePublicRouteRegistry()).toContainEqual(expect.objectContaining({
       id: 'mcp',
       href: appRoutes.mcp(),
     }));

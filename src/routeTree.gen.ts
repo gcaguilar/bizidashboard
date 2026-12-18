@@ -15,12 +15,15 @@ import { Route as AboutRouteImport } from './app/about'
 import { Route as AvisoLegalRouteImport } from './app/aviso-legal'
 import { Route as BarriosBiziZaragozaRouteImport } from './app/barrios-bizi-zaragoza'
 import { Route as BiciradarRouteImport } from './app/biciradar'
+import { Route as ComoFuncionaRouteImport } from './app/como-funciona'
 import { Route as ComoFuncionaBiziZaragozaRouteImport } from './app/como-funciona-bizi-zaragoza'
 import { Route as CompararRouteImport } from './app/comparar'
 import { Route as ContactoRouteImport } from './app/contacto'
+import { Route as CuantasEstacionesTieneRouteImport } from './app/cuantas-estaciones-tiene'
 import { Route as CuantasEstacionesTieneBiziZaragozaRouteImport } from './app/cuantas-estaciones-tiene-bizi-zaragoza'
 import { Route as DashboardRouteRouteImport } from './app/dashboard/route'
 import { Route as DevelopersRouteImport } from './app/developers'
+import { Route as DondeHayBiciRouteImport } from './app/donde-hay-bici'
 import { Route as DondeHayBiciZaragozaRouteImport } from './app/donde-hay-bici-zaragoza'
 import { Route as EstacionesConMasBicisRouteImport } from './app/estaciones-con-mas-bicis'
 import { Route as EstacionesMasUsadasZaragozaRouteImport } from './app/estaciones-mas-usadas-zaragoza'
@@ -151,6 +154,11 @@ const BiciradarRoute = BiciradarRouteImport.update({
   path: '/biciradar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComoFuncionaRoute = ComoFuncionaRouteImport.update({
+  id: '/como-funciona',
+  path: '/como-funciona',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ComoFuncionaBiziZaragozaRoute =
   ComoFuncionaBiziZaragozaRouteImport.update({
     id: '/como-funciona-bizi-zaragoza',
@@ -167,6 +175,11 @@ const ContactoRoute = ContactoRouteImport.update({
   path: '/contacto',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CuantasEstacionesTieneRoute = CuantasEstacionesTieneRouteImport.update({
+  id: '/cuantas-estaciones-tiene',
+  path: '/cuantas-estaciones-tiene',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CuantasEstacionesTieneBiziZaragozaRoute =
   CuantasEstacionesTieneBiziZaragozaRouteImport.update({
     id: '/cuantas-estaciones-tiene-bizi-zaragoza',
@@ -181,6 +194,11 @@ const DashboardRouteRoute = DashboardRouteRouteImport.update({
 const DevelopersRoute = DevelopersRouteImport.update({
   id: '/developers',
   path: '/developers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DondeHayBiciRoute = DondeHayBiciRouteImport.update({
+  id: '/donde-hay-bici',
+  path: '/donde-hay-bici',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DondeHayBiciZaragozaRoute = DondeHayBiciZaragozaRouteImport.update({
@@ -707,11 +725,14 @@ export interface FileRoutesByFullPath {
   '/aviso-legal': typeof AvisoLegalRoute
   '/barrios-bizi-zaragoza': typeof BarriosBiziZaragozaRoute
   '/biciradar': typeof BiciradarRoute
+  '/como-funciona': typeof ComoFuncionaRoute
   '/como-funciona-bizi-zaragoza': typeof ComoFuncionaBiziZaragozaRoute
   '/comparar': typeof CompararRoute
   '/contacto': typeof ContactoRoute
+  '/cuantas-estaciones-tiene': typeof CuantasEstacionesTieneRoute
   '/cuantas-estaciones-tiene-bizi-zaragoza': typeof CuantasEstacionesTieneBiziZaragozaRoute
   '/developers': typeof DevelopersRoute
+  '/donde-hay-bici': typeof DondeHayBiciRoute
   '/donde-hay-bici-zaragoza': typeof DondeHayBiciZaragozaRoute
   '/estaciones-con-mas-bicis': typeof EstacionesConMasBicisRoute
   '/estaciones-mas-usadas-zaragoza': typeof EstacionesMasUsadasZaragozaRoute
@@ -818,11 +839,14 @@ export interface FileRoutesByTo {
   '/aviso-legal': typeof AvisoLegalRoute
   '/barrios-bizi-zaragoza': typeof BarriosBiziZaragozaRoute
   '/biciradar': typeof BiciradarRoute
+  '/como-funciona': typeof ComoFuncionaRoute
   '/como-funciona-bizi-zaragoza': typeof ComoFuncionaBiziZaragozaRoute
   '/comparar': typeof CompararRoute
   '/contacto': typeof ContactoRoute
+  '/cuantas-estaciones-tiene': typeof CuantasEstacionesTieneRoute
   '/cuantas-estaciones-tiene-bizi-zaragoza': typeof CuantasEstacionesTieneBiziZaragozaRoute
   '/developers': typeof DevelopersRoute
+  '/donde-hay-bici': typeof DondeHayBiciRoute
   '/donde-hay-bici-zaragoza': typeof DondeHayBiciZaragozaRoute
   '/estaciones-con-mas-bicis': typeof EstacionesConMasBicisRoute
   '/estaciones-mas-usadas-zaragoza': typeof EstacionesMasUsadasZaragozaRoute
@@ -929,11 +953,14 @@ export interface FileRoutesById {
   '/aviso-legal': typeof AvisoLegalRoute
   '/barrios-bizi-zaragoza': typeof BarriosBiziZaragozaRoute
   '/biciradar': typeof BiciradarRoute
+  '/como-funciona': typeof ComoFuncionaRoute
   '/como-funciona-bizi-zaragoza': typeof ComoFuncionaBiziZaragozaRoute
   '/comparar': typeof CompararRoute
   '/contacto': typeof ContactoRoute
+  '/cuantas-estaciones-tiene': typeof CuantasEstacionesTieneRoute
   '/cuantas-estaciones-tiene-bizi-zaragoza': typeof CuantasEstacionesTieneBiziZaragozaRoute
   '/developers': typeof DevelopersRoute
+  '/donde-hay-bici': typeof DondeHayBiciRoute
   '/donde-hay-bici-zaragoza': typeof DondeHayBiciZaragozaRoute
   '/estaciones-con-mas-bicis': typeof EstacionesConMasBicisRoute
   '/estaciones-mas-usadas-zaragoza': typeof EstacionesMasUsadasZaragozaRoute
@@ -1044,11 +1071,14 @@ export interface FileRouteTypes {
     | '/aviso-legal'
     | '/barrios-bizi-zaragoza'
     | '/biciradar'
+    | '/como-funciona'
     | '/como-funciona-bizi-zaragoza'
     | '/comparar'
     | '/contacto'
+    | '/cuantas-estaciones-tiene'
     | '/cuantas-estaciones-tiene-bizi-zaragoza'
     | '/developers'
+    | '/donde-hay-bici'
     | '/donde-hay-bici-zaragoza'
     | '/estaciones-con-mas-bicis'
     | '/estaciones-mas-usadas-zaragoza'
@@ -1155,11 +1185,14 @@ export interface FileRouteTypes {
     | '/aviso-legal'
     | '/barrios-bizi-zaragoza'
     | '/biciradar'
+    | '/como-funciona'
     | '/como-funciona-bizi-zaragoza'
     | '/comparar'
     | '/contacto'
+    | '/cuantas-estaciones-tiene'
     | '/cuantas-estaciones-tiene-bizi-zaragoza'
     | '/developers'
+    | '/donde-hay-bici'
     | '/donde-hay-bici-zaragoza'
     | '/estaciones-con-mas-bicis'
     | '/estaciones-mas-usadas-zaragoza'
@@ -1265,11 +1298,14 @@ export interface FileRouteTypes {
     | '/aviso-legal'
     | '/barrios-bizi-zaragoza'
     | '/biciradar'
+    | '/como-funciona'
     | '/como-funciona-bizi-zaragoza'
     | '/comparar'
     | '/contacto'
+    | '/cuantas-estaciones-tiene'
     | '/cuantas-estaciones-tiene-bizi-zaragoza'
     | '/developers'
+    | '/donde-hay-bici'
     | '/donde-hay-bici-zaragoza'
     | '/estaciones-con-mas-bicis'
     | '/estaciones-mas-usadas-zaragoza'
@@ -1379,11 +1415,14 @@ export interface RootRouteChildren {
   AvisoLegalRoute: typeof AvisoLegalRoute
   BarriosBiziZaragozaRoute: typeof BarriosBiziZaragozaRoute
   BiciradarRoute: typeof BiciradarRoute
+  ComoFuncionaRoute: typeof ComoFuncionaRoute
   ComoFuncionaBiziZaragozaRoute: typeof ComoFuncionaBiziZaragozaRoute
   CompararRoute: typeof CompararRoute
   ContactoRoute: typeof ContactoRoute
+  CuantasEstacionesTieneRoute: typeof CuantasEstacionesTieneRoute
   CuantasEstacionesTieneBiziZaragozaRoute: typeof CuantasEstacionesTieneBiziZaragozaRoute
   DevelopersRoute: typeof DevelopersRoute
+  DondeHayBiciRoute: typeof DondeHayBiciRoute
   DondeHayBiciZaragozaRoute: typeof DondeHayBiciZaragozaRoute
   EstacionesConMasBicisRoute: typeof EstacionesConMasBicisRoute
   EstacionesMasUsadasZaragozaRoute: typeof EstacionesMasUsadasZaragozaRoute
@@ -1501,6 +1540,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BiciradarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/como-funciona': {
+      id: '/como-funciona'
+      path: '/como-funciona'
+      fullPath: '/como-funciona'
+      preLoaderRoute: typeof ComoFuncionaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/como-funciona-bizi-zaragoza': {
       id: '/como-funciona-bizi-zaragoza'
       path: '/como-funciona-bizi-zaragoza'
@@ -1522,6 +1568,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cuantas-estaciones-tiene': {
+      id: '/cuantas-estaciones-tiene'
+      path: '/cuantas-estaciones-tiene'
+      fullPath: '/cuantas-estaciones-tiene'
+      preLoaderRoute: typeof CuantasEstacionesTieneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/cuantas-estaciones-tiene-bizi-zaragoza': {
       id: '/cuantas-estaciones-tiene-bizi-zaragoza'
       path: '/cuantas-estaciones-tiene-bizi-zaragoza'
@@ -1541,6 +1594,13 @@ declare module '@tanstack/react-router' {
       path: '/developers'
       fullPath: '/developers'
       preLoaderRoute: typeof DevelopersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/donde-hay-bici': {
+      id: '/donde-hay-bici'
+      path: '/donde-hay-bici'
+      fullPath: '/donde-hay-bici'
+      preLoaderRoute: typeof DondeHayBiciRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/donde-hay-bici-zaragoza': {
@@ -2356,12 +2416,15 @@ const rootRouteChildren: RootRouteChildren = {
   AvisoLegalRoute: AvisoLegalRoute,
   BarriosBiziZaragozaRoute: BarriosBiziZaragozaRoute,
   BiciradarRoute: BiciradarRoute,
+  ComoFuncionaRoute: ComoFuncionaRoute,
   ComoFuncionaBiziZaragozaRoute: ComoFuncionaBiziZaragozaRoute,
   CompararRoute: CompararRoute,
   ContactoRoute: ContactoRoute,
+  CuantasEstacionesTieneRoute: CuantasEstacionesTieneRoute,
   CuantasEstacionesTieneBiziZaragozaRoute:
     CuantasEstacionesTieneBiziZaragozaRoute,
   DevelopersRoute: DevelopersRoute,
+  DondeHayBiciRoute: DondeHayBiciRoute,
   DondeHayBiciZaragozaRoute: DondeHayBiciZaragozaRoute,
   EstacionesConMasBicisRoute: EstacionesConMasBicisRoute,
   EstacionesMasUsadasZaragozaRoute: EstacionesMasUsadasZaragozaRoute,

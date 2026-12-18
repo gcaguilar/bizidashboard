@@ -15,6 +15,6 @@ export const Route = createFileRoute('/estadisticas/mapa')({
     }
   },
   loader: () => {
-    throw redirect({ to: appRoutes.dashboard(), replace: true })
+    throw redirect({ to: appRoutes.dashboard(), replace: true, statusCode: 308 })
   },
 })

@@ -1,4 +1,12 @@
 import { getCityCatalogEntry } from './city-catalog';
+import {
+  assertTimezone,
+  readBoolean,
+  readInteger,
+  readNumber,
+  readString,
+  type EnvRecord,
+} from './env-reader';
 
 export type InstanceMapStyleConfig = {
   styleUrlDark?: string;
@@ -66,6 +74,7 @@ export type InstanceConfig = {
   brandName: string;
   siteUrl: string;
   timezone: string;
+  wrappedYear: number;
   gbfsDiscoveryUrl: string;
   map: InstanceMapConfig;
   districts: DistrictsConfig;
@@ -75,13 +84,30 @@ export type InstanceConfig = {
   ogImagePath: string;
 };
 
-export type PublicInstanceConfig = InstanceConfig;
+/**
+ * Client-safe subset of the instance config. Server-only fields
+ * (`gbfsDiscoveryUrl`, `serviceCalendar`) are excluded on purpose so future
+ * fields are not leaked to the browser by default.
+ */
+export type PublicInstanceConfig = Pick<
+  InstanceConfig,
+  | 'id'
+  | 'cityName'
+  | 'systemName'
+  | 'brandName'
+  | 'siteUrl'
+  | 'timezone'
+  | 'wrappedYear'
+  | 'map'
+  | 'districts'
+  | 'features'
+  | 'links'
+  | 'ogImagePath'
+>;
 
-type Env = Readonly<Record<string, string | undefined>>;
+type Env = EnvRecord;
 
 const SCHEMA_NAME_PATTERN = /^[a-z][a-z0-9_]{0,62}$/;
-const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
-const FALSE_VALUES = new Set(['0', 'false', 'no', 'off', '']);
 const DEFAULT_CITY = 'zaragoza';
 const DEFAULT_SYSTEM_NAME = 'bici pública';
 const DEFAULT_BRAND_NAME = 'BiciDashboard';
@@ -103,51 +129,15 @@ const DEFAULT_ES_HOLIDAYS: readonly FixedServiceHoliday[] = [
   { month: 12, day: 25, label: 'Navidad' },
 ];
 
-function readString(env: Env, key: string): string | undefined {
-  const value = env[key]?.trim();
-  return value ? value : undefined;
-}
-
-function readBoolean(env: Env, key: string, fallback: boolean): boolean {
-  const raw = env[key];
-  if (raw === undefined) {
-    return fallback;
-  }
-  const value = raw.trim().toLowerCase();
-  if (value === '') {
-    return fallback;
-  }
-  if (TRUE_VALUES.has(value)) {
-    return true;
-  }
-  if (FALSE_VALUES.has(value)) {
-    return false;
-  }
-  throw new Error(`${key} must be a boolean (1/0, true/false, yes/no, on/off)`);
-}
-
-function parseNumber(
-  env: Env,
-  key: string,
-  fallback: number,
-  options: { min: number; max: number }
-): number {
-  const raw = readString(env, key);
-  if (!raw) {
-    return fallback;
-  }
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < options.min || value > options.max) {
-    throw new Error(`${key} must be a number between ${options.min} and ${options.max}`);
-  }
-  return value;
-}
-
-function assertTimezone(timezone: string, name = 'TIMEZONE'): void {
+function assertHttpUrl(value: string, name: string): void {
+  let parsed: URL;
   try {
-    new Intl.DateTimeFormat('en-GB', { timeZone: timezone }).format(new Date());
+    parsed = new URL(value);
   } catch {
-    throw new Error(`${name} is not a valid IANA timezone: ${timezone}`);
+    throw new Error(`${name} must be a valid http(s) URL: ${value}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`${name} must be a valid http(s) URL: ${value}`);
   }
 }
 
@@ -250,6 +240,11 @@ export function parseInstanceConfig(env: Env = process.env): InstanceConfig {
   }
 
   const catalogEntry = getCityCatalogEntry(id);
+  const explicitGbfsKey = readString(env, 'GBFS_URL')
+    ? 'GBFS_URL'
+    : readString(env, 'GBFS_DISCOVERY_URL')
+      ? 'GBFS_DISCOVERY_URL'
+      : null;
   const gbfsDiscoveryUrl =
     readString(env, 'GBFS_URL') ??
     readString(env, 'GBFS_DISCOVERY_URL') ??
@@ -260,23 +255,24 @@ export function parseInstanceConfig(env: Env = process.env): InstanceConfig {
       `GBFS_URL or GBFS_DISCOVERY_URL is required for city "${id}" because it is not in the city catalog.`
     );
   }
+  assertHttpUrl(gbfsDiscoveryUrl, explicitGbfsKey ?? 'GBFS_URL');
 
   const timezone = readString(env, 'TIMEZONE') ?? catalogEntry?.timezone ?? DEFAULT_TIMEZONE;
   assertTimezone(timezone);
 
-  const latitude = parseNumber(
+  const latitude = readNumber(
     env,
     'MAP_CENTER_LAT',
     catalogEntry?.defaultLatitude ?? DEFAULT_FALLBACK_LATITUDE,
     { min: -90, max: 90 }
   );
-  const longitude = parseNumber(
+  const longitude = readNumber(
     env,
     'MAP_CENTER_LNG',
     catalogEntry?.defaultLongitude ?? DEFAULT_FALLBACK_LONGITUDE,
     { min: -180, max: 180 }
   );
-  const zoom = parseNumber(env, 'MAP_ZOOM', DEFAULT_ZOOM, { min: 0, max: 22 });
+  const zoom = readNumber(env, 'MAP_ZOOM', DEFAULT_ZOOM, { min: 0, max: 22 });
 
   const mapStyle: InstanceMapStyleConfig = {
     ...(readString(env, 'MAP_STYLE_URL_DARK') || env.VITE_MAP_STYLE_URL_DARK?.trim()
@@ -311,15 +307,23 @@ export function parseInstanceConfig(env: Env = process.env): InstanceConfig {
   const districtsUrl = hasExplicitDistrictsUrl ? explicitDistrictsUrl : defaultDistrictsUrl;
   let districts: DistrictsConfig = null;
   if (districtsUrl) {
-    if (districtsUrl.includes('..') || /^[a-z]+:\/\//iu.test(districtsUrl)) {
-      throw new Error('DISTRICTS_GEOJSON_URL must be a public path served by this app, not an external or parent-relative URL');
+    if (
+      !districtsUrl.startsWith('/') ||
+      districtsUrl.startsWith('//') ||
+      districtsUrl.includes('..') ||
+      districtsUrl.includes('\\') ||
+      /^[a-z][a-z0-9+.-]*:/iu.test(districtsUrl)
+    ) {
+      throw new Error(
+        'DISTRICTS_GEOJSON_URL must be a root-relative public path served by this app, not an external, protocol-relative or parent-relative URL'
+      );
     }
     const nameProperty = readString(env, 'DISTRICTS_NAME_PROPERTY') ?? 'distrito';
     if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(nameProperty)) {
       throw new Error('DISTRICTS_NAME_PROPERTY must be a valid GeoJSON property name');
     }
     districts = {
-      geojsonUrl: districtsUrl.startsWith('/') ? districtsUrl : `/${districtsUrl}`,
+      geojsonUrl: districtsUrl,
       nameProperty,
     };
   }
@@ -354,6 +358,11 @@ export function parseInstanceConfig(env: Env = process.env): InstanceConfig {
     readString(env, 'VITE_APP_URL') ??
     'http://localhost:3000';
 
+  const wrappedYear = readInteger(env, 'WRAPPED_YEAR', new Date().getFullYear(), {
+    min: 2000,
+    max: 2100,
+  });
+
   return {
     id,
     cityName: readString(env, 'CITY_NAME') ?? catalogEntry?.displayName ?? deriveDisplayName(id),
@@ -361,6 +370,7 @@ export function parseInstanceConfig(env: Env = process.env): InstanceConfig {
     brandName: readString(env, 'BRAND_NAME') ?? DEFAULT_BRAND_NAME,
     siteUrl,
     timezone,
+    wrappedYear,
     gbfsDiscoveryUrl,
     map: {
       center: { latitude, longitude },
@@ -379,13 +389,15 @@ let cachedConfig: InstanceConfig | null = null;
 
 declare global {
   interface Window {
-    __BICIDASHBOARD_INSTANCE_CONFIG__?: InstanceConfig;
+    __BICIDASHBOARD_INSTANCE_CONFIG__?: PublicInstanceConfig;
   }
 }
 
 export function getInstanceConfig(): InstanceConfig {
   if (typeof window !== 'undefined' && window.__BICIDASHBOARD_INSTANCE_CONFIG__) {
-    return window.__BICIDASHBOARD_INSTANCE_CONFIG__;
+    // The browser only receives the public subset; server-only fields are
+    // never read on the client.
+    return window.__BICIDASHBOARD_INSTANCE_CONFIG__ as InstanceConfig;
   }
 
   if (!cachedConfig) {
@@ -402,7 +414,21 @@ export function resetInstanceConfig(): void {
 }
 
 export function getPublicInstanceConfig(): PublicInstanceConfig {
-  return getInstanceConfig();
+  const config = getInstanceConfig();
+  return {
+    id: config.id,
+    cityName: config.cityName,
+    systemName: config.systemName,
+    brandName: config.brandName,
+    siteUrl: config.siteUrl,
+    timezone: config.timezone,
+    wrappedYear: config.wrappedYear,
+    map: config.map,
+    districts: config.districts,
+    features: config.features,
+    links: config.links,
+    ogImagePath: config.ogImagePath,
+  };
 }
 
 export function getInstanceTimezone(): string {

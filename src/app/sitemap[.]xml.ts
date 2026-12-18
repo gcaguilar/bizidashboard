@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { fetchCachedMonthlyDemandCurve } from '@/lib/analytics-series'
 import { fetchAvailableDataMonths } from '@/lib/api'
 import { isValidMonthKey, REPORT_MONTHS_WINDOW } from '@/lib/months'
-import { appRoutes, INDEXABLE_PUBLIC_ROUTE_REGISTRY } from '@/lib/routes'
+import { appRoutes, getIndexablePublicRouteRegistry } from '@/lib/routes'
 import { getDistrictSeoRows } from '@/lib/seo-districts'
 import { getStationSeoRows } from '@/lib/seo-stations'
 import { getRobotsBaseUrl } from '@/lib/site'
@@ -43,7 +43,7 @@ function dedupeEntries(entries: SitemapEntry[]): SitemapEntry[] {
 function buildStaticSitemapXml(): string {
   const siteUrl = getRobotsBaseUrl()
   const urls = withEnglishAlternates(
-    INDEXABLE_PUBLIC_ROUTE_REGISTRY.map((entry) => ({
+    getIndexablePublicRouteRegistry().map((entry) => ({
       href: entry.href,
       changeFrequency: entry.sitemap.changeFrequency,
       priority: entry.sitemap.priority,
@@ -89,7 +89,7 @@ async function buildSitemapXml(): Promise<string> {
   ).sort((left, right) => right.localeCompare(left, 'es'))
 
   const entries = dedupeEntries(withEnglishAlternates([
-    ...INDEXABLE_PUBLIC_ROUTE_REGISTRY.map((entry) => ({
+    ...getIndexablePublicRouteRegistry().map((entry) => ({
       href: entry.href,
       changeFrequency: entry.sitemap.changeFrequency,
       priority: entry.sitemap.priority,

@@ -196,7 +196,7 @@ describe('sitemap contract', () => {
 
     const { Route } = await import('@/app/sitemap[.]xml');
     const handler = serverHandlers(Route).GET!;
-    const { INDEXABLE_PUBLIC_ROUTE_REGISTRY, resolveRedirectTarget } = await import('@/lib/routes');
+    const { getIndexablePublicRouteRegistry, resolveRedirectTarget } = await import('@/lib/routes');
 
     const response = await handler({ request: new Request('http://localhost/sitemap.xml') });
     const xml = await response.text();
@@ -214,7 +214,7 @@ describe('sitemap contract', () => {
       expect(resolveRedirectTarget(pathname)).toBeNull();
     }
 
-    for (const entry of INDEXABLE_PUBLIC_ROUTE_REGISTRY) {
+    for (const entry of getIndexablePublicRouteRegistry()) {
       expect(pathnames).toContain(entry.href);
     }
 
@@ -269,5 +269,53 @@ describe('sitemap contract', () => {
     expect(pathnames).not.toContain('/dashboard/estaciones/101');
     expect(pathnames).not.toContain('/comparar');
     expect(pathnames).not.toContain('/explorar');
+  });
+
+  it('excludes disabled feature routes from the sitemap', async () => {
+    fetchStationsMock.mockResolvedValue({ stations: [] });
+    fetchAvailableDataMonthsMock.mockResolvedValue({ months: [] });
+    getDistrictSeoRowsMock.mockResolvedValue([]);
+    getStationSeoRowsMock.mockResolvedValue([]);
+
+    const { Route } = await import('@/app/sitemap[.]xml');
+    const handler = serverHandlers(Route).GET!;
+    const response = await handler({ request: new Request('http://localhost/sitemap.xml') });
+    const xml = await response.text();
+
+    expect(xml).not.toContain('<loc>https://datosbizi.com/wrapped</loc>');
+    expect(xml).not.toContain('<loc>https://datosbizi.com/mcp</loc>');
+    expect(xml).not.toContain('<loc>https://datosbizi.com/biciradar</loc>');
+  });
+
+  it('includes feature routes in the sitemap when their flags are enabled', async () => {
+    vi.stubEnv('FEATURE_WRAPPED', 'true');
+    vi.stubEnv('FEATURE_MCP', 'true');
+    vi.stubEnv('FEATURE_BICIRADAR_PROMO', 'true');
+    vi.resetModules();
+    fetchStationsMock.mockResolvedValue({ stations: [] });
+    fetchAvailableDataMonthsMock.mockResolvedValue({ months: [] });
+    getDistrictSeoRowsMock.mockResolvedValue([]);
+    getStationSeoRowsMock.mockResolvedValue([]);
+
+    const { Route } = await import('@/app/sitemap[.]xml');
+    const handler = serverHandlers(Route).GET!;
+    const response = await handler({ request: new Request('http://localhost/sitemap.xml') });
+    const xml = await response.text();
+
+    expect(xml).toContain('<loc>https://datosbizi.com/wrapped</loc>');
+    expect(xml).toContain('<loc>https://datosbizi.com/mcp</loc>');
+    expect(xml).toContain('<loc>https://datosbizi.com/biciradar</loc>');
+  });
+
+  it('derives the wrapped label from instance config', async () => {
+    vi.stubEnv('FEATURE_WRAPPED', 'true');
+    vi.stubEnv('BRAND_NAME', 'Mi Observatorio');
+    vi.stubEnv('WRAPPED_YEAR', '2031');
+    vi.resetModules();
+
+    const { getIndexablePublicRouteRegistry } = await import('@/lib/routes');
+    const wrapped = getIndexablePublicRouteRegistry().find((entry) => entry.id === 'wrapped');
+
+    expect(wrapped?.label).toBe('Mi Observatorio Wrapped 2031');
   });
 });

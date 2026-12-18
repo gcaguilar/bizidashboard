@@ -259,6 +259,38 @@ describe('SEO landing content assembly', () => {
     expect(data.content.stats.map((stat) => stat.value)).toEqual(['130', '12%', '8%']);
   });
 
+  it('builds the generic station-count and where-bikes landings from the stations fixture', async () => {
+    const countCalls: string[] = [];
+    const countData = await getSeoLandingPageData(
+      'cuantas-estaciones-tiene',
+      createFixtureSources(countCalls)
+    );
+    expect(countCalls).toEqual(['stations']);
+    expect(countData.content.stats[0]?.value).toBe('3');
+
+    const whereCalls: string[] = [];
+    const whereData = await getSeoLandingPageData(
+      'donde-hay-bici',
+      createFixtureSources(whereCalls)
+    );
+    expect(whereCalls).toEqual(['stations']);
+    expect(whereData.content.sectionItems[0]?.title).toBe('1. Dos');
+  });
+
+  it('builds the static how-it-works and which-app landings without data sources', async () => {
+    const calls: string[] = [];
+    const how = await getSeoLandingPageData('como-funciona', createFixtureSources(calls));
+    expect(calls).toEqual([]);
+    expect(how.content.sectionItems.length).toBeGreaterThanOrEqual(3);
+
+    const which = await getSeoLandingPageData(
+      'que-app-usar-bici-publica',
+      createFixtureSources(calls)
+    );
+    expect(calls).toEqual([]);
+    expect(which.content.sectionItems.length).toBeGreaterThanOrEqual(3);
+  });
+
   it('degrades redistribucion to the stations snapshot when the summary fixture is absent', async () => {
     const calls: string[] = [];
 

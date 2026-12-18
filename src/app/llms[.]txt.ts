@@ -32,6 +32,7 @@ export function buildLlmsTxt(): string {
     `- ${siteUrl}${appRoutes.status()} - Frescura y cobertura de los datos`,
     `- ${siteUrl}${appRoutes.developers()} - API y datos abiertos`,
     ...(config.features.mcp ? [`- ${siteUrl}${appRoutes.mcp()} - Conector MCP para asistentes`] : []),
+    ...(config.features.wrapped ? [`- ${siteUrl}${appRoutes.wrapped()} - Resumen anual de ${system} ${city}`] : []),
     ...(config.features.biciradarPromo ? [`- ${siteUrl}${appRoutes.biciradar()} - BiciRadar, app de consulta en 5 ciudades`] : []),
     `- ${siteUrl}${appRoutes.about()} - Quién hace ${brand}`,
     `- ${siteUrl}${appRoutes.prensa()} - Datos clave, citación y contacto de prensa`,

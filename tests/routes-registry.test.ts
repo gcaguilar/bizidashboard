@@ -151,16 +151,16 @@ describe('route registry', () => {
   it('keeps static routes and redirect sources unique and canonical', async () => {
     const {
       CITY_SEGMENTS,
-      INDEXABLE_PUBLIC_ROUTE_REGISTRY,
-      STATIC_PUBLIC_ROUTE_REGISTRY,
       TOOL_PUBLIC_ROUTE_REGISTRY,
       appRoutes,
       getExactRedirectEntries,
+      getIndexablePublicRouteRegistry,
+      getStaticPublicRouteRegistry,
       resolveRedirectTarget,
     } = await import('@/lib/routes');
 
-    const staticHrefs = STATIC_PUBLIC_ROUTE_REGISTRY.map((entry) => entry.href);
-    const indexableHrefs = INDEXABLE_PUBLIC_ROUTE_REGISTRY.map((entry) => entry.href);
+    const staticHrefs = getStaticPublicRouteRegistry().map((entry) => entry.href);
+    const indexableHrefs = getIndexablePublicRouteRegistry().map((entry) => entry.href);
     const toolHrefs = TOOL_PUBLIC_ROUTE_REGISTRY.map((entry) => entry.href);
     const redirectEntries = getExactRedirectEntries();
     const redirectSources = redirectEntries.map((entry) => entry.source);
@@ -201,6 +201,32 @@ describe('route registry', () => {
     }
   });
 
+  it('points generic landings at their canonical URLs and legacy city URLs straight to them', async () => {
+    const { appRoutes, resolveRedirectTarget } = await import('@/lib/routes');
+
+    expect(appRoutes.cuantasEstaciones()).toBe('/cuantas-estaciones-tiene');
+    expect(appRoutes.dondeHayBici()).toBe('/donde-hay-bici');
+    expect(appRoutes.comoFuncionaBizi()).toBe('/como-funciona');
+
+    expect(resolveRedirectTarget('/cuantas-estaciones-tiene-bizi-zaragoza')).toBe(
+      '/cuantas-estaciones-tiene'
+    );
+    expect(resolveRedirectTarget('/donde-hay-bici-zaragoza')).toBe('/donde-hay-bici');
+    expect(resolveRedirectTarget('/como-funciona-bizi-zaragoza')).toBe('/como-funciona');
+
+    for (const canonical of ['/cuantas-estaciones-tiene', '/donde-hay-bici', '/como-funciona']) {
+      expect(resolveRedirectTarget(canonical)).toBeNull();
+    }
+  });
+
+  it('redirects the legacy map URL straight to the dashboard in one hop', async () => {
+    const { appRoutes, resolveRedirectTarget } = await import('@/lib/routes');
+
+    expect(resolveRedirectTarget('/mapa-estaciones-bizi-zaragoza')).toBe(appRoutes.dashboard());
+    expect(resolveRedirectTarget(appRoutes.dashboard())).toBeNull();
+    expect(resolveRedirectTarget('/estadisticas/mapa')).toBeNull();
+  });
+
   it('builds the sitemap from canonical routes only', async () => {
     fetchStationsMock.mockResolvedValue({
       stations: [
@@ -233,7 +259,7 @@ describe('route registry', () => {
       },
     ]);
 
-    const { appRoutes, INDEXABLE_PUBLIC_ROUTE_REGISTRY } = await import('@/lib/routes');
+    const { appRoutes, getIndexablePublicRouteRegistry } = await import('@/lib/routes');
 
     getSeoLandingPageDataMock.mockImplementation(async (requestedSlug: string) => ({
       config: {
@@ -260,7 +286,7 @@ describe('route registry', () => {
       urls.add(match[1]);
     }
 
-    for (const entry of INDEXABLE_PUBLIC_ROUTE_REGISTRY) {
+    for (const entry of getIndexablePublicRouteRegistry()) {
       expect(urls.has(`${SITE_URL}${entry.href}`)).toBe(true);
     }
 
@@ -278,5 +304,11 @@ describe('route registry', () => {
     expect(urls.has(`${SITE_URL}${appRoutes.compare()}`)).toBe(false);
     expect(urls.has(`${SITE_URL}${appRoutes.explore()}`)).toBe(false);
     expect(urls.has(`${SITE_URL}${appRoutes.beta()}`)).toBe(false);
+    expect(urls.has(`${SITE_URL}/cuantas-estaciones-tiene`)).toBe(true);
+    expect(urls.has(`${SITE_URL}/donde-hay-bici`)).toBe(true);
+    expect(urls.has(`${SITE_URL}/como-funciona`)).toBe(true);
+    expect(urls.has(`${SITE_URL}/cuantas-estaciones-tiene-bizi-zaragoza`)).toBe(false);
+    expect(urls.has(`${SITE_URL}/donde-hay-bici-zaragoza`)).toBe(false);
+    expect(urls.has(`${SITE_URL}/como-funciona-bizi-zaragoza`)).toBe(false);
   });
 });

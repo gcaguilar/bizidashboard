@@ -137,6 +137,53 @@ describe('instance configuration', () => {
     expect(() => parseInstanceConfig({ DISTRICTS_GEOJSON_URL: 'https://external.example/geo.json' })).toThrow(/DISTRICTS_GEOJSON_URL/);
     expect(() => parseInstanceConfig({ DISTRICTS_GEOJSON_URL: '../geo.json' })).toThrow(/DISTRICTS_GEOJSON_URL/);
     expect(() => parseInstanceConfig({ DISTRICTS_NAME_PROPERTY: 'bad property' })).toThrow(/DISTRICTS_NAME_PROPERTY/);
+    expect(() => parseInstanceConfig({ WRAPPED_YEAR: '2031.5' })).toThrow(/WRAPPED_YEAR/);
+  });
+
+  it('rejects protocol-relative and non-root-relative district URLs', () => {
+    for (const badUrl of [
+      '//evil.com/x.geojson',
+      'http://evil.com/x.geojson',
+      'https://evil.com/x.geojson',
+      '../x.geojson',
+      '/data/../x.geojson',
+      'data/custom.geojson',
+      '/\\\\evil.com/x.geojson',
+    ]) {
+      expect(
+        () => parseInstanceConfig({ DISTRICTS_GEOJSON_URL: badUrl }),
+        badUrl
+      ).toThrow(/DISTRICTS_GEOJSON_URL/);
+    }
+
+    expect(parseInstanceConfig({}).districts).toEqual({
+      geojsonUrl: '/data/distritos-zaragoza.geojson',
+      nameProperty: 'distrito',
+    });
+    expect(parseInstanceConfig({ DISTRICTS_GEOJSON_URL: '/data/custom.geojson' }).districts).toEqual({
+      geojsonUrl: '/data/custom.geojson',
+      nameProperty: 'distrito',
+    });
+  });
+
+  it('validates configured GBFS URLs', () => {
+    const base = {
+      CITY: 'mycity',
+      CITY_NAME: 'My City',
+      TIMEZONE: 'Europe/Madrid',
+    };
+    expect(() => parseInstanceConfig({ ...base, GBFS_URL: 'not-a-url' })).toThrow(/GBFS_URL/);
+    expect(() => parseInstanceConfig({ ...base, GBFS_DISCOVERY_URL: 'ftp://feeds.example.com/gbfs.json' })).toThrow(
+      /GBFS_DISCOVERY_URL/
+    );
+    expect(parseInstanceConfig({ ...base, GBFS_URL: 'https://feeds.example.com/gbfs.json' }).gbfsDiscoveryUrl).toBe(
+      'https://feeds.example.com/gbfs.json'
+    );
+  });
+
+  it('can configure the wrapped year', () => {
+    expect(parseInstanceConfig({ WRAPPED_YEAR: '2031' }).wrappedYear).toBe(2031);
+    expect(parseInstanceConfig({}).wrappedYear).toBe(new Date().getFullYear());
   });
 
   it('resolves feature defaults from optional links and aliases', () => {
@@ -171,5 +218,23 @@ describe('instance configuration', () => {
     const publicConfig = getPublicInstanceConfig();
     expect(JSON.stringify(publicConfig)).not.toContain('super-secret-jwt');
     expect(Object.keys(publicConfig)).not.toContain('jwtSecret');
+    expect(publicConfig).not.toHaveProperty('gbfsDiscoveryUrl');
+    expect(publicConfig).not.toHaveProperty('serviceCalendar');
+    expect(Object.keys(publicConfig).sort()).toEqual(
+      [
+        'brandName',
+        'cityName',
+        'districts',
+        'features',
+        'id',
+        'links',
+        'map',
+        'ogImagePath',
+        'siteUrl',
+        'systemName',
+        'timezone',
+        'wrappedYear',
+      ].sort()
+    );
   });
 });

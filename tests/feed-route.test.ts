@@ -34,5 +34,7 @@ describe('reports feed', () => {
     expect(xml).toContain(`${SITE_URL}/informes/2026-09`)
     expect(xml).not.toContain('bad-month')
     expect(xml.match(/<item>/g)).toHaveLength(2)
+    expect(xml).not.toContain('/wrapped')
+    expect(xml).not.toContain('/mcp')
   })
 })
