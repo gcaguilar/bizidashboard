@@ -8,7 +8,16 @@
  */
 
 import { getSiteUrl } from '@/lib/site';
-import { parseInstanceConfig, getInstanceConfig } from '@/lib/instance-config';
+import { parseInstanceConfig } from '@/lib/instance-config';
+import {
+  assertTimezone,
+  readBoolean,
+  readInteger,
+  readOptionalString,
+  readString,
+  type EnvRecord,
+} from '@/lib/env-reader';
+import { buildDefaultHashtags, parseHashtags } from '@/lib/social/hashtags';
 
 export const DEFAULT_SOCIAL_STATE_DB = '/app/data/social.sqlite';
 export const DEFAULT_SOCIAL_CATCHUP_MINUTES = 120;
@@ -34,124 +43,27 @@ export type SocialConfig = {
   hashtags: readonly string[];
 };
 
-type SocialEnv = Readonly<Record<string, string | undefined>>;
-
-const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
-const FALSE_VALUES = new Set(['0', 'false', 'no', 'off', '']);
-
-function readString(env: SocialEnv, key: string, fallback: string): string {
-  const value = env[key]?.trim();
-  return value ? value : fallback;
-}
-
-function readOptionalString(env: SocialEnv, key: string): string | null {
-  const value = env[key]?.trim();
-  return value ? value : null;
-}
-
-function readBoolean(env: SocialEnv, key: string, fallback: boolean): boolean {
-  const raw = env[key];
-  if (raw === undefined) {
-    return fallback;
-  }
-
-  const value = raw.trim().toLowerCase();
-  if (value === '') {
-    return fallback;
-  }
-
-  if (TRUE_VALUES.has(value)) {
-    return true;
-  }
-
-  if (FALSE_VALUES.has(value)) {
-    return false;
-  }
-
-  throw new Error(`${key} must be a boolean (1/0, true/false, yes/no, on/off)`);
-}
-
-function readInteger(
-  env: SocialEnv,
-  key: string,
-  fallback: number,
-  options: { min: number; max: number }
-): number {
-  const raw = env[key]?.trim();
-  if (!raw) {
-    return fallback;
-  }
-
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < options.min || value > options.max) {
-    throw new Error(
-      `${key} must be an integer between ${options.min} and ${options.max}`
-    );
-  }
-
-  return value;
-}
-
-function assertTimezone(timezone: string): void {
-  try {
-    new Intl.DateTimeFormat('en-GB', { timeZone: timezone }).format(new Date());
-  } catch {
-    throw new Error(`SOCIAL_TIMEZONE is not a valid IANA timezone: ${timezone}`);
-  }
-}
-
-function buildDefaultHashtags(config: {
-  cityName: string;
-  systemName: string;
-}): string[] {
-  const slug = (value: string) =>
-    value
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/gu, '')
-      .replace(/[^a-zA-Z0-9]+/gu, '')
-      .trim();
-  const tags = [
-    '#MovilidadSostenible',
-    '#Bicicleta',
-    '#DatosAbiertos',
-    slug(config.cityName) ? `#${slug(config.cityName)}` : '',
-    slug(config.systemName) ? `#${slug(config.systemName)}` : '',
-  ].filter(Boolean);
-  return Array.from(new Set(tags)).slice(0, 5);
-}
-
-function parseHashtags(env: SocialEnv, fallback: readonly string[]): readonly string[] {
-  const raw = env.SOCIAL_HASHTAGS?.trim();
-  if (!raw) {
-    return fallback;
-  }
-  const tags = raw
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .map((entry) => (entry.startsWith('#') ? entry : `#${entry}`));
-  return tags.length > 0 ? Array.from(new Set(tags)).slice(0, 5) : fallback;
-}
+type SocialEnv = EnvRecord;
 
 export function parseSocialConfig(env: SocialEnv = process.env): SocialConfig {
   const instance = parseInstanceConfig(env);
-  const timezone = readString(env, 'SOCIAL_TIMEZONE', instance.timezone);
-  assertTimezone(timezone);
+  const timezone = readString(env, 'SOCIAL_TIMEZONE') ?? instance.timezone;
+  assertTimezone(timezone, 'SOCIAL_TIMEZONE');
 
   const enabledKey = env.FEATURE_SOCIAL?.trim() ? 'FEATURE_SOCIAL' : 'SOCIAL_ENABLED';
   const enabled = readBoolean(env, enabledKey, false);
 
   return {
     enabled,
-    city: readString(env, 'SOCIAL_CITY', instance.id),
+    city: readString(env, 'SOCIAL_CITY') ?? instance.id,
     cityName: instance.cityName,
     systemName: instance.systemName,
     brandName: instance.brandName,
     siteUrl: instance.siteUrl || getSiteUrl(),
     timezone,
-    stateDbPath: readString(env, 'SOCIAL_STATE_DB', DEFAULT_SOCIAL_STATE_DB),
+    stateDbPath: readString(env, 'SOCIAL_STATE_DB') ?? DEFAULT_SOCIAL_STATE_DB,
     dryRun: readBoolean(env, 'SOCIAL_DRY_RUN', false),
-    imageHost: readString(env, 'SOCIAL_IMAGE_HOST', 'tmpfiles'),
+    imageHost: readString(env, 'SOCIAL_IMAGE_HOST') ?? 'tmpfiles',
     bufferApiKey: readOptionalString(env, 'BUFFER_API_KEY'),
     bufferChannelId: readOptionalString(env, 'BUFFER_CHANNEL_ID'),
     tmpfilesExpireSeconds: readInteger(
@@ -173,7 +85,7 @@ export function parseSocialConfig(env: SocialEnv = process.env): SocialConfig {
       DEFAULT_SOCIAL_CATCHUP_SWEEP_MINUTES,
       { min: 1, max: 1440 }
     ),
-    hashtags: parseHashtags(env, buildDefaultHashtags(instance)),
+    hashtags: parseHashtags(env.SOCIAL_HASHTAGS, buildDefaultHashtags(instance)),
   };
 }
 
@@ -219,5 +131,3 @@ export function getSocialConfig(): SocialConfig {
 export function resetSocialConfig(): void {
   cachedConfig = null;
 }
-
-export { getInstanceConfig };

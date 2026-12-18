@@ -14,6 +14,7 @@
 import { formatInteger, formatPercent, formatRatioDelta, formatRatioMagnitude } from '@/lib/format';
 import { formatMonthLabel } from '@/lib/months';
 import { getIsoWeekday, isValidDateKey, parseDateKey } from '@/lib/social/data';
+import { getSocialConfig } from '@/lib/social/config';
 import { getInstanceConfig } from '@/lib/instance-config';
 import type {
   SocialCarouselSlide,
@@ -40,57 +41,18 @@ function hostFromSiteUrl(value: string): string {
   }
 }
 
-function hashtagSlug(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/gu, '')
-    .replace(/[^a-zA-Z0-9]+/gu, '')
-    .trim();
-}
-
-function defaultHashtags(cityName: string, systemName: string): string[] {
-  const city = hashtagSlug(cityName);
-  const system = hashtagSlug(systemName);
-  return Array.from(
-    new Set(
-      [
-        '#MovilidadSostenible',
-        '#Bicicleta',
-        '#DatosAbiertos',
-        city ? `#${city}` : '',
-        system ? `#${system}` : '',
-      ].filter(Boolean)
-    )
-  ).slice(0, 5);
-}
-
-function parseHashtagsEnv(envValue: string | undefined, fallback: readonly string[]): readonly string[] {
-  if (!envValue?.trim()) {
-    return fallback;
-  }
-  const tags = envValue
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .map((entry) => (entry.startsWith('#') ? entry : `#${entry}`));
-  return tags.length > 0 ? Array.from(new Set(tags)).slice(0, 5) : fallback;
-}
-
 export function getSocialCopyContext(
   overrides: Partial<SocialCopyContext> = {}
 ): SocialCopyContext {
   const instance = getInstanceConfig();
   const siteHost = hostFromSiteUrl(instance.siteUrl);
-  const hashtags = parseHashtagsEnv(
-    typeof process !== 'undefined' ? process.env.SOCIAL_HASHTAGS : undefined,
-    defaultHashtags(instance.cityName, instance.systemName)
-  );
+  const hashtags = overrides.hashtags ?? getSocialConfig().hashtags;
   return {
     brandName: overrides.brandName ?? instance.brandName,
     cityName: overrides.cityName ?? instance.cityName,
     systemName: overrides.systemName ?? instance.systemName,
     siteHost: overrides.siteHost ?? siteHost,
-    hashtags: overrides.hashtags ?? hashtags,
+    hashtags,
     footer:
       overrides.footer ??
       `${siteHost} · datos abiertos de ${instance.systemName} ${instance.cityName}`,
@@ -101,18 +63,32 @@ export function getSocialCopyContext(
   };
 }
 
-export const SOCIAL_HASHTAGS = getSocialCopyContext().hashtags as string[];
+export function getSocialHashtags(): string[] {
+  return [...getSocialCopyContext().hashtags];
+}
 
-export const SOCIAL_HASHTAGS_TEXT = SOCIAL_HASHTAGS.join(' ');
+export function getSocialHashtagsText(): string {
+  return getSocialHashtags().join(' ');
+}
 
 /** Aviso legal obligatorio en el feed. */
-export const SOCIAL_FEED_DISCLAIMER = getSocialCopyContext().disclaimer;
+export function getSocialFeedDisclaimer(): string {
+  return getSocialCopyContext().disclaimer;
+}
 
 /** Pie comun de stories y laminas. */
-export const SOCIAL_STORY_FOOTER = getSocialCopyContext().footer;
-export const SOCIAL_FEED_FOOTER = SOCIAL_STORY_FOOTER;
+export function getSocialStoryFooter(): string {
+  return getSocialCopyContext().footer;
+}
 
-export const SOCIAL_FEED_CTA = `${getSocialCopyContext().ctaLabel} ${getSocialCopyContext().siteHost}`;
+export function getSocialFeedFooter(): string {
+  return getSocialStoryFooter();
+}
+
+export function getSocialFeedCta(): string {
+  const context = getSocialCopyContext();
+  return `${context.ctaLabel} ${context.siteHost}`;
+}
 
 export type SocialTrackingInput = {
   slot: SocialSlot;
@@ -281,7 +257,7 @@ export function getDayFraming(dateKey: string, systemName?: string): SocialDayFr
 
 export function buildHashtags(
   extra: readonly string[] = [],
-  baseHashtags: readonly string[] = SOCIAL_HASHTAGS
+  baseHashtags: readonly string[] = getSocialHashtags()
 ): string[] {
   const merged = [...baseHashtags, ...extra.map((tag) => tag.trim()).filter(Boolean)];
   return Array.from(new Set(merged)).slice(0, 5);

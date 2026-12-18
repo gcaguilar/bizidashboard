@@ -61,6 +61,10 @@ COPY --from=builder /app/ops/docker-entrypoint.sh /app/docker-entrypoint.sh
 COPY --from=builder /app/ops/create-schema.ts /app/ops/create-schema.ts
 COPY --from=builder /app/ops/start-jobs.mjs /app/ops/start-jobs.mjs
 COPY --from=builder /app/ops/validate-env.mjs /app/ops/validate-env.mjs
+# Instance config parser used by ops/validate-env.mjs (single source of truth).
+COPY --from=builder /app/src/lib/instance-config.ts /app/src/lib/instance-config.ts
+COPY --from=builder /app/src/lib/city-catalog.ts /app/src/lib/city-catalog.ts
+COPY --from=builder /app/src/lib/env-reader.ts /app/src/lib/env-reader.ts
 RUN chmod +x /app/docker-entrypoint.sh
 
 RUN groupadd --system --gid 1001 app \

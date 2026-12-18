@@ -29,7 +29,9 @@ import type {
   SocialWeekRange,
 } from '@/lib/social/types';
 
-export const SOCIAL_TIMEZONE = getInstanceTimezone();
+export function getSocialTimezone(): string {
+  return getInstanceTimezone();
+}
 export const SOCIAL_ANOMALY_Z_THRESHOLD = 2.5;
 export const SOCIAL_ANOMALY_FALLBACK_RATIO = 0.35;
 export const SOCIAL_ANOMALY_MIN_SAMPLES = 3;

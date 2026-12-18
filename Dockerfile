@@ -100,6 +100,10 @@ COPY ops/docker-entrypoint.sh /app/docker-entrypoint.sh
 COPY ops/create-schema.ts /app/ops/create-schema.ts
 COPY ops/start-server.mjs /app/ops/start-server.mjs
 COPY ops/validate-env.mjs /app/ops/validate-env.mjs
+# Instance config parser used by ops/validate-env.mjs (single source of truth).
+COPY src/lib/instance-config.ts /app/src/lib/instance-config.ts
+COPY src/lib/city-catalog.ts /app/src/lib/city-catalog.ts
+COPY src/lib/env-reader.ts /app/src/lib/env-reader.ts
 RUN chmod +x /app/docker-entrypoint.sh
 
 RUN groupadd --system --gid 1001 app \

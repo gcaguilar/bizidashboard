@@ -47,4 +47,21 @@ describe('PostHog runtime configuration', () => {
       })
     ).toBeNull();
   });
+
+  it('returns null assetOrigin when the explicit POSTHOG_ASSET_ORIGIN is invalid', () => {
+    expect(
+      resolvePostHogRuntimeConfig({
+        NODE_ENV: 'production',
+        POSTHOG_KEY: 'ph_test',
+        POSTHOG_ASSET_ORIGIN: 'http://insecure.example.net',
+      })?.assetOrigin
+    ).toBeNull();
+    expect(
+      resolvePostHogRuntimeConfig({
+        NODE_ENV: 'production',
+        POSTHOG_KEY: 'ph_test',
+        POSTHOG_ASSET_ORIGIN: 'not-a-url',
+      })?.assetOrigin
+    ).toBeNull();
+  });
 });

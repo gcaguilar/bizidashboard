@@ -6,7 +6,8 @@ export type ExternalServiceConfig = {
   posthogAssetOrigin: string;
   sentryDsn: string;
   feedbackUrl: string;
-  feedbackFrameOrigin: string;
+  feedbackOrigin: string;
+  mapOrigins: string[];
 };
 
 export function resolveExternalServiceConfig(

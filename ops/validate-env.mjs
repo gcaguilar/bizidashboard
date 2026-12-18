@@ -5,6 +5,8 @@
  * Si se anade un chequeo aqui, anadirlo tambien en config.ts y viceversa.
  */
 
+import { parseInstanceConfig } from '../src/lib/instance-config.ts';
+
 const KNOWN_INSECURE_EXACT = new Set(['dev-secret-do-not-use-in-production']);
 
 const KNOWN_INSECURE_SUBSTRINGS = ['change-me', 'changeme', 'example', 'placeholder'];
@@ -53,31 +55,10 @@ export function validateProductionEnv(env = process.env) {
       problems.push('APP_URL must be a valid absolute URL in production.');
     }
   }
-  const city = (env.CITY ?? 'zaragoza').trim().toLowerCase();
-  if (!/^[a-z][a-z0-9_]{0,62}$/.test(city)) {
-    problems.push('CITY must be a lowercase PostgreSQL identifier.');
-  }
-  if (env.TIMEZONE?.trim()) {
-    try {
-      new Intl.DateTimeFormat('en-GB', { timeZone: env.TIMEZONE.trim() }).format(new Date());
-    } catch {
-      problems.push(`TIMEZONE is not a valid IANA timezone: ${env.TIMEZONE}`);
-    }
-  }
-  for (const [key, min, max] of [['MAP_CENTER_LAT', -90, 90], ['MAP_CENTER_LNG', -180, 180], ['MAP_ZOOM', 0, 22]]) {
-    const raw = env[key]?.trim();
-    if (raw) {
-      const value = Number(raw);
-      if (!Number.isFinite(value) || value < min || value > max) {
-        problems.push(`${key} must be a number between ${min} and ${max}.`);
-      }
-    }
-  }
-  for (const key of ['FEATURE_BICIRADAR_PROMO', 'FEATURE_WRAPPED', 'FEATURE_MCP', 'FEATURE_FEEDBACK', 'FEATURE_SOCIAL', 'SOCIAL_ENABLED']) {
-    const raw = env[key]?.trim().toLowerCase();
-    if (raw && !['1', '0', 'true', 'false', 'yes', 'no', 'on', 'off'].includes(raw)) {
-      problems.push(`${key} must be a boolean.`);
-    }
+  try {
+    parseInstanceConfig(env);
+  } catch (error) {
+    problems.push(error instanceof Error ? error.message : 'Invalid instance configuration.');
   }
 
   if (problems.length > 0) {

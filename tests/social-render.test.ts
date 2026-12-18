@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as jpeg from 'jpeg-js';
 
-import { SOCIAL_FEED_FOOTER, SOCIAL_STORY_FOOTER } from '@/lib/social/copy';
+import { getSocialFeedFooter, getSocialStoryFooter } from '@/lib/social/copy';
 import {
   buildCarouselSlideSvg,
   buildStorySvg,
@@ -28,7 +28,7 @@ const story: SocialStory = {
     { label: 'Movimiento por zonas', value: 'Centro · Delicias' },
     { label: 'Red', value: 'Afectaciones moderadas · 12 de 276 sin bicis o huecos' },
   ],
-  footer: SOCIAL_STORY_FOOTER,
+  footer: getSocialStoryFooter(),
   caption: 'Story de la mañana · localhost:3000',
   altText: 'Imagen vertical de la story del 27 de octubre de 2026',
   kicker: 'Mañana en bici · 07:00–08:30',
@@ -49,7 +49,7 @@ function slide(index: number, overrides: Partial<SocialCarouselSlide> = {}): Soc
       { label: 'Hecho principal', value: 'Índice de actividad 1.200' },
       { label: 'Contexto', value: 'Movimiento estimado en la semana' },
     ],
-    footer: SOCIAL_FEED_FOOTER,
+    footer: getSocialFeedFooter(),
     accent: index % 2 === 0 ? '#0f766e' : '#1d4ed8',
     bars: [
       { label: 'Centro', value: 1200 },
@@ -66,7 +66,7 @@ const carousel: SocialCarousel = {
   dateKey: '2026-10-19',
   headline: 'Zaragoza en bici · semana del 19 al 25 de octubre',
   facts: [{ label: 'Red', value: 'Afectaciones moderadas' }],
-  footer: SOCIAL_FEED_FOOTER,
+  footer: getSocialFeedFooter(),
   caption: 'Zaragoza en bici · semana del 19 al 25 de octubre',
   altText: 'Carrusel de 5 imágenes',
   slides: Array.from({ length: 5 }, (_, index) => slide(index)),

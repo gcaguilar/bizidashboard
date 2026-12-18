@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildContentSecurityPolicy,
   getContentSecurityPolicyHeader,
+  resolveExternalServiceConfig,
 } from '@/lib/security/csp.mjs';
 
 describe('content security policy', () => {
@@ -111,5 +112,35 @@ describe('content security policy', () => {
     expect(getContentSecurityPolicyHeader({ CSP_REPORT_ONLY: 'false' })).toBe(
       'Content-Security-Policy'
     );
+  });
+
+  it('does not allowlist the EU asset CDN when the PostHog host is invalid', () => {
+    const config = resolveExternalServiceConfig({
+      POSTHOG_KEY: 'ph_project_token',
+      POSTHOG_HOST: 'not-a-url',
+    });
+
+    expect(config.posthogAssetOrigin).toBe('');
+    expect(config.posthogHost).toBe('not-a-url');
+  });
+
+  it('exposes configured map and feedback origins in the external services config', () => {
+    const config = resolveExternalServiceConfig({
+      MAP_TILE_URLS_LIGHT: 'https://tiles.example.com/{z}/{x}/{y}.png',
+      MAP_STYLE_URL_DARK: 'https://styles.example.com/dark',
+      MAP_GLYPHS_URL: 'https://glyphs.example.com/{fontstack}/{range}.pbf',
+      FEEDBACK_URL: 'https://forms.example.com/embed/abc',
+    });
+
+    expect(config.mapOrigins).toEqual(
+      expect.arrayContaining([
+        'https://tile.openstreetmap.org',
+        'https://tiles.openfreemap.org',
+        'https://tiles.example.com',
+        'https://styles.example.com',
+        'https://glyphs.example.com',
+      ])
+    );
+    expect(config.feedbackOrigin).toBe('https://forms.example.com');
   });
 });

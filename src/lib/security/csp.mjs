@@ -85,7 +85,7 @@ function resolvePostHogAssetOrigin(env, posthogHost) {
       ? DEFAULT_POSTHOG_ASSET_ORIGIN
       : '';
   } catch {
-    return DEFAULT_POSTHOG_ASSET_ORIGIN;
+    return '';
   }
 }
 
@@ -137,7 +137,7 @@ export function resolveExternalServiceConfig(env = process.env) {
     'NEXT_PUBLIC_SENTRY_DSN',
   ]);
   const feedbackUrl = resolveFeedbackUrl(env);
-  const feedbackFrameOrigin = resolveFeedbackFrameOrigin(env);
+  const feedbackOrigin = resolveFeedbackFrameOrigin(env);
 
   return {
     posthogKey,
@@ -145,7 +145,8 @@ export function resolveExternalServiceConfig(env = process.env) {
     posthogAssetOrigin,
     sentryDsn,
     feedbackUrl,
-    feedbackFrameOrigin,
+    feedbackOrigin,
+    mapOrigins: resolveMapOrigins(env),
   };
 }
 
@@ -175,7 +176,7 @@ export function buildContentSecurityPolicy(env = process.env) {
 
   scriptOrigins.push(...parseOriginList(env.CSP_SCRIPT_SRC_ORIGINS, 'CSP_SCRIPT_SRC_ORIGINS'));
   connectOrigins.push(...parseOriginList(env.CSP_CONNECT_SRC_ORIGINS, 'CSP_CONNECT_SRC_ORIGINS'));
-  frameOrigins.push(config.feedbackFrameOrigin);
+  frameOrigins.push(config.feedbackOrigin);
   frameOrigins.push(...parseOriginList(env.CSP_FRAME_SRC_ORIGINS, 'CSP_FRAME_SRC_ORIGINS'));
 
   return [

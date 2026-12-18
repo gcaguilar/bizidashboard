@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   buildFeedCaption,
@@ -10,11 +10,11 @@ import {
   formatFrictionFact,
   formatSocialWeekLabel,
   getDayFraming,
+  getSocialFeedDisclaimer,
+  getSocialHashtags,
+  getSocialStoryFooter,
   SOCIAL_ALT_TEXT_MAX_LENGTH,
   SOCIAL_CAPTION_MAX_LENGTH,
-  SOCIAL_FEED_DISCLAIMER,
-  SOCIAL_HASHTAGS,
-  SOCIAL_STORY_FOOTER,
 } from '@/lib/social/copy';
 
 const TRAVEL_TERM = /viaj/iu;
@@ -22,7 +22,7 @@ const JARGON_TERM = /tensi[óo]n|estaciones? clave|GBFS/iu;
 const COMMUTE_TERM = /hora punta|entrada al trabajo|salida del trabajo|desplazamiento|commute/iu;
 
 function withoutDisclaimer(value: string): string {
-  return value.replace(SOCIAL_FEED_DISCLAIMER, '');
+  return value.replace(getSocialFeedDisclaimer(), '');
 }
 
 describe('social copy guardrails', () => {
@@ -41,8 +41,8 @@ describe('social copy guardrails', () => {
     expect(caption).toContain('sin bicis o sin huecos');
     expect(caption).not.toMatch(JARGON_TERM);
     expect(withoutDisclaimer(caption)).not.toMatch(TRAVEL_TERM);
-    expect(caption).toContain(SOCIAL_FEED_DISCLAIMER);
-    expect(SOCIAL_FEED_DISCLAIMER).toContain('no viajes reales');
+    expect(caption).toContain(getSocialFeedDisclaimer());
+    expect(getSocialFeedDisclaimer()).toContain('no viajes reales');
   });
 
   it('uses five neutral default hashtags and accepts custom ones', () => {
@@ -53,10 +53,10 @@ describe('social copy guardrails', () => {
       '#Zaragoza',
       '#bicipublica',
     ]);
-    expect(SOCIAL_HASHTAGS).toHaveLength(5);
+    expect(getSocialHashtags()).toHaveLength(5);
 
     const caption = buildFeedCaption({ hook: 'Zaragoza en bici' });
-    for (const hashtag of SOCIAL_HASHTAGS) {
+    for (const hashtag of getSocialHashtags()) {
       expect(caption).toContain(hashtag);
     }
   });
@@ -73,8 +73,8 @@ describe('social copy guardrails', () => {
     });
 
     expect(caption.length).toBeLessThanOrEqual(SOCIAL_CAPTION_MAX_LENGTH);
-    expect(caption).toContain(SOCIAL_FEED_DISCLAIMER);
-    for (const hashtag of SOCIAL_HASHTAGS) {
+    expect(caption).toContain(getSocialFeedDisclaimer());
+    for (const hashtag of getSocialHashtags()) {
       expect(caption).toContain(hashtag);
     }
   });
@@ -175,7 +175,39 @@ describe('social copy guardrails', () => {
     expect(formatSocialWeekLabel('2026-12-28', '2027-01-03')).toBe(
       'semana del 28 de diciembre de 2026 al 3 de enero de 2027'
     );
-    expect(SOCIAL_STORY_FOOTER).toBe('localhost:3000 · datos abiertos de bici pública Zaragoza');
+    expect(getSocialStoryFooter()).toBe('localhost:3000 · datos abiertos de bici pública Zaragoza');
+  });
+});
+
+describe('lazy social copy evaluation', () => {
+  it('imports without validating env and fails fast only when used', async () => {
+    vi.resetModules();
+    vi.stubEnv('TIMEZONE', 'Invalid/Zone');
+    try {
+      await expect(import('@/lib/social/copy')).resolves.toBeDefined();
+      const { getSocialCopyContext } = await import('@/lib/social/copy');
+      expect(() => getSocialCopyContext()).toThrow(/TIMEZONE/);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+      const { resetInstanceConfig } = await import('@/lib/instance-config');
+      const { resetSocialConfig } = await import('@/lib/social/config');
+      resetInstanceConfig();
+      resetSocialConfig();
+    }
+  });
+
+  it('reads hashtags from SocialConfig instead of re-reading env', async () => {
+    vi.stubEnv('SOCIAL_HASHTAGS', 'Uno, #Dos');
+    const { resetSocialConfig } = await import('@/lib/social/config');
+    resetSocialConfig();
+    try {
+      const { getSocialHashtags } = await import('@/lib/social/copy');
+      expect(getSocialHashtags()).toEqual(['#Uno', '#Dos']);
+    } finally {
+      vi.unstubAllEnvs();
+      resetSocialConfig();
+    }
   });
 });
 

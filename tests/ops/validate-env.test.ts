@@ -36,4 +36,23 @@ describe('validateProductionEnv', () => {
       /APP_URL must be a valid absolute URL/
     );
   });
+
+  it('delegates instance validation to parseInstanceConfig', () => {
+    expect(() => validateProductionEnv({ ...baseEnv, CITY: 'unknown_city' })).toThrow(/GBFS_URL/);
+    expect(() =>
+      validateProductionEnv({ ...baseEnv, CITY: 'unknown_city', GBFS_URL: 'not-a-url' })
+    ).toThrow(/GBFS_URL/);
+    expect(() =>
+      validateProductionEnv({
+        ...baseEnv,
+        CITY: 'unknown_city',
+        GBFS_URL: 'https://feeds.example.com/gbfs.json',
+      })
+    ).not.toThrow();
+    expect(() => validateProductionEnv({ ...baseEnv, TIMEZONE: 'Mars/Olympus' })).toThrow(/TIMEZONE/);
+    expect(() => validateProductionEnv({ ...baseEnv, FEATURE_WRAPPED: 'sometimes' })).toThrow(
+      /FEATURE_WRAPPED/
+    );
+    expect(() => validateProductionEnv({ ...baseEnv, CITY: 'Not Valid' })).toThrow(/Invalid CITY/);
+  });
 });

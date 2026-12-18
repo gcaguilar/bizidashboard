@@ -8,7 +8,7 @@ import {
   buildMorningStory,
   buildWeeklyCarousel,
 } from '@/lib/social/story';
-import { SOCIAL_FEED_DISCLAIMER } from '@/lib/social/copy';
+import { getSocialFeedDisclaimer } from '@/lib/social/copy';
 import type {
   SocialDistrictStats,
   SocialNetworkContext,
@@ -1163,7 +1163,7 @@ describe('weekly carousel', () => {
     );
     expect(carousel?.caption).toContain('#Zaragoza');
     expect(carousel?.caption).toContain('#DatosAbiertos');
-    expect(carousel?.caption).toContain(SOCIAL_FEED_DISCLAIMER);
+    expect(carousel?.caption).toContain(getSocialFeedDisclaimer());
     // Una foto de la red de un lunes no resume la semana.
     expect(carousel?.caption).not.toContain('12 de 276');
     expect(carousel?.altText).toContain('Carrusel');
@@ -1575,7 +1575,7 @@ describe('monthly carousel', () => {
     );
     expect(carousel?.caption).toContain('La red gana actividad');
     expect(carousel?.caption).not.toContain('Septiembre cierra con más movimiento estimado');
-    expect(carousel?.caption).toContain(SOCIAL_FEED_DISCLAIMER);
+    expect(carousel?.caption).toContain(getSocialFeedDisclaimer());
     expect(carousel?.caption.length).toBeLessThanOrEqual(2200);
   });
 
