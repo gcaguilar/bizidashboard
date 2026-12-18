@@ -1,13 +1,15 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-bizi}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bizi_password}
       POSTGRES_DB: ${POSTGRES_DB:-bizidashboard}
     command: postgres -c shared_preload_libraries=pg_stat_statements
     volumes:
-      - postgres-data-dev:/var/lib/postgresql/data
+      # PG18 usa /var/lib/postgresql/<major>/docker como PGDATA; montar la raiz
+      # del volumen (igual que docker-compose.yml) para que persista de verdad.
+      - postgres-data-dev:/var/lib/postgresql
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -17,7 +19,7 @@ services:
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.12-alpine
     command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
     ports:
       - "127.0.0.1:6379:6379"
