@@ -1,4 +1,4 @@
-import { getCityCatalogEntry } from './city-catalog';
+import { getCityCatalogEntry } from './city-catalog.ts';
 import {
   assertTimezone,
   readBoolean,
@@ -6,7 +6,7 @@ import {
   readNumber,
   readString,
   type EnvRecord,
-} from './env-reader';
+} from './env-reader.ts';
 
 export type InstanceMapStyleConfig = {
   styleUrlDark?: string;
