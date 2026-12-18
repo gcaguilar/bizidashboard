@@ -101,6 +101,6 @@
   },
   "overrides": {
     "lodash": "4.18.1",
-    "valibot": "1.5.0"
+    "valibot": "1.6.0"
   }
 }
