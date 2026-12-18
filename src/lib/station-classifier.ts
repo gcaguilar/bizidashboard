@@ -34,7 +34,7 @@ export function classifyStation(
   currentAnchorsOrTargetBand: number | TargetBand,
   globalMetricsOrRotationPercentile: StationBaseMetrics | number,
   timeBandMetricsArg?: TimeBandMetrics[],
-  targetBandArg?: TargetBand,
+  _targetBandArg?: TargetBand,
   allGlobalMetricsArg?: Record<string, StationBaseMetrics>,
   rotationPercentileOverride?: number
 ): { classification: StationClassification; reasons: string[] } {
@@ -48,10 +48,6 @@ export function classifyStation(
   const timeBandMetrics = legacyCall
     ? (currentBikesOrTimeBandMetrics as TimeBandMetrics[])
     : (timeBandMetricsArg ?? []);
-  const targetBand = legacyCall
-    ? (currentAnchorsOrTargetBand as TargetBand)
-    : (targetBandArg as TargetBand);
-  void targetBand;
   const rotationPercentileLegacy = legacyCall
     ? Math.max(0, Math.min(1, (globalMetricsOrRotationPercentile as number) / 100))
     : null;

@@ -88,7 +88,7 @@ updates:
     ignore:
       - dependency-name: 'oxlint'
         update-types: ['version-update:semver-major']
-      # oxlint-tsgolint sigue la versión de TypeScript (7.0.2001 = TS 7.0.2),
+      # oxlint-tsgolint sigue la versión de TypeScript (7.1.2000 = TS 7.1.2),
       # así que sus "majors" no son semver reales: los deja fuera de las PRs automáticas.
       - dependency-name: 'oxlint-tsgolint'
         update-types: ['version-update:semver-major']
