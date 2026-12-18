@@ -186,6 +186,48 @@ describe('runCollection', () => {
     expect(releaseMock).toHaveBeenCalled();
   });
 
+  it('surfaces a warning when stations omit num_docks_available', async () => {
+    getSnapshotCountMock.mockResolvedValue(0);
+    fetchStationStatusMock.mockResolvedValue({
+      last_updated: 1773915600,
+      ttl: 0,
+      version: '2.3',
+      data: {
+        stations: [
+          {
+            station_id: '1',
+            num_bikes_available: 7,
+            num_docks_available: 0,
+          },
+          {
+            station_id: '2',
+            num_bikes_available: 3,
+            num_docks_available: 0,
+          },
+        ],
+      },
+      missingDocksStationIds: ['2'],
+    });
+    validateAndStoreMock.mockResolvedValue({
+      success: true,
+      warnings: [],
+      errors: [],
+      storageResult: { count: 2, duplicateCount: 0 },
+      metrics: {
+        freshness: { lastUpdated: new Date('2026-03-19T10:20:00.000Z') },
+        lineage: { gbfsVersion: '2.3' },
+        volume: { stationCount: 2 },
+      },
+    });
+
+    const result = await runCollection();
+
+    expect(result.success).toBe(true);
+    expect(result.warnings).toContain(
+      '1 stations do not report num_docks_available; using 0 for free docks.'
+    );
+  });
+
   it('refreshes station metadata when the status feed references missing station ids', async () => {
     getSnapshotCountMock.mockResolvedValue(0);
     getStationMetadataCountMock.mockResolvedValue(275);

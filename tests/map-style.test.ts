@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DARK_STYLE_URL, buildMapStyle, type MapStyle } from '@/lib/map-style';
+import {
+  DEFAULT_DARK_STYLE_URL,
+  buildMapStyle,
+  resolveMapStyle,
+  type MapStyle,
+} from '@/lib/map-style';
 
 type RasterSource = { tiles?: string[]; attribution?: string };
 
@@ -55,5 +60,20 @@ describe('buildMapStyle', () => {
 
     expect(rasterSource(style).tiles).toHaveLength(2);
     expect(rasterSource(style).attribution).toBe('&copy; Example');
+  });
+
+  it('prefers runtime MAP_* config over build-time defaults', () => {
+    const style = resolveMapStyle('dark', {
+      styleUrlDark: 'https://runtime.example.com/style.json',
+    });
+    expect(style).toBe('https://runtime.example.com/style.json');
+
+    const light = resolveMapStyle('light', {
+      tileUrlsLight: 'https://runtime.example.com/{z}/{x}/{y}.png',
+      attributionLight: '&copy; Runtime',
+      glyphsUrl: 'https://runtime.example.com/glyphs/{fontstack}/{range}.pbf',
+    });
+    expect(rasterSource(light).tiles).toEqual(['https://runtime.example.com/{z}/{x}/{y}.png']);
+    expect(rasterSource(light).attribution).toBe('&copy; Runtime');
   });
 });

@@ -98,7 +98,8 @@ describe('GBFS 2.x and 3.0 normalization', () => {
     });
 
     expect(response.data.stations[0].num_docks_available).toBe(0);
-    expect(response.data.stations[0].__missingDocks).toBe(true);
+    expect(response.data.stations[0]).not.toHaveProperty('__missingDocks');
+    expect(response.missingDocksStationIds).toEqual(['0040538ab5927c1baca18b9420c3c078']);
   });
 
   it('normalizes localized station information names and addresses', () => {

@@ -13,12 +13,6 @@ type LocalParts = {
 
 const isValidDate = (date: Date): boolean => !Number.isNaN(date.getTime());
 
-const lastSundayOfMonth = (year: number, monthIndex: number): number => {
-  const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0));
-  const dayOfWeek = lastDay.getUTCDay();
-  return lastDay.getUTCDate() - dayOfWeek;
-};
-
 const getLocalParts = (date: Date): LocalParts => ({
   year: date.getUTCFullYear(),
   month: date.getUTCMonth() + 1,
@@ -109,16 +103,6 @@ export function getDSTTransitions(
   year: number,
   timeZone: string = getInstanceTimezone()
 ): { spring: Date; fall: Date } {
-  if (timeZone === 'Europe/Madrid' || timeZone === 'Europe/Berlin' || timeZone === 'Europe/Paris') {
-    const springDay = lastSundayOfMonth(year, 2);
-    const fallDay = lastSundayOfMonth(year, 9);
-
-    return {
-      spring: new Date(Date.UTC(year, 2, springDay, 1, 0, 0, 0)),
-      fall: new Date(Date.UTC(year, 9, fallDay, 1, 0, 0, 0)),
-    };
-  }
-
   // Generic scan for zones with DST: find first instant of each offset change.
   const transitions: Date[] = [];
   let previousOffset = getTimezoneOffset(new Date(Date.UTC(year, 0, 1, 0, 0, 0)), timeZone);
@@ -128,7 +112,7 @@ export function getDSTTransitions(
     if (offset !== previousOffset) {
       let low = cursor - 6 * 60 * 60 * 1000;
       let high = cursor;
-      while (high - low > 1000) {
+      while (high - low > 1) {
         const mid = Math.floor((low + high) / 2);
         if (getTimezoneOffset(new Date(mid), timeZone) === previousOffset) {
           low = mid;

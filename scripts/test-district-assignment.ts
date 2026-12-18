@@ -1,19 +1,58 @@
 import fs from 'fs';
+import path from 'path';
+import { parseInstanceConfig } from '../src/lib/instance-config';
 
 type DistrictFeature = {
   geometry: {
     type: 'Polygon' | 'MultiPolygon';
     coordinates: number[][][] | number[][][][];
   };
-  properties: { distrito: string };
+  properties: Record<string, unknown> & { distrito?: string };
 };
 
 type DistrictCollection = {
   features: DistrictFeature[];
 };
 
+function readArg(name: string): string | undefined {
+  const index = process.argv.indexOf(name);
+  return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+function resolveGeojsonPath(source: string): string {
+  if (fs.existsSync(source)) {
+    return source;
+  }
+  if (/^[a-z]+:\/\//iu.test(source)) {
+    throw new Error('Use --geojson with a local GeoJSON path; remote URLs are not read by this script.');
+  }
+  return path.join(process.cwd(), 'public', source.replace(/^\/+/, ''));
+}
+
+const configured = (() => {
+  try {
+    return parseInstanceConfig(process.env);
+  } catch {
+    return null;
+  }
+})();
+const geojsonSource =
+  readArg('--geojson') ??
+  process.env.DISTRICTS_GEOJSON_URL?.trim() ??
+  configured?.districts?.geojsonUrl;
+if (!geojsonSource) {
+  throw new Error(
+    'No districts GeoJSON configured. Set DISTRICTS_GEOJSON_URL/CITY or pass --geojson <path>.'
+  );
+}
+const nameProperty =
+  readArg('--property') ??
+  process.env.DISTRICTS_NAME_PROPERTY?.trim() ??
+  configured?.districts?.nameProperty ??
+  'distrito';
+
 const geojson: DistrictCollection = JSON.parse(
-  fs.readFileSync('public/data/distritos-zaragoza.geojson', 'utf-8')
+  fs.readFileSync(resolveGeojsonPath(geojsonSource), 'utf-8')
 );
 
 const stations = [
@@ -63,7 +102,10 @@ function findDistrict(point: [number, number], features: DistrictFeature[]): str
       f.geometry.type === 'Polygon'
         ? isPointInPolygon(point, coords as number[][][])
         : (coords as number[][][][]).some((poly) => isPointInPolygon(point, poly));
-    if (isInDistrict) return f.properties.distrito;
+    if (isInDistrict) {
+      const name = f.properties?.[nameProperty] ?? f.properties?.distrito;
+      return typeof name === 'string' ? name : null;
+    }
   }
   return null;
 }

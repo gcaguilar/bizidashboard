@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractFeedUrl, extractStationStatusUrl, type GBFSDiscovery } from '@/schemas/gbfs';
+import { extractFeedUrl, extractPreferredFeedUrl, type GBFSDiscovery } from '@/schemas/gbfs';
 
 const mockDiscovery: GBFSDiscovery = {
   last_updated: 1234567890,
@@ -39,20 +39,33 @@ const mockDiscoveryWithMissingFeed: GBFSDiscovery = {
 };
 
 describe('gbfs', () => {
-  describe('extractStationStatusUrl', () => {
+  describe('extractPreferredFeedUrl', () => {
     it('extracts station_status URL from Spanish locale', () => {
-      const url = extractStationStatusUrl(mockDiscovery);
+      const url = extractPreferredFeedUrl(mockDiscovery, 'station_status');
       expect(url).toBe('https://example.com/es/stations');
     });
 
     it('returns Spanish locale first (highest priority)', () => {
-      const url = extractStationStatusUrl(mockDiscovery);
+      const url = extractPreferredFeedUrl(mockDiscovery, 'station_status');
       expect(url).toContain('/es/');
     });
 
     it('returns null when station_status not found', () => {
-      const url = extractStationStatusUrl(mockDiscoveryWithMissingFeed);
+      const url = extractPreferredFeedUrl(mockDiscoveryWithMissingFeed, 'station_status');
       expect(url).toBeNull();
+    });
+
+    it('reads GBFS 3.0 data.feeds discovery', () => {
+      const discovery: GBFSDiscovery = {
+        last_updated: 1234567890,
+        version: '3.0',
+        data: {
+          feeds: [{ name: 'station_status', url: 'https://example.com/v3/stations' }],
+        },
+      };
+      expect(extractPreferredFeedUrl(discovery, 'station_status')).toBe(
+        'https://example.com/v3/stations'
+      );
     });
   });
 

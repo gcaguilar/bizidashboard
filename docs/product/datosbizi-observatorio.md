@@ -42,9 +42,9 @@ El informe mensual se compone en el servidor (`src/lib/monthly-report.ts`) y se 
 - Eficacia de la redistribución: la base de datos no registra los movimientos de los operarios, así que se mide por su efecto. Se señalan las estaciones con rotación por encima de la mediana que siguen acumulando horas sin servicio.
 - Conclusiones concretas del mes: la franja día-hora de mayor ocupación, el barrio con más horas sin bicis o sin huecos y el día más atípico, redactadas en lenguaje natural.
 - Picos anómalos: detección estadística robusta por día de la semana (`src/lib/service-anomalies.ts`). Un día se marca si su z-score robusto alcanza o supera `2.5` o, cuando la dispersión es cero, si se desvía al menos un `35 %`. Un día marcado no implica una causa confirmada.
-- Calendario curado: `src/lib/service-calendar.ts` adjunta festivos nacionales, Semana Santa, la ventana de Fiestas del Pilar y una lista editable de eventos (huelgas, obras, meteo adversa). Esa lista (`CURATED_SERVICE_EVENTS`) la mantiene el equipo cuando se confirma un evento.
+- Calendario configurable: `src/lib/service-calendar.ts` usa el calendario de la instancia (`SERVICE_CALENDAR_JSON` con festivos fijos y eventos; por defecto, los festivos nacionales fijos de España y una lista de eventos vacía). Los eventos (huelgas, obras, meteo adversa) se configuran por instancia, no hay eventos específicos de ciudad codificados, y Semana Santa se calcula a partir de la fecha de Pascua.
 
-Las consultas por día de la semana y hora convierten `bucketStart` (guardado en UTC) a la zona `Europe/Madrid` en SQL (`AT TIME ZONE`), igual que hacen los rollups del dashboard con `getLocalBucket`. Así la franja de mañana y el mapa de calor coinciden con el resto del producto.
+Las consultas por día de la semana y hora convierten `bucketStart` (guardado en UTC) a la zona horaria configurada de la instancia (`TIMEZONE`, por defecto `Europe/Madrid` o la del catálogo) en SQL (`AT TIME ZONE`), igual que hacen los rollups del dashboard con `getLocalBucket`. Así la franja de mañana y el mapa de calor coinciden con el resto del producto.
 
 La ventana de meses del informe y del índice es de `36` meses (`REPORT_MONTHS_WINDOW`), la misma que usa el sitemap para que ningún mes indexable quede marcado como `noindex`.
 

@@ -225,9 +225,7 @@ export class CollectionPipeline {
       }
 
       // ── Step 5: Validate and store ────────────────────────────────────
-      const missingDockStations = stationStatusResponse.data.stations.filter(
-        (station) => station.__missingDocks === true
-      ).length;
+      const missingDockStations = stationStatusResponse.missingDocksStationIds?.length ?? 0;
 
       const validationResult = await this._validation.validateAndStore(stationStatusResponse, {
         sourceUrl: this._config.sourceUrl,

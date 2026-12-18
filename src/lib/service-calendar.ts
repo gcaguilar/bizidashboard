@@ -1,4 +1,8 @@
-import { getInstanceConfig, type ServiceCalendarConfig } from '@/lib/instance-config';
+import {
+  getInstanceConfig,
+  type CuratedServiceEvent,
+  type ServiceCalendarConfig,
+} from '@/lib/instance-config';
 
 export type ServiceCauseKind = 'holiday' | 'event' | 'strike' | 'works' | 'weather';
 
@@ -11,13 +15,6 @@ type DateParts = {
   year: number;
   month: number;
   day: number;
-};
-
-type CuratedServiceEvent = {
-  from: string;
-  to?: string;
-  kind: ServiceCauseKind;
-  label: string;
 };
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;

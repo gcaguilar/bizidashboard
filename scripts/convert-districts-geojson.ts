@@ -5,7 +5,17 @@ import path from 'path';
 const EPSG_23030 = '+proj=utm +zone=30 +ellps=GRS80 +units=m +no_defs';
 const WGS84 = 'EPSG:4326';
 
+function readArg(name: string): string | undefined {
+  const index = process.argv.indexOf(name);
+  return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
 const ZARAGOZA_API_URL = 'https://www.zaragoza.es/sede/servicio/distrito.geojson';
+const sourceUrl = readArg('--api-url') ?? process.env.DISTRICTS_SOURCE_URL?.trim() ?? ZARAGOZA_API_URL;
+const outputPath =
+  readArg('--output') ?? process.env.DISTRICTS_OUTPUT_PATH?.trim() ?? 'public/data/distritos-zaragoza.geojson';
+const nameProperty =
+  readArg('--property') ?? process.env.DISTRICTS_NAME_PROPERTY?.trim() ?? 'distrito';
 
 type Position = [number, number];
 type Ring = Position[];
@@ -88,9 +98,9 @@ function convertFeatureCoordinates(feature: Feature): Feature {
 }
 
 async function fetchGeoJSON(): Promise<FeatureCollection> {
-  console.log('Fetching GeoJSON from Ayuntamiento de Zaragoza...');
+  console.log(`Fetching GeoJSON from ${sourceUrl}...`);
   
-  const response = await fetch(ZARAGOZA_API_URL);
+  const response = await fetch(sourceUrl);
   
   if (!response.ok) {
     throw new Error(`Failed to fetch: ${response.status} ${response.statusText}`);
@@ -112,7 +122,8 @@ function transformGeoJSON(data: FeatureCollection) {
     return {
       ...converted,
       properties: {
-        distrito: simplifiedName,
+        ...feature.properties,
+        [nameProperty]: simplifiedName,
         id: feature.properties.id,
         originalTitle: feature.properties.title,
       },
@@ -134,8 +145,8 @@ function transformGeoJSON(data: FeatureCollection) {
 
 async function main() {
   try {
-    const outputDir = path.join(process.cwd(), 'public', 'data');
-    const outputFile = path.join(outputDir, 'distritos-zaragoza.geojson');
+    const outputFile = path.resolve(process.cwd(), outputPath);
+    const outputDir = path.dirname(outputFile);
     
     if (!fs.existsSync(outputDir)) {
       fs.mkdirSync(outputDir, { recursive: true });
@@ -146,15 +157,16 @@ async function main() {
     
     console.log(`\nDistritos incluidos (${transformed.features.length}):`);
     transformed.features.forEach((f) => {
-      console.log(`  - ${f.properties.distrito}`);
+      console.log(`  - ${f.properties[nameProperty]}`);
     });
     
-    const acturArrabal = transformed.features.filter(
-      (f) => f.properties.distrito.includes('Actur') || f.properties.distrito.includes('Rabal')
-    );
+    const acturArrabal = transformed.features.filter((f) => {
+      const label = f.properties[nameProperty];
+      return typeof label === 'string' && (label.includes('Actur') || label.includes('Rabal'));
+    });
     console.log('\nActur y Arrabal:');
     acturArrabal.forEach((f) => {
-      console.log(`  - ${f.properties.distrito}: ${f.geometry.type}`);
+      console.log(`  - ${f.properties[nameProperty]}: ${f.geometry.type}`);
     });
     
     fs.writeFileSync(outputFile, JSON.stringify(transformed));

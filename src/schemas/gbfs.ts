@@ -39,6 +39,8 @@ export type GBFSResponse = {
     stations: StationStatus[];
     [key: string]: unknown;
   };
+  /** Out-of-band normalization metadata: stations without num_docks_available. */
+  missingDocksStationIds?: string[];
   [key: string]: unknown;
 };
 
@@ -213,9 +215,23 @@ function normalizeStationStatus(station: {
     station_id: station.station_id,
     num_bikes_available: bikes,
     num_docks_available: station.num_docks_available ?? 0,
-    ...(station.num_docks_available === undefined ? { __missingDocks: true } : {}),
     ...(normalizedLastReported !== undefined ? { last_reported: normalizedLastReported } : {}),
   };
+}
+
+function collectMissingDocksStationIds(data: unknown): string[] {
+  const stations = (data as { data?: { stations?: unknown } } | null | undefined)?.data?.stations;
+  if (!Array.isArray(stations)) {
+    return [];
+  }
+
+  return stations.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') {
+      return [];
+    }
+    const station = entry as Record<string, unknown>;
+    return typeof station.num_docks_available === 'number' ? [] : [String(station.station_id)];
+  });
 }
 
 function collectFeeds(discovery: GBFSDiscovery): GBFSFeed[] {
@@ -276,6 +292,7 @@ export function normalizeStationStatusResponse(data: unknown): GBFSResponse {
       ...result.data.data,
       stations: result.data.data.stations,
     },
+    missingDocksStationIds: collectMissingDocksStationIds(data),
   };
 }
 
@@ -308,10 +325,6 @@ export function validateStationInformation(data: unknown): StationInformation[] 
   }
 
   return result.data.data.stations;
-}
-
-export function extractStationStatusUrl(discovery: GBFSDiscovery): string | null {
-  return extractFeedUrl(discovery, 'station_status');
 }
 
 export function getAvailableFeedNames(discovery: GBFSDiscovery): string[] {

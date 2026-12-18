@@ -399,6 +399,3 @@ export async function fetchStationInformation(
   });
   return stations;
 }
-
-// Re-export helper for convenience
-export { extractStationStatusUrl } from '@/schemas/gbfs';
