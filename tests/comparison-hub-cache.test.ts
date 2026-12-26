@@ -172,6 +172,11 @@ describe('getComparisonHubData', () => {
     queryRawMock.mockResolvedValue([]);
   });
 
+  it('does not cache a comparison when required conclusions fail', async () => {
+    getDailyMobilityConclusionsMock.mockRejectedValueOnce(new Error('offline'));
+    expect(isUncached(await getComparisonHubData())).toBe(true);
+  });
+
   it('caches the final snapshot and relies on lightweight rankings plus shared cached series', async () => {
     const payload = await getComparisonHubData();
 
@@ -189,3 +194,4 @@ describe('getComparisonHubData', () => {
     expect(payload.sections).toEqual([]);
   });
 });
+import { isUncached } from '@/lib/cache/transient';

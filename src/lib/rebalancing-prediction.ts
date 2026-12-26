@@ -88,14 +88,15 @@ export function assessStationRisk(
   const riskEmptyAt3h = computeEmptyRisk(predictedRatio3h);
   const riskFullAt3h = computeFullRisk(predictedRatio3h);
 
-  // Demand proxy (rotation from patterns or metrics)
-  // For simplicity, sum of rotation in current time band divided by hours
-  const currentBand = getCurrentTimeBand(now.getHours());
-  const currentBandMetrics = timeBandMetrics.find((m) => m.timeBand === currentBand);
-  const avgDemandPerHour = currentBandMetrics ? currentBandMetrics.rotation : 0;
-  
-  const demandNextHour = avgDemandPerHour;
-  const demandNext3Hours = avgDemandPerHour * 3;
+  // Use observed hourly demand, independent of the historical window length.
+  const demandAt = (offset: number) => {
+    const bucket = getLocalBucket(new Date(now.getTime() + offset * 3_600_000));
+    const band = getCurrentTimeBand(bucket.hour);
+    const category = bucket.dayType === 'WEEKEND' ? 'weekend' : 'weekday';
+    return timeBandMetrics.find(m => m.timeBand === band && m.dayCategory === category)?.rotationPerHour ?? 0;
+  };
+  const demandNextHour = demandAt(0);
+  const demandNext3Hours = demandNextHour + demandAt(1) + demandAt(2);
 
   // Self correction: does the pattern return to target band naturally?
   let selfCorrectionProbability = 0;
@@ -108,7 +109,7 @@ export function assessStationRisk(
     for (let h = 1; h <= 4; h++) {
       const checkDate = new Date(now.getTime() + h * 60 * 60_000);
       const checkBucket = getLocalBucket(checkDate);
-      const checkPattern = patterns.find((p) => p.hour === checkBucket.hour);
+      const checkPattern = patterns.find((p) => p.hour === checkBucket.hour && p.dayType === checkBucket.dayType);
       
       if (checkPattern) {
         if (checkPattern.occupancyAvg >= targetBand.min && checkPattern.occupancyAvg <= targetBand.max) {

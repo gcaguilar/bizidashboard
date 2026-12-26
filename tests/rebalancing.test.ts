@@ -45,7 +45,7 @@ function makeTimeBandMetrics(overrides: Partial<TimeBandMetrics>[] = []): TimeBa
     { timeBand: 'valley' as const, dayCategory: 'weekday' as const },
     { timeBand: 'evening_peak' as const, dayCategory: 'weekday' as const },
     { timeBand: 'night' as const, dayCategory: 'weekday' as const },
-  ].map((b) => ({ ...makeBaseMetrics(), ...b }));
+  ].map((b) => ({ ...makeBaseMetrics(), rotationPerHour: 1, ...b }));
 
   return base.map((row, i) => ({ ...row, ...(overrides[i] ?? {}) }));
 }

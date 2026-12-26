@@ -1,5 +1,6 @@
 import { Prisma } from '@/generated/prisma/client';
 import { coalesceSumDemand, sumDemand } from './demand-sql';
+import { episodeGroups } from './episode-groups-sql';
 import { localDow, localHour } from './local-time-sql';
 import { getCurrentTimeBand } from '@/lib/target-bands';
 import { prisma } from '@/lib/db';
@@ -156,12 +157,15 @@ export async function getRebalancingAvailabilitySummary(
 
 export async function getStationTimeBandMetrics(days: number = 15): Promise<Record<string, TimeBandMetrics[]>> {
   const filter = buildRangeFilter('bucketStart', days);
+  const bands = Array.from({ length: 24 }, (_, hour) => getCurrentTimeBand(hour));
 
   const rows = await prisma.$queryRaw<
     Array<{
       stationId: string;
-      hourValue: number;
-      dayOfWeek: number;
+      timeBand: TimeBandMetrics['timeBand'];
+      dayCategory: TimeBandMetrics['dayCategory'];
+      rotationPerHour: number;
+      unsatisfiedDemandProxy: number;
       occupancyAvg: number;
       pctTimeEmpty: number;
       pctTimeFull: number;
@@ -171,80 +175,50 @@ export async function getStationTimeBandMetrics(days: number = 15): Promise<Reco
       variability: number;
     }>
   >`
+    WITH hourly AS (
     SELECT
       "stationId",
       ${localHour()} AS "hourValue",
       ${localDow()} AS "dayOfWeek",
+      COUNT(*) AS "observedHours",
       COALESCE(AVG("occupancyAvg"), 0) AS "occupancyAvg",
-      COALESCE(COUNT("stationId") FILTER (WHERE "bikesMin" <= 0)::float / NULLIF(COUNT("stationId"), 0), 0) AS "pctTimeEmpty",
-      COALESCE(COUNT("stationId") FILTER (WHERE "anchorsMin" <= 0)::float / NULLIF(COUNT("stationId"), 0), 0) AS "pctTimeFull",
+      COUNT(*) FILTER (WHERE "bikesMin" <= 0)::float / COUNT(*) AS "pctTimeEmpty",
+      COUNT(*) FILTER (WHERE "anchorsMin" <= 0)::float / COUNT(*) AS "pctTimeFull",
       ${coalesceSumDemand()} AS "rotation",
       COALESCE(${sumDemand()} / NULLIF(AVG("bikesAvg"), 0), 0) AS "rotationPerBike",
-      COALESCE(COUNT("stationId") FILTER (WHERE "bikesMax" = "bikesMin")::float / NULLIF(COUNT("stationId"), 0), 0) AS "persistenceProxy",
+      COUNT(*) FILTER (WHERE "bikesMax" = "bikesMin")::float / COUNT(*) AS "persistenceProxy",
       COALESCE(STDDEV_POP("occupancyAvg"), 0) AS "variability"
     FROM "HourlyStationStat"
     WHERE ${filter}
+    GROUP BY 1, 2, 3
+    )
+    SELECT
+      "stationId",
+      (ARRAY[${Prisma.join(bands)}]::text[])["hourValue" + 1] AS "timeBand",
+      CASE WHEN "dayOfWeek" IN (0, 6) THEN 'weekend' ELSE 'weekday' END AS "dayCategory",
+      AVG("occupancyAvg") AS "occupancyAvg",
+      AVG("pctTimeEmpty") AS "pctTimeEmpty",
+      AVG("pctTimeFull") AS "pctTimeFull",
+      SUM("rotation")::float AS "rotation",
+      SUM("rotation")::float / SUM("observedHours") AS "rotationPerHour",
+      AVG("rotationPerBike") AS "rotationPerBike",
+      AVG("persistenceProxy") AS "persistenceProxy",
+      AVG("variability") AS "variability",
+      SUM("pctTimeEmpty" * "rotation") AS "unsatisfiedDemandProxy"
+    FROM hourly
     GROUP BY 1, 2, 3
   `;
 
   const map: Record<string, TimeBandMetrics[]> = {};
 
-  const getDayCategory = (dow: number) => (dow === 0 || dow === 6 ? 'weekend' : 'weekday');
-
   for (const row of rows) {
-    const timeBand = getCurrentTimeBand(row.hourValue);
-    const dayCategory = getDayCategory(row.dayOfWeek);
-
-    if (!map[row.stationId]) {
-      map[row.stationId] = [];
-    }
-
-    let bandMetric = map[row.stationId].find((b) => b.timeBand === timeBand && b.dayCategory === dayCategory);
-    if (!bandMetric) {
-      bandMetric = {
-        timeBand,
-        dayCategory,
-        occupancyAvg: 0,
-        pctTimeEmpty: 0,
-        pctTimeFull: 0,
-        rotation: 0,
-        rotationPerBike: 0,
-        persistenceProxy: 0,
-        criticalEpisodeAvgMinutes: 0,
-        netImbalance: 0,
-        variability: 0,
-        unsatisfiedDemandProxy: 0,
-      };
-      map[row.stationId].push(bandMetric);
-    }
-
-    // Accumulate for later averaging. This is an approximation since we group by hour + DOW first, 
-    // but averaging across the band is sufficient.
-    bandMetric.occupancyAvg += Number(row.occupancyAvg);
-    bandMetric.pctTimeEmpty += Number(row.pctTimeEmpty);
-    bandMetric.pctTimeFull += Number(row.pctTimeFull);
-    bandMetric.rotation += Number(row.rotation);
-    bandMetric.rotationPerBike += Number(row.rotationPerBike);
-    bandMetric.persistenceProxy += Number(row.persistenceProxy);
-    bandMetric.variability += Number(row.variability);
-    bandMetric.unsatisfiedDemandProxy += Number(row.pctTimeEmpty) * Number(row.rotation); // proxy: empty % * demand
-  }
-
-  // Normalize by number of hours in band * days
-  for (const stationId in map) {
-    for (const bandMetric of map[stationId]) {
-      const isNight = bandMetric.timeBand === 'night';
-      const hoursInBand = isNight ? 10 : bandMetric.timeBand === 'valley' ? 7 : 3;
-      const daysInCat = bandMetric.dayCategory === 'weekday' ? 5 : 2;
-      const div = hoursInBand * daysInCat;
-
-      bandMetric.occupancyAvg /= div;
-      bandMetric.pctTimeEmpty /= div;
-      bandMetric.pctTimeFull /= div;
-      bandMetric.rotationPerBike /= div;
-      bandMetric.persistenceProxy /= div;
-      bandMetric.variability /= div;
-    }
+    // Each observed local hour/day slot contributes once; missing slots are unknown.
+    const { stationId, ...metrics } = row;
+    (map[stationId] ??= []).push({
+      ...metrics,
+      criticalEpisodeAvgMinutes: 0,
+      netImbalance: 0,
+    });
   }
 
   return map;
@@ -253,12 +227,8 @@ export async function getStationTimeBandMetrics(days: number = 15): Promise<Reco
 /**
  * Rachas exactas sin bicis o sin anclajes por estacion.
  *
- * Se resuelve con un unico CTE ordenado una vez por estacion: el numero de
- * grupo de cada racha sale de restar dos `ROW_NUMBER()` (el clasico
- * group-and-gaps), y las rachas vacia/llena se apilan con `UNION ALL` antes de
- * agregar. La version anterior repetia el `ROW_NUMBER()` base dos veces y
- * unia las dos tablas de rachas contra `Station` (275 x N x M filas), lo que
- * dominaba el coste del informe sobre ~3M de snapshots.
+ * Si faltan datos precalculados, ambas rachas se calculan con una misma
+ * ventana por estación y se combinan con UNION ALL antes de agregar.
  *
  * Nota: las estaciones sin ninguna racha no aparecen en el mapa. El consumidor
  * (`buildRebalancingReport`) mantiene el valor por defecto 0, igual que hacia
@@ -340,30 +310,21 @@ async function getCriticalEpisodesFromSnapshots(days: number): Promise<Record<st
       episodeCount: number;
     }>
   >`
-    WITH ordered AS (
-      SELECT "stationId", "recordedAt",
-        "bikesAvailable" <= 0 AS empty_flag,
-        "anchorsFree" <= 0 AS full_flag,
-        ROW_NUMBER() OVER (PARTITION BY "stationId" ORDER BY "recordedAt") AS position
+    WITH gaps AS (${episodeGroups(Prisma.sql`
+      SELECT "stationId", "recordedAt", "bikesAvailable", "anchorsFree"
       FROM "StationStatus"
       WHERE ${filter}
-    ),
-    gaps AS (
-      SELECT "stationId", "recordedAt", empty_flag, full_flag,
-        position - ROW_NUMBER() OVER (PARTITION BY "stationId", empty_flag ORDER BY "recordedAt") AS empty_grp,
-        position - ROW_NUMBER() OVER (PARTITION BY "stationId", full_flag ORDER BY "recordedAt") AS full_grp
-      FROM ordered
-    ),
+    `)}),
     episodes AS (
       SELECT "stationId", 'empty' AS kind, MIN("recordedAt") AS started_at, MAX("recordedAt") AS ended_at
       FROM gaps
-      WHERE empty_flag
+      WHERE "bikesAvailable" <= 0
       GROUP BY "stationId", empty_grp
       HAVING MAX("recordedAt") > MIN("recordedAt")
       UNION ALL
       SELECT "stationId", 'full' AS kind, MIN("recordedAt") AS started_at, MAX("recordedAt") AS ended_at
       FROM gaps
-      WHERE full_flag
+      WHERE "anchorsFree" <= 0
       GROUP BY "stationId", full_grp
       HAVING MAX("recordedAt") > MIN("recordedAt")
     )

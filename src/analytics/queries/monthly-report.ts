@@ -5,6 +5,7 @@ import { logger } from '@/lib/logger';
 import { getMonthBounds, isValidMonthKey } from '@/lib/months';
 import { getInstanceTimezone } from '@/lib/instance-config';
 import { coalesceSumDemand } from './demand-sql';
+import { episodeGroups } from './episode-groups-sql';
 import { toSerializableNumber } from './serialize';
 
 export type MonthlyStationMetricRow = {
@@ -171,14 +172,7 @@ export async function getMonthlyEpisodeRows(
         WHERE "recordedAt" >= ${start}::timestamp AND "recordedAt" < ${endExclusive}::timestamp`;
 
   const rows = await prisma.$queryRaw<RawStationCriticalEpisodeRow[]>`
-    WITH gaps AS (
-      SELECT s."stationId", s."recordedAt", s."bikesAvailable", s."anchorsFree",
-        ROW_NUMBER() OVER (PARTITION BY s."stationId" ORDER BY s."recordedAt")
-        - ROW_NUMBER() OVER (PARTITION BY s."stationId", CASE WHEN s."bikesAvailable" <= 0 THEN 0 ELSE 1 END ORDER BY s."recordedAt") AS empty_grp,
-        ROW_NUMBER() OVER (PARTITION BY s."stationId" ORDER BY s."recordedAt")
-        - ROW_NUMBER() OVER (PARTITION BY s."stationId", CASE WHEN s."anchorsFree" <= 0 THEN 0 ELSE 1 END ORDER BY s."recordedAt") AS full_grp
-      FROM (${source}) s
-    ),
+    WITH gaps AS (${episodeGroups(source)}),
     empty_episodes AS (
       SELECT "stationId", 'empty' AS kind, MIN("recordedAt") AS "startedAt", MAX("recordedAt") AS "endedAt",
         EXTRACT(EPOCH FROM (MAX("recordedAt") - MIN("recordedAt"))) / 60 AS "durationMinutes"

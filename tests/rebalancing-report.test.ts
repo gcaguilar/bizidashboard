@@ -84,7 +84,7 @@ describe('buildRebalancingReport', () => {
     const report = await buildRebalancingReport({ days: 15, district: 'Centro' });
 
     expect(withStaleCacheMock).toHaveBeenCalledWith(
-      'rebalancing-report:days=15:base',
+      'rebalancing-report:v2:days=15:base',
       { softTtlSeconds: 300, hardTtlSeconds: 21_600 },
       expect.any(Function)
     );

@@ -50,6 +50,7 @@ describe('station-classifier', () => {
         ...defaultMetrics,
         timeBand: 'morning_peak',
         dayCategory: 'weekday',
+        rotationPerHour: 1,
         pctTimeEmpty: 0.15,
       },
     ];

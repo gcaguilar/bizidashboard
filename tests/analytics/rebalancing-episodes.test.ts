@@ -25,7 +25,9 @@ const ROW = {
 };
 
 function sqlOf(call: unknown[]): string {
-  return (call[0] as TemplateStringsArray).join('?');
+  return (call[0] as TemplateStringsArray)
+    .map((part, i) => part + ((call[i + 1] as { sql?: string } | undefined)?.sql ?? ''))
+    .join('');
 }
 
 describe('rebalancing critical episodes', () => {

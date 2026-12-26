@@ -12,6 +12,7 @@ import { CacheTTL } from '@/lib/cache/config';
 
 import { inferStationType } from '@/lib/station-typology';
 import { getTargetBand, getCurrentTimeBand } from '@/lib/target-bands';
+import { getLocalHour } from '@/analytics/time-buckets';
 import { classifyStation, precomputeRotationPercentiles } from '@/lib/station-classifier';
 import { assessStationRisk } from '@/lib/rebalancing-prediction';
 import { buildNetworkContext } from '@/lib/rebalancing-network';
@@ -52,7 +53,7 @@ export async function buildRebalancingReport(options: {
   district?: string | null;
 } = {}): Promise<RebalancingReport> {
   const days = options.days ?? 15;
-  const cacheKey = `rebalancing-report:days=${days}:base`;
+  const cacheKey = `rebalancing-report:v2:days=${days}:base`;
 
   // El informe base agrega 15 dias de snapshots (millones de filas). Se sirve
   // con stale-while-revalidate: entre 5 minutos y 6 horas se devuelve la
@@ -77,7 +78,7 @@ export async function buildRebalancingReport(options: {
       withCache(`rebalancing:global-metrics:days=${days}`, CacheTTL.HISTORICAL, () =>
         getStationGlobalMetrics(days)
       ),
-      withCache(`rebalancing:time-band-metrics:days=${days}`, CacheTTL.HISTORICAL, () =>
+      withCache(`rebalancing:time-band-metrics:v2:days=${days}`, CacheTTL.HISTORICAL, () =>
         getStationTimeBandMetrics(days)
       ),
       getCriticalEpisodes(days),
@@ -108,7 +109,7 @@ export async function buildRebalancingReport(options: {
     const distanceMatrix = getStationDistanceMatrix(stationCoords, DEFAULT_LOGISTICS_CONFIG.maxTransferDistanceMeters);
 
     const now = new Date();
-    const currentHour = now.getHours();
+    const currentHour = getLocalHour(now);
     const currentTimeBand = getCurrentTimeBand(currentHour);
 
     // Build fallback metrics from live snapshot when no hourly rollup data exists

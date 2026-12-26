@@ -184,4 +184,94 @@ describe.skipIf(!integrationUrl)('real SQL against Postgres', () => {
     const coverage = await getCoverageSummary();
     expect(coverage.totalStations).toBe(3);
   }, 60_000);
+
+  it('separates critical runs and excludes isolated samples', async () => {
+    const { getMonthlyEpisodeRows } = await import('@/analytics/queries/monthly-report');
+    const at = (i: number) => new Date(Date.UTC(2024, 1, 10, 12, i * 5));
+    await prisma.stationStatus.createMany({
+      data: [0, 0, 2, 0, 2, 0, 0, 0].map((bikesAvailable, i) => ({
+        stationId: 'A', recordedAt: at(i), bikesAvailable, anchorsFree: i === 3 || i === 4 ? 0 : 1,
+      })),
+    });
+    const rows = await getMonthlyEpisodeRows('2024-02');
+    expect(rows.sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
+      .map(row => [row.kind, row.startedAt, row.durationMinutes])).toEqual([
+      ['empty', at(0), 5], ['full', at(3), 5], ['empty', at(5), 10],
+    ]);
+  });
+
+  it('computes periods and both rankings from daily observations', async () => {
+    const { getDailyMobilityConclusions } = await import('@/lib/mobility-conclusions');
+    await prisma.dailyStationStat.createMany({
+      data: ['A', 'B', 'C', 'A'].map((stationId, i) => ({
+        stationId, bucketDate: new Date(Date.UTC(2024, i === 3 ? 0 : 1, 10)),
+        bikesMin: 0, bikesMax: i + 1, bikesAvg: 1, anchorsMin: 1, anchorsMax: 2,
+        anchorsAvg: 1.5, occupancyAvg: (i + 1) / 10, sampleCount: 6,
+      })),
+    });
+    const { payload } = await getDailyMobilityConclusions('2024-02');
+    expect(payload.metrics).toMatchObject({
+      demandLast7Days: 9, demandPrevious7Days: 5, occupancyLast7Days: 0.2, occupancyPrevious7Days: 0.4,
+    });
+    expect(payload.topStationsByDemand.map(s => s.stationId)).toEqual(['C', 'B', 'A']);
+    expect(payload.leastUsedStations.map(s => s.stationId)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('normalizes sparse time bands and keeps demand weighted by hourly rotation', async () => {
+    const { getStationTimeBandMetrics } = await import('@/analytics/queries/rebalancing');
+    const { getLocalBucket } = await import('@/analytics/time-buckets');
+    const bucketStart = hourFloor(Date.now() - 24 * HOUR);
+    bucketStart.setUTCHours(12);
+    bucketStart.setUTCHours(8 - getLocalBucket(bucketStart).hour + 12);
+    const prior = new Date(bucketStart.getTime() - 7 * 24 * HOUR);
+    prior.setUTCHours(prior.getUTCHours() + 8 - getLocalBucket(prior).hour);
+    const stationId = 'sparse';
+    await prisma.station.create({ data: { id: stationId, name: stationId, lat: 41, lon: 0, capacity: 20 } });
+    await prisma.hourlyStationStat.createMany({
+      data: [0, 7].map(days => ({
+        stationId, bucketStart: days ? prior : bucketStart,
+        bikesMin: days ? 1 : 0, bikesMax: 3, bikesAvg: 2, anchorsMin: 1,
+        anchorsMax: 2, anchorsAvg: 1.5, occupancyAvg: days ? 0.5 : 0.25, sampleCount: 6,
+      })),
+    });
+    await prisma.hourlyStationStat.createMany({
+      data: [1, -3].map(offset => ({
+        stationId, bucketStart: new Date(bucketStart.getTime() + offset * HOUR),
+        bikesMin: offset === 1 ? 1 : 0, bikesMax: 4, bikesAvg: 2, anchorsMin: 1,
+        anchorsMax: 2, anchorsAvg: 1.5, occupancyAvg: 0.25, sampleCount: 6,
+      })),
+    });
+    const rows = (await getStationTimeBandMetrics(15))[stationId];
+    const weekend = getLocalBucket(bucketStart).dayType === 'WEEKEND';
+    const div = 2; // Two observed hour/day slots, including one sampled twice.
+    expect(rows).toHaveLength(2);
+    const morning = rows.find(row => row.timeBand === 'morning_peak');
+    expect(morning).not.toHaveProperty('stationId');
+    expect(morning).toMatchObject({
+      timeBand: 'morning_peak', dayCategory: weekend ? 'weekend' : 'weekday',
+      occupancyAvg: 0.625 / div, rotation: 11, rotationPerBike: 5.5 / div,
+      pctTimeEmpty: 0.5 / div, unsatisfiedDemandProxy: 3.5, variability: 0.125 / div,
+    });
+    expect(morning?.rotationPerHour).toBeCloseTo(11 / 3);
+    expect(rows.find(row => row.timeBand === 'night')?.pctTimeEmpty).toBe(1);
+  });
+
+  it('breaks ranking ties by name and id and leaves an absent previous period empty', async () => {
+    const { getDailyMobilityConclusions } = await import('@/lib/mobility-conclusions');
+    const ids = ['f', 'c', 'a', 'e', 'b', 'd'];
+    await prisma.station.createMany({
+      data: ids.map(id => ({ id, name: id === 'f' ? 'First' : 'Other', lat: 41, lon: 0, capacity: 20 })),
+    });
+    await prisma.dailyStationStat.createMany({
+      data: ids.map(stationId => ({
+        stationId, bucketDate: new Date('2024-06-03T00:00:00Z'), bikesMin: 0, bikesMax: 1,
+        bikesAvg: 1, anchorsMin: 1, anchorsMax: 2, anchorsAvg: 1.5, occupancyAvg: 0.5, sampleCount: 6,
+      })),
+    });
+    const { payload } = await getDailyMobilityConclusions('2024-06');
+    expect(payload.metrics).toMatchObject({ demandPrevious7Days: 0, occupancyPrevious7Days: 0 });
+    for (const ranking of [payload.topStationsByDemand, payload.leastUsedStations]) {
+      expect(ranking.map(row => row.stationId)).toEqual(['f', 'a', 'b', 'c', 'd']);
+    }
+  });
 });

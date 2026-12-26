@@ -27,6 +27,7 @@ export type StationBaseMetrics = {
 };
 
 export type TimeBandMetrics = StationBaseMetrics & {
+  rotationPerHour: number;
   timeBand: TimeBand;
   dayCategory: DayCategory;
 };

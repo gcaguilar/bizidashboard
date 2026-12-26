@@ -1,4 +1,5 @@
 import { getRedisClient } from './redis'
+import { isUncached } from './transient'
 import { captureExceptionWithContext } from '@/lib/sentry-reporting'
 import { logger } from '@/lib/logger'
 import { CacheTTL } from './config'
@@ -27,6 +28,30 @@ function reportCacheErrorOnce(
 
 function getNamespacedKey(key: string): string {
   return `${CITY}:${key}`
+}
+
+export async function cachedJsonKeys(
+  keys: string[],
+  valid: (value: unknown, key: string) => boolean
+): Promise<Set<string>> {
+  const hits = new Set<string>()
+  if (!keys.length) return hits
+  try {
+    const client = await getRedisClient()
+    if (!client) return hits
+    const values = await client.mGet(keys.map(getNamespacedKey))
+    values.forEach((value, i) => {
+      if (!value) return
+      try {
+        if (valid(JSON.parse(value), keys[i])) hits.add(keys[i])
+      } catch (error) {
+        reportCacheErrorOnce('cachedJsonKeys.parse', error, { key: keys[i] })
+      }
+    })
+  } catch (error) {
+    reportCacheErrorOnce('cachedJsonKeys', error)
+  }
+  return hits
 }
 
 export async function getCachedJson<T>(key: string): Promise<T | null> {
@@ -95,9 +120,10 @@ export async function setCachedJson(
  * Removes an entry so the next read recomputes it. Used to invalidate persisted
  * artifacts after a backfill or retention change.
  */
-export async function deleteCachedJson(key: string): Promise<void> {
+export async function deleteCachedJson(key: string, strict = false): Promise<void> {
   const client = await getRedisClient()
 
+  if (!client && strict && process.env.REDIS_URL) throw new Error('Redis unavailable during invalidation')
   if (!client) return
 
   const fullKey = getNamespacedKey(key)
@@ -110,6 +136,7 @@ export async function deleteCachedJson(key: string): Promise<void> {
       key: fullKey,
       error,
     })
+    if (strict) throw error
   }
 }
 
@@ -119,6 +146,8 @@ export type StaleCacheOptions = {
   /** Edad maxima tras la cual el valor viejo ya no se sirve. */
   hardTtlSeconds: number
 }
+
+type CoordinateWrite<T> = (loadAndStore: () => Promise<T>) => Promise<T>
 
 type StaleCacheEnvelope<T> = {
   value: T
@@ -140,7 +169,8 @@ function isStaleCacheEnvelope<T>(value: unknown): value is StaleCacheEnvelope<T>
 async function refreshStaleCache<T>(
   key: string,
   options: StaleCacheOptions,
-  fetcher: () => Promise<T>
+  fetcher: () => Promise<T>,
+  coordinate?: CoordinateWrite<T>
 ): Promise<T> {
   const namespacedKey = getNamespacedKey(key)
   const current = staleInflight.get(namespacedKey)
@@ -149,15 +179,17 @@ async function refreshStaleCache<T>(
     return current as Promise<T>
   }
 
-  const promise = (async () => {
+  const load = async () => {
     const freshValue = await fetcher()
+    if (isUncached(freshValue)) return freshValue
     await setCachedJson(
       key,
       { value: freshValue, storedAt: Date.now() } satisfies StaleCacheEnvelope<T>,
       options.hardTtlSeconds
     )
     return freshValue
-  })().finally(() => {
+  }
+  const promise = (coordinate ? coordinate(load) : load()).finally(() => {
     staleInflight.delete(namespacedKey)
   })
 
@@ -180,7 +212,8 @@ async function refreshStaleCache<T>(
 export async function withStaleCache<T>(
   key: string,
   options: StaleCacheOptions,
-  fetcher: () => Promise<T>
+  fetcher: () => Promise<T>,
+  coordinate?: CoordinateWrite<T>
 ): Promise<T> {
   if (
     !Number.isFinite(options.softTtlSeconds) ||
@@ -201,14 +234,14 @@ export async function withStaleCache<T>(
     }
 
     if (ageSeconds <= options.hardTtlSeconds) {
-      void refreshStaleCache(key, options, fetcher).catch((error) => {
+      void refreshStaleCache(key, options, fetcher, coordinate).catch((error) => {
         logger.warn('cache.stale_refresh_failed', { key, error })
       })
       return cachedValue.value
     }
   }
 
-  return refreshStaleCache(key, options, fetcher)
+  return refreshStaleCache(key, options, fetcher, coordinate)
 }
 
 const inflight = new Map<string, Promise<unknown>>()
@@ -216,27 +249,27 @@ const inflight = new Map<string, Promise<unknown>>()
 export async function withCache<T>(
   key: string,
   ttlSeconds: number | null = DEFAULT_TTL_SECONDS,
-  fetcher: () => Promise<T>
+  fetcher: () => Promise<T>,
+  valid?: (value: T) => boolean,
+  coordinate?: CoordinateWrite<T>
 ): Promise<T> {
   const cachedValue = await getCachedJson<T>(key)
 
-  if (cachedValue !== null) return cachedValue
+  if (cachedValue !== null && (!valid || valid(cachedValue))) return cachedValue
 
   const namespacedKey = getNamespacedKey(key)
   if (inflight.has(namespacedKey)) {
     return inflight.get(namespacedKey) as Promise<T>
   }
 
-  const promise = fetcher()
-    .then(async (freshValue) => {
-      await setCachedJson(key, freshValue, ttlSeconds)
-      inflight.delete(namespacedKey)
-      return freshValue
-    })
-    .catch((error) => {
-      inflight.delete(namespacedKey)
-      throw error
-    })
+  const load = async () => {
+    const freshValue = await fetcher()
+    if (!isUncached(freshValue)) await setCachedJson(key, freshValue, ttlSeconds)
+    return freshValue
+  }
+  const promise = (coordinate ? coordinate(load) : load()).finally(() => {
+    inflight.delete(namespacedKey)
+  })
 
   inflight.set(namespacedKey, promise)
   return promise

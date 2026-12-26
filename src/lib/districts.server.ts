@@ -35,9 +35,8 @@ export async function fetchDistrictCollection(): Promise<DistrictCollection | nu
         districtCollectionCache = collection;
         return collection;
       })
-      .catch((error) => {
+      .finally(() => {
         districtCollectionPromise = null;
-        throw error;
       });
   }
 

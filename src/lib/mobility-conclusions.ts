@@ -4,12 +4,14 @@ import { localHour } from '@/analytics/queries/local-time-sql';
 import { prisma } from '@/lib/db';
 import { withCache } from '@/lib/cache/cache';
 import { getRollupVersion, ROLLUP_SERIES_TTL_SECONDS } from '@/lib/cache/rollup-version';
-import { buildStationDistrictMap, fetchDistrictCollection } from '@/lib/districts';
+import { buildStationDistrictMap, getDistrictsGeojsonUrl } from '@/lib/districts';
+import { fetchDistrictCollection } from '@/lib/districts.server';
 import { formatRatioDelta, roundTo, toNumber } from '@/lib/format';
 import { formatMonthLabel, getMonthBounds, isValidMonthKey } from '@/lib/months';
 import { captureWarningWithContext } from '@/lib/sentry-reporting';
 import { getCoverageSummary } from '@/services/shared-data';
 import { getInstanceTimezone } from '@/lib/instance-config';
+import { isUncached, uncached } from '@/lib/cache/transient';
 
 const madridDateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: getInstanceTimezone(),
@@ -26,11 +28,14 @@ type CoverageRow = {
   totalDays: number | null;
 };
 
-type NumericRow = {
-  value: number | null;
+type PeriodRow = {
+  current: boolean;
+  demand: bigint;
+  occupancy: number;
 };
 
 type TopStationRow = {
+  ranking: 'top' | 'least';
   stationId: string;
   stationName: string;
   avgDemand: number | null;
@@ -302,51 +307,46 @@ function getDominantPeriod(weekdayDemand: number, weekendDemand: number): 'weekd
 }
 
 async function buildMobilityConclusionsPayload(dateKey: string, monthKey?: string | null): Promise<MobilityConclusionsPayload> {
+  let partial = false;
+  function failed(operation: string, error: unknown): never[] {
+    partial = true;
+    captureWarningWithContext('Mobility source failed; skipping cache write.', {
+      area: 'mobility.conclusions', operation, extra: { reason: String(error) },
+    });
+    return [];
+  }
   const selectedMonth = monthKey && isValidMonthKey(monthKey) ? monthKey : null;
   const range = buildConclusionsRange(selectedMonth ?? undefined);
 
   const [
     sharedCoverage,
-    demandLastRows,
-    demandPreviousRows,
-    occupancyLastRows,
-    occupancyPreviousRows,
+    periods,
     activeStationRows,
-    topStationsRows,
-    leastUsedStationsRows,
+    rankings,
     dayTypeProfileRows,
     peakHourRows,
     stationDemandRows,
     districts,
   ] = await Promise.all([
-      getCoverageSummary().catch(() => ({
-        firstRecordedAt: null,
-        lastRecordedAt: null,
-        totalSamples: 0,
-        totalStations: 0,
-        totalDays: 0,
-        generatedAt: new Date().toISOString(),
-      })),
-      prisma.$queryRaw<NumericRow[]>`
-        SELECT ${coalesceSumDemand()} AS value
+      getCoverageSummary().catch(error => {
+        failed('coverage', error);
+        return {
+          firstRecordedAt: null,
+          lastRecordedAt: null,
+          totalSamples: 0,
+          totalStations: 0,
+          totalDays: 0,
+          generatedAt: new Date().toISOString(),
+        };
+      }),
+      prisma.$queryRaw<PeriodRow[]>`
+        SELECT (${range.currentDaily}) AS "current",
+          ${coalesceSumDemand()} AS demand,
+          AVG("occupancyAvg") AS occupancy
         FROM "DailyStationStat"
-        WHERE ${range.currentDaily};
-      `.catch(() => []),
-      prisma.$queryRaw<NumericRow[]>`
-        SELECT ${coalesceSumDemand()} AS value
-        FROM "DailyStationStat"
-        WHERE ${range.previousDaily};
-      `.catch(() => []),
-      prisma.$queryRaw<NumericRow[]>`
-        SELECT COALESCE(AVG("occupancyAvg"), 0) AS value
-        FROM "DailyStationStat"
-        WHERE ${range.currentDaily};
-      `.catch(() => []),
-      prisma.$queryRaw<NumericRow[]>`
-        SELECT COALESCE(AVG("occupancyAvg"), 0) AS value
-        FROM "DailyStationStat"
-        WHERE ${range.previousDaily};
-      `.catch(() => []),
+        WHERE (${range.currentDaily}) OR (${range.previousDaily})
+        GROUP BY 1;
+      `.catch(error => failed('periods', error)),
       prisma.station.findMany({
         where: { isActive: true },
         select: {
@@ -354,32 +354,27 @@ async function buildMobilityConclusionsPayload(dateKey: string, monthKey?: strin
           lat: true,
           lon: true,
         },
-      }).catch(() => []),
+      }).catch(error => failed('stations', error)),
       prisma.$queryRaw<TopStationRow[]>`
-        SELECT
-          "DailyStationStat"."stationId" AS "stationId",
-          "Station".name AS "stationName",
-          ${avgDemand('DailyStationStat')} AS "avgDemand"
-        FROM "DailyStationStat"
-        INNER JOIN "Station" ON "Station".id = "DailyStationStat"."stationId"
-        WHERE ${range.topStationsDaily}
-        GROUP BY "DailyStationStat"."stationId", "Station".name
-        ORDER BY "avgDemand" DESC
-        LIMIT 5;
-      `.catch(() => []),
-      prisma.$queryRaw<TopStationRow[]>`
-        SELECT
-          "DailyStationStat"."stationId" AS "stationId",
-          "Station".name AS "stationName",
-          ${avgDemand('DailyStationStat')} AS "avgDemand"
-        FROM "DailyStationStat"
-        INNER JOIN "Station" ON "Station".id = "DailyStationStat"."stationId"
-        WHERE ${range.topStationsDaily}
-        GROUP BY "DailyStationStat"."stationId", "Station".name
-        HAVING COUNT(*) > 0
-        ORDER BY "avgDemand" ASC, "Station".name ASC
-        LIMIT 5;
-      `.catch(() => []),
+        WITH averages AS (
+          SELECT "stationId", ${avgDemand()} AS "avgDemand"
+          FROM "DailyStationStat"
+          WHERE ${range.topStationsDaily}
+          GROUP BY "stationId"
+        ), named AS (
+          SELECT a.*, s.name AS "stationName"
+          FROM averages a JOIN "Station" s ON s.id = a."stationId"
+        ), ranked AS (
+          (SELECT 'top' AS ranking, * FROM named
+            ORDER BY "avgDemand" DESC, "stationName", "stationId" LIMIT 5)
+          UNION ALL
+          (SELECT 'least' AS ranking, * FROM named
+            ORDER BY "avgDemand", "stationName", "stationId" LIMIT 5)
+        )
+        SELECT * FROM ranked
+        ORDER BY ranking, CASE WHEN ranking = 'top' THEN -"avgDemand" ELSE "avgDemand" END,
+          "stationName", "stationId";
+      `.catch(error => failed('rankings', error)),
       prisma.$queryRaw<DayTypeProfileRow[]>`
         WITH daily_totals AS (
           SELECT
@@ -400,7 +395,7 @@ async function buildMobilityConclusionsPayload(dateKey: string, monthKey?: strin
           COUNT(*) AS "daysCount"
         FROM daily_totals
         GROUP BY "dayType";
-      `.catch(() => []),
+      `.catch(error => failed('dayType', error)),
       prisma.$queryRaw<PeakHourRow[]>`
         SELECT
           ${localHour()} AS hour,
@@ -410,7 +405,7 @@ async function buildMobilityConclusionsPayload(dateKey: string, monthKey?: strin
         GROUP BY 1
         ORDER BY "demandScore" DESC, hour ASC
         LIMIT 3;
-      `.catch(() => []),
+      `.catch(error => failed('peakHour', error)),
       prisma.$queryRaw<StationDemandRow[]>`
         SELECT
           "stationId",
@@ -419,29 +414,30 @@ async function buildMobilityConclusionsPayload(dateKey: string, monthKey?: strin
         WHERE ${range.currentDaily}
         GROUP BY "stationId"
         ORDER BY "demandScore" DESC;
-      `.catch(() => []),
-      fetchDistrictCollection().catch(() => null),
+      `.catch(error => failed('stationDemand', error)),
+      fetchDistrictCollection().catch(error => {
+        failed('districts', error);
+        return null;
+      }),
     ]);
 
-  const demandLast7Days = toNumber(demandLastRows[0]?.value);
-  const demandPrevious7Days = toNumber(demandPreviousRows[0]?.value);
-  const occupancyLast7Days = toNumber(occupancyLastRows[0]?.value);
-  const occupancyPrevious7Days = toNumber(occupancyPreviousRows[0]?.value);
+  const current = periods.find((row) => row.current);
+  const previous = periods.find((row) => !row.current);
+  const demandLast7Days = toNumber(current?.demand);
+  const demandPrevious7Days = toNumber(previous?.demand);
+  const occupancyLast7Days = toNumber(current?.occupancy);
+  const occupancyPrevious7Days = toNumber(previous?.occupancy);
 
   const demandDeltaRatio = calculateDelta(demandLast7Days, demandPrevious7Days);
   const occupancyDeltaRatio = calculateDelta(occupancyLast7Days, occupancyPrevious7Days);
 
-  const topStationsByDemand = topStationsRows.map((row) => ({
+  const toStation = (row: TopStationRow) => ({
     stationId: row.stationId,
     stationName: row.stationName,
     avgDemand: roundTo(toNumber(row.avgDemand), 1),
-  }));
-
-  const leastUsedStations = leastUsedStationsRows.map((row) => ({
-    stationId: row.stationId,
-    stationName: row.stationName,
-    avgDemand: roundTo(toNumber(row.avgDemand), 1),
-  }));
+  });
+  const topStationsByDemand = rankings.filter((row) => row.ranking === 'top').map(toStation);
+  const leastUsedStations = rankings.filter((row) => row.ranking === 'least').map(toStation);
 
   const weekdayProfile = dayTypeProfileRows.find((row) => row.dayType === 'weekday');
   const weekendProfile = dayTypeProfileRows.find((row) => row.dayType === 'weekend');
@@ -596,7 +592,7 @@ async function buildMobilityConclusionsPayload(dateKey: string, monthKey?: strin
     );
   }
 
-  return {
+  const payload: MobilityConclusionsPayload = {
     dateKey,
     generatedAt: sharedCoverage.generatedAt ?? new Date().toISOString(),
     selectedMonth,
@@ -622,6 +618,7 @@ async function buildMobilityConclusionsPayload(dateKey: string, monthKey?: strin
     leastUsedStations,
     weekdayWeekendProfile,
   };
+  return partial || (!districts && getDistrictsGeojsonUrl()) ? uncached(payload) : payload;
 }
 
 function parseCachedPayload(rawPayload: unknown): MobilityConclusionsPayload | null {
@@ -690,10 +687,7 @@ export async function getDailyMobilityConclusions(monthKey?: string | null): Pro
       MONTHLY_CONCLUSIONS_CACHE_TTL_SECONDS,
       async () => buildMobilityConclusionsPayload(dateKey, monthKey)
     );
-    return {
-      payload,
-      fromCache: false,
-    };
+    return { payload, fromCache: false };
   }
 
   // Sin cache en Redis cada visita leia `MobilityBriefingCache` y escaneaba
@@ -771,6 +765,7 @@ async function loadDailyMobilityConclusions(dateKey: string): Promise<{
   }
 
   const payload = await buildMobilityConclusionsPayload(dateKey);
+  if (isUncached(payload)) return uncached({ payload, fromCache: false });
   const sourceLastDay = toDateOrNull(payload.sourceLastDay);
 
   if (cacheTableAvailable) {

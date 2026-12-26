@@ -69,6 +69,7 @@ vi.mock('@/lib/security/public-api', () => ({
 
 import { fetchHistoryMetadata, fetchSharedDatasetSnapshot } from '@/lib/api';
 import { getDailyMobilityConclusions } from '@/lib/mobility-conclusions';
+import { isUncached } from '@/lib/cache/transient';
 
 describe('shared data consistency', () => {
   beforeEach(() => {
@@ -185,17 +186,13 @@ describe('shared data consistency', () => {
     ]);
 
     queryRawMock
-      .mockResolvedValueOnce([{ value: 320 }])
-      .mockResolvedValueOnce([{ value: 300 }])
-      .mockResolvedValueOnce([{ value: 0.54 }])
-      .mockResolvedValueOnce([{ value: 0.52 }])
       .mockResolvedValueOnce([
-        { stationId: '1', stationName: 'Plaza Espana', avgDemand: 12 },
-        { stationId: '2', stationName: 'Paraninfo', avgDemand: 10 },
+        { current: false, demand: 300n, occupancy: 0.52 },
+        { current: true, demand: 320n, occupancy: 0.54 },
       ])
       .mockResolvedValueOnce([
-        { stationId: '2', stationName: 'Paraninfo', avgDemand: 2 },
-        { stationId: '1', stationName: 'Plaza Espana', avgDemand: 3 },
+        { ranking: 'least', stationId: '2', stationName: 'Paraninfo', avgDemand: 2 },
+        { ranking: 'top', stationId: '1', stationName: 'Plaza Espana', avgDemand: 12 },
       ])
       .mockResolvedValueOnce([
         { dayType: 'weekday', avgDemand: 15, avgOccupancy: 0.55, daysCount: 5 },
@@ -227,6 +224,17 @@ describe('shared data consistency', () => {
     );
   });
 
+  it.each([0, 1, 2, 3, 4])('returns uncached partial results for failed mobility query %i', async index => {
+    queryRawMock.mockReset().mockResolvedValue([]);
+    for (let i = 0; i < index; i++) {
+      queryRawMock.mockResolvedValueOnce(i === 0 ? [{ current: true, demand: 320n, occupancy: 0.54 }] : []);
+    }
+    queryRawMock.mockRejectedValueOnce(new Error('database unavailable'));
+    const { payload } = await getDailyMobilityConclusions('2026-03');
+    expect(isUncached(payload)).toBe(true);
+    if (index > 0) expect(payload.metrics.demandLast7Days).toBe(320);
+  });
+
   it('keeps dashboard and help coverage in sync', async () => {
     const dashboard = await fetchSharedDatasetSnapshot();
     const help = await fetchHistoryMetadata();
@@ -246,6 +254,12 @@ describe('shared data consistency', () => {
     const dashboard = await fetchSharedDatasetSnapshot();
     const help = await fetchHistoryMetadata();
     const report = await getDailyMobilityConclusions('2026-03');
+    expect(report.payload.metrics).toMatchObject({
+      demandLast7Days: 320, demandPrevious7Days: 300,
+      occupancyLast7Days: 0.54, occupancyPrevious7Days: 0.52,
+    });
+    expect(report.payload.topStationsByDemand[0]?.stationId).toBe('1');
+    expect(report.payload.leastUsedStations[0]?.stationId).toBe('2');
 
     const firstRecordedAt = Date.parse(dashboard.coverage.firstRecordedAt ?? '');
     const lastRecordedAt = Date.parse(dashboard.coverage.lastRecordedAt ?? '');

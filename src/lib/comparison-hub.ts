@@ -11,6 +11,7 @@ import { buildStationDistrictMap } from '@/lib/districts';
 import { fetchDistrictCollection } from '@/lib/districts.server';
 import { getHistorySeries } from '@/lib/history-read-model';
 import { getDailyMobilityConclusions } from '@/lib/mobility-conclusions';
+import { isUncached, uncached } from '@/lib/cache/transient';
 import { isValidMonthKey } from '@/lib/months';
 import { buildDistrictSeoRows } from '@/lib/seo-districts';
 import { getCityName } from '@/lib/site';
@@ -237,7 +238,7 @@ export async function getComparisonHubData(): Promise<ComparisonHubData> {
         previousMonthPayload: previousMonthConclusions?.payload ?? null,
       });
 
-      return {
+      const result = {
         latestMonth,
         generatedAt: nowIso,
         dataState: combineDataStates([
@@ -249,6 +250,11 @@ export async function getComparisonHubData(): Promise<ComparisonHubData> {
         interactive,
         sections,
       };
+      const required = [recentConclusions];
+      if (latestMonth) required.push(latestMonthConclusions);
+      if (previousMonth) required.push(previousMonthConclusions);
+      const partial = required.some(conclusions => !conclusions?.payload || isUncached(conclusions.payload));
+      return partial ? uncached(result) : result;
     }
   );
 }
