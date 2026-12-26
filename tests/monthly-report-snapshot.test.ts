@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFallbackMonthlyReport } from '@/lib/shared-data-fallbacks';
 
 vi.mock('server-only', () => ({}));
 
@@ -33,13 +34,21 @@ describe('monthly report snapshot store', () => {
   });
 
   it('reads a snapshot with the current schema version', async () => {
-    const payload = { monthKey: '2026-03', hasReport: true };
+    const payload = buildFallbackMonthlyReport('2026-03', '2026-04-02T00:00:00Z');
     findUniqueMock.mockResolvedValue({
       payload,
       schemaVersion: MONTHLY_REPORT_SCHEMA_VERSION,
     });
 
     await expect(readMonthlyReportSnapshot('2026-03')).resolves.toEqual(payload);
+  });
+
+  it('rejects a truncated or premature snapshot even with the current schema', async () => {
+    const report = buildFallbackMonthlyReport('2026-03', '2026-04-02T00:00:00Z');
+    for (const payload of [{ ...report, trends: {} }, { ...report, generatedAt: '2026-03-31T23:59:00Z' }]) {
+      findUniqueMock.mockResolvedValue({ payload, schemaVersion: MONTHLY_REPORT_SCHEMA_VERSION });
+      await expect(readMonthlyReportSnapshot('2026-03')).resolves.toBeNull();
+    }
   });
 
   it('ignores a snapshot written by an older schema', async () => {

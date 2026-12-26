@@ -37,6 +37,8 @@ import { Route } from '@/app/api/reports/index';
 const handler = serverHandlers(Route).GET!
 const STORED_PDF = new Uint8Array(Buffer.from('%PDF-stored'))
 
+import { uncached } from '@/lib/cache/transient';
+
 describe('GET /api/reports', () => {
   beforeEach(() => {
     buildMonthlyReportMock.mockReset();
@@ -94,6 +96,16 @@ describe('GET /api/reports', () => {
     expect(body).toContain('"Barrios"');
     expect(body).toContain('"Delicias"');
     expect(body).not.toContain('"Resumen"');
+  });
+
+  it('uses the stored PDF during a concurrent rebuild without caching the response', async () => {
+    buildMonthlyReportMock.mockResolvedValueOnce(uncached(buildMonthlyReportFixture()));
+    const response = await handler({
+      request: new Request('http://localhost/api/reports?month=2026-03&format=pdf'),
+    });
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(STORED_PDF);
+    expect(renderMonthlyReportPagePdfMock).not.toHaveBeenCalled();
   });
 
   it('serves the stored pdf when the month is sealed', async () => {

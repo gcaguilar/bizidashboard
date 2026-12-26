@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFallbackMonthlyReport } from '@/lib/shared-data-fallbacks';
+import { acquireJobLock } from '@/analytics/job-lock';
+import { deleteMonthlyReportSnapshot } from '@/lib/monthly-report-snapshot';
+
+vi.mock('@/analytics/job-lock', () => ({
+  acquireJobLock: vi.fn().mockResolvedValue({ release: vi.fn() }),
+}));
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/monthly-report-pdf-store', () => ({ deleteStoredMonthlyReportPdf: vi.fn() }));
 
 const {
   withCacheMock,
@@ -64,6 +72,8 @@ describe('monthly report cache policy', () => {
     expect(withCacheMock).toHaveBeenCalledWith(
       expect.stringContaining('reports:monthly'),
       null,
+      expect.any(Function),
+      expect.any(Function),
       expect.any(Function)
     );
     expect(withCacheMock.mock.calls[0]?.[0]).toContain('sealed');
@@ -75,6 +85,7 @@ describe('monthly report cache policy', () => {
     expect(withStaleCacheMock).toHaveBeenCalledWith(
       expect.stringContaining('reports:monthly'),
       { softTtlSeconds: 600, hardTtlSeconds: 21600 },
+      expect.any(Function),
       expect.any(Function)
     );
     expect(withStaleCacheMock.mock.calls[0]?.[0]).toContain('live');
@@ -93,11 +104,7 @@ describe('monthly report cache policy', () => {
   });
 
   it('reuses a legacy sealed report before rebuilding it without historical episodes', async () => {
-    const legacyReport = {
-      monthKey: '2026-03',
-      hasReport: true,
-      generatedAt: '2026-04-01T00:00:00.000Z',
-    };
+    const legacyReport = buildFallbackMonthlyReport('2026-03', NOW);
     getCachedJsonMock.mockResolvedValue(legacyReport);
     withCacheMock.mockImplementation(
       (_key: string, _ttl: number | null, fetcher: () => Promise<unknown>) => fetcher()
@@ -110,12 +117,26 @@ describe('monthly report cache policy', () => {
     expect(writeSnapshotMock).toHaveBeenCalledWith('2026-03', legacyReport);
   });
 
+  it('does not invalidate while the sealing job owns the lock', async () => {
+    vi.mocked(acquireJobLock).mockResolvedValueOnce(null);
+    await expect(invalidateMonthlyReport('2026-03')).rejects.toThrow('seal lock unavailable');
+    expect(deleteCachedJsonMock).not.toHaveBeenCalled();
+  });
+
   it('drops the persisted month on demand', async () => {
     await invalidateMonthlyReport('2026-03');
 
     expect(deleteCachedJsonMock).toHaveBeenCalledWith(
-      expect.stringContaining('reports:monthly')
+      expect.stringContaining('reports:monthly'), true
     );
+    expect(deleteCachedJsonMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports an incomplete invalidation after attempting all Redis keys', async () => {
+    vi.mocked(deleteMonthlyReportSnapshot).mockClear();
+    deleteCachedJsonMock.mockRejectedValueOnce(new Error('offline'));
+    await expect(invalidateMonthlyReport('2026-03')).rejects.toThrow('Incomplete invalidation');
+    expect(deleteMonthlyReportSnapshot).not.toHaveBeenCalled();
     expect(deleteCachedJsonMock).toHaveBeenCalledTimes(3);
   });
 

@@ -15,6 +15,15 @@ import type { PrismaClient } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db';
 import type { MonthlyReport } from '@/lib/monthly-report-types';
 import { MONTHLY_REPORT_SCHEMA_VERSION } from '@/lib/monthly-report-version';
+import { validSealedReport } from '@/lib/monthly-report-validation';
+
+export async function listSnapshotMonths(months: string[]): Promise<Set<string>> {
+  const rows = await prisma.monthlyReportSnapshot.findMany({
+    where: { monthKey: { in: months }, schemaVersion: MONTHLY_REPORT_SCHEMA_VERSION },
+    select: { monthKey: true, payload: true },
+  });
+  return new Set(rows.filter(row => validSealedReport(row.payload, row.monthKey)).map(row => row.monthKey));
+}
 
 export async function readMonthlyReportSnapshot(
   monthKey: string,
@@ -25,7 +34,7 @@ export async function readMonthlyReportSnapshot(
     select: { payload: true, schemaVersion: true },
   });
 
-  if (!row || row.schemaVersion !== MONTHLY_REPORT_SCHEMA_VERSION) {
+  if (!row || row.schemaVersion !== MONTHLY_REPORT_SCHEMA_VERSION || !validSealedReport(row.payload, monthKey)) {
     return null;
   }
 

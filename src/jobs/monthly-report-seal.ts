@@ -13,20 +13,24 @@ import { refreshMonthlyCriticalEpisodes } from '@/analytics/queries/monthly-repo
 import { getWatermark } from '@/analytics/watermarks';
 import { logger } from '@/lib/logger';
 import { getMonthBounds, previousMonthKey, REPORT_MONTHS_WINDOW } from '@/lib/months';
-import { buildMonthlyReport } from '@/lib/monthly-report';
+import { cachedSealedMonths, buildMonthlyReport } from '@/lib/monthly-report';
 import { appRoutes } from '@/lib/routes';
 import { getBrandName } from '@/lib/site';
 import { captureExceptionWithContext } from '@/lib/sentry-reporting';
 import * as Sentry from '@sentry/tanstackstart-react';
 import { defineCronJob } from './cron-job';
 import { ensureLockRefreshed } from './utils';
+import { isUncached } from '@/lib/cache/transient';
+import { listSnapshotMonths, readMonthlyReportSnapshot, writeMonthlyReportSnapshot } from '@/lib/monthly-report-snapshot';
+import { validSealedReport } from '@/lib/monthly-report-validation';
 
 /**
  * Sellos de cada run: toda la ventana publicada de informes, igual que el
  * sitemap, para que ningún mes del archivo quede sin precalcular. Tras el
  * primer run cada mes ya esta sellado y el coste es solo de lectura.
  */
-const SEAL_MONTHS = REPORT_MONTHS_WINDOW;
+// La ventana publicada incluye el mes en curso, que aún no se sella.
+const SEAL_MONTHS = REPORT_MONTHS_WINDOW - 1;
 
 /**
  * PDFs que se precalientan en cada run: el mes recien cerrado y el anterior
@@ -92,7 +96,16 @@ export async function runMonthlyReportSeal(): Promise<void> {
     try {
       const nowIso = new Date().toISOString();
 
-      for (const [index, month] of recentClosedMonths(nowIso, SEAL_MONTHS).entries()) {
+      const months = recentClosedMonths(nowIso, SEAL_MONTHS);
+      const persisted = await listSnapshotMonths(months).catch(error => {
+        logger.warn('reports.snapshot_inventory_failed', { error });
+        return null;
+      });
+      let cached = new Set<string>();
+      for (const [index, month] of months.entries()) {
+        // El archivo solo necesita reparación si falta algún sello.
+        if (index === PDF_WARM_MONTHS) cached = await cachedSealedMonths(months.slice(index));
+        if (cached.has(month) && persisted?.has(month)) continue;
         // Sellar la ventana entera puede tardar mas que el TTL del lock: se
         // renueva antes de cada mes y, si se ha perdido, se aborta el run.
         await ensureLockRefreshed(lock, `before-month-${month}`, 'reports');
@@ -119,6 +132,23 @@ export async function runMonthlyReportSeal(): Promise<void> {
           }
 
           const report = await buildMonthlyReport(month, nowIso);
+          if (isUncached(report)) {
+            logger.warn('reports.seal_deferred', { month });
+            continue;
+          }
+          // A Redis hit may predate the durable snapshot policy.
+          if (!persisted?.has(month) && validSealedReport(report, month)) {
+            const writer = await acquireJobLock(`monthly-report-write:${month}`);
+            if (writer) {
+              try {
+                if (!(await readMonthlyReportSnapshot(month))) await writeMonthlyReportSnapshot(month, report);
+              } catch (error) {
+                logger.warn('reports.snapshot_repair_failed', { month, error });
+              } finally {
+                await writer.release();
+              }
+            }
+          }
           logger.info('reports.sealed', { month, hasReport: report.hasReport });
 
           if (index < PDF_WARM_MONTHS && report.hasReport) {

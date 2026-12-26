@@ -4,6 +4,7 @@ import { csvSectionsResponse } from '@/lib/csv'
 import { logger } from '@/lib/logger'
 import { isValidMonthKey } from '@/lib/months'
 import { buildMonthlyReport, isClosedReportMonth } from '@/lib/monthly-report'
+import { isUncached } from '@/lib/cache/transient'
 import { isReportMonthSealable } from '@/lib/months'
 import {
   buildReportExportSections,
@@ -67,7 +68,7 @@ function enqueuePdfRender<T>(task: () => Promise<T>): Promise<T> {
   return run
 }
 
-function pdfResponse({ bytes, source }: ReportPdfResult, month: string): Response {
+function pdfResponse({ bytes, source }: ReportPdfResult, month: string, cacheControl: string): Response {
   // Copia a un ArrayBuffer propio: `BodyInit` no acepta un Uint8Array sobre
   // memoria compartida.
   const body = new Uint8Array(bytes.byteLength)
@@ -77,7 +78,7 @@ function pdfResponse({ bytes, source }: ReportPdfResult, month: string): Respons
     status: 200,
     headers: {
       'Content-Type': 'application/pdf',
-      'Cache-Control': SUCCESS_CACHE_CONTROL,
+      'Cache-Control': cacheControl,
       'Content-Disposition': `attachment; filename="${monthlyReportPdfFilename(month)}"`,
       // La web usa esta cabecera para decidir si captura la pagina en el
       // cliente cuando el servidor no pudo renderizarla.
@@ -95,7 +96,7 @@ function pdfResponse({ bytes, source }: ReportPdfResult, month: string): Respons
 async function resolveReportPdf(month: string, report: MonthlyReport): Promise<ReportPdfResult> {
   // Un mes sin informe publicado no merece un render de navegador: la pagina
   // solo mostraria el aviso de "informe en preparacion".
-  if (!report.hasReport) {
+  if (!report.hasReport && !isUncached(report)) {
     return { bytes: new Uint8Array(buildMonthlyReportPdf(report)), source: 'table' }
   }
 
@@ -122,6 +123,9 @@ async function resolveReportPdf(month: string, report: MonthlyReport): Promise<R
     }
   }
 
+  if (isUncached(report)) {
+    return { bytes: new Uint8Array(buildMonthlyReportPdf(report)), source: 'table' }
+  }
   const inflight = inflightPdfRenders.get(month)
 
   if (inflight) {
@@ -201,9 +205,10 @@ export const Route = createFileRoute('/api/reports/')({
           }
 
           const report = await buildMonthlyReport(month, new Date().toISOString())
+          const cacheControl = isUncached(report) ? 'no-store' : SUCCESS_CACHE_CONTROL
 
           if (format === 'pdf') {
-            return pdfResponse(await resolveReportPdf(month, report), month)
+            return pdfResponse(await resolveReportPdf(month, report), month, cacheControl)
           }
 
           if (format === 'csv') {
@@ -214,7 +219,7 @@ export const Route = createFileRoute('/api/reports/')({
             return csvSectionsResponse({
               sections,
               filename: section ? `informe-${month}-${section}.csv` : `informe-${month}.csv`,
-              extraHeaders: { 'Cache-Control': SUCCESS_CACHE_CONTROL },
+              extraHeaders: { 'Cache-Control': cacheControl },
             })
           }
 
@@ -222,7 +227,7 @@ export const Route = createFileRoute('/api/reports/')({
             status: 200,
             headers: {
               'Content-Type': 'application/json',
-              'Cache-Control': SUCCESS_CACHE_CONTROL,
+              'Cache-Control': cacheControl,
             },
           })
         }

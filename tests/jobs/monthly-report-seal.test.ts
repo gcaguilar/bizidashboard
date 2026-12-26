@@ -25,6 +25,7 @@ vi.mock('@/analytics/job-lock', () => ({
 }));
 
 vi.mock('@/lib/monthly-report', () => ({
+  cachedSealedMonths: vi.fn().mockResolvedValue(new Set()),
   buildMonthlyReport: buildMonthlyReportMock,
 }));
 
@@ -51,6 +52,15 @@ import {
   runMonthlyReportSeal,
 } from '@/jobs/monthly-report-seal';
 import { REPORT_MONTHS_WINDOW } from '@/lib/months';
+import { cachedSealedMonths } from '@/lib/monthly-report';
+import { listSnapshotMonths, writeMonthlyReportSnapshot } from '@/lib/monthly-report-snapshot';
+import { buildFallbackMonthlyReport } from '@/lib/shared-data-fallbacks';
+
+vi.mock('@/lib/monthly-report-snapshot', () => ({
+  listSnapshotMonths: vi.fn(async (months: string[]) => new Set(months)),
+  readMonthlyReportSnapshot: vi.fn().mockResolvedValue(null),
+  writeMonthlyReportSnapshot: vi.fn(),
+}));
 
 describe('monthly report seal job', () => {
   const releaseMock = vi.fn().mockResolvedValue(undefined);
@@ -84,13 +94,48 @@ describe('monthly report seal job', () => {
     ]);
   });
 
+  it('skips archive reads and lock renewals when all historic seals exist', async () => {
+    vi.mocked(cachedSealedMonths).mockImplementationOnce(async months => new Set(months));
+    await runMonthlyReportSeal();
+    const months = recentClosedMonths(new Date().toISOString(), REPORT_MONTHS_WINDOW - 1);
+    expect(cachedSealedMonths).toHaveBeenCalledWith(months.slice(2));
+    expect(buildMonthlyReportMock.mock.calls.map(([month]) => month)).toEqual(months.slice(0, 2));
+    expect(refreshMock).toHaveBeenCalledTimes(2);
+    expect(releaseMock).toHaveBeenCalledOnce();
+  });
+
+  it('backfills a missing PostgreSQL snapshot even when Redis has a permanent hit', async () => {
+    const months = recentClosedMonths(new Date().toISOString(), REPORT_MONTHS_WINDOW - 1);
+    const missing = months[3];
+    vi.mocked(listSnapshotMonths).mockResolvedValueOnce(new Set(months.filter(m => m !== missing)));
+    vi.mocked(cachedSealedMonths).mockImplementationOnce(async batch => new Set(batch));
+    buildMonthlyReportMock.mockImplementation(async (month: string, now: string) => buildFallbackMonthlyReport(month, now));
+    await runMonthlyReportSeal();
+    expect(writeMonthlyReportSnapshot).toHaveBeenCalledWith(missing, expect.objectContaining({ monthKey: missing }));
+  });
+
+  it('continues month by month when snapshot inventory is unavailable', async () => {
+    vi.mocked(listSnapshotMonths).mockRejectedValueOnce(new Error('inventory offline'));
+    await runMonthlyReportSeal();
+    expect(buildMonthlyReportMock).toHaveBeenCalledTimes(REPORT_MONTHS_WINDOW - 1);
+    expect(releaseMock).toHaveBeenCalledOnce();
+  });
+
+  it('only repairs the missing archive month', async () => {
+    vi.mocked(cachedSealedMonths).mockImplementationOnce(async months => new Set(months.slice(1)));
+    await runMonthlyReportSeal();
+    expect(buildMonthlyReportMock.mock.calls.map(([month]) => month))
+      .toEqual(recentClosedMonths(new Date().toISOString(), 3));
+    expect(refreshMock).toHaveBeenCalledTimes(3);
+  });
+
   it('seals the whole published window and releases the lock', async () => {
     await runMonthlyReportSeal();
 
     const sealed = buildMonthlyReportMock.mock.calls.map((call) => call[0]);
-    expect(sealed).toEqual(recentClosedMonths(new Date().toISOString(), REPORT_MONTHS_WINDOW));
-    expect(sealed).toHaveLength(REPORT_MONTHS_WINDOW);
-    expect(refreshMock).toHaveBeenCalledTimes(REPORT_MONTHS_WINDOW);
+    expect(sealed).toEqual(recentClosedMonths(new Date().toISOString(), REPORT_MONTHS_WINDOW - 1));
+    expect(sealed).toHaveLength(REPORT_MONTHS_WINDOW - 1);
+    expect(refreshMock).toHaveBeenCalledTimes(REPORT_MONTHS_WINDOW - 1);
     expect(releaseMock).toHaveBeenCalledTimes(1);
     expect(captureExceptionWithContextMock).not.toHaveBeenCalled();
   });
@@ -137,7 +182,7 @@ describe('monthly report seal job', () => {
   });
 
   it('keeps sealing the rest of the months when one fails', async () => {
-    const months = recentClosedMonths(new Date().toISOString(), REPORT_MONTHS_WINDOW);
+    const months = recentClosedMonths(new Date().toISOString(), REPORT_MONTHS_WINDOW - 1);
     const failingMonth = months[1];
 
     buildMonthlyReportMock.mockImplementation(async (month: string) => {

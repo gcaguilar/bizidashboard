@@ -14,6 +14,7 @@ vi.mock('@/lib/cache/cache', () => ({
 
 import { formatDateLabel } from '@/lib/format';
 import { buildMonthlyReport } from '@/lib/monthly-report';
+import { validSealedReport } from '@/lib/monthly-report-validation';
 import type {
   DailyDemandSeriesRow,
   MonthlyReportSources,
@@ -120,6 +121,8 @@ describe('buildMonthlyReport assembly', () => {
     });
 
     const report = await buildMonthlyReport(MONTH, NOW, sources);
+    expect(validSealedReport(report, MONTH)).toBe(false);
+    expect(validSealedReport({ ...report, generatedAt: '2026-04-01T04:00:00Z' }, MONTH)).toBe(true);
 
     expect(report.districts.undersupplied.map((district) => district.district)).toEqual([
       'Alto',

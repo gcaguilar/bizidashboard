@@ -1,12 +1,14 @@
 import { activityIndexUnits } from '@/lib/product-copy';
-import { deleteCachedJson, getCachedJson, withCache, withStaleCache } from '@/lib/cache/cache';
+import { cachedJsonKeys, deleteCachedJson, getCachedJson, withCache, withStaleCache } from '@/lib/cache/cache';
 import { buildStationDistrictMap, type DistrictCollection } from '@/lib/districts';
 import { formatDateLabel, formatPercent, formatRatioMagnitude, roundTo } from '@/lib/format';
 import {
   createLiveMonthlyReportSources,
   type MonthlyReportSources,
 } from '@/lib/monthly-report-sources';
-import { formatMonthName, getMonthBounds, isMonthWithinReportWindow, isReportMonthSealable, isValidMonthKey, monthDayCount, previousMonthKey } from '@/lib/months';
+import { formatMonthName, isMonthWithinReportWindow, isReportMonthSealable, isValidMonthKey, monthDayCount, previousMonthKey } from '@/lib/months';
+import { validSealedReport } from '@/lib/monthly-report-validation';
+import { isUncached, uncached } from '@/lib/cache/transient';
 import { logger } from '@/lib/logger';
 import {
   buildMonthlyTemporalComparison,
@@ -329,6 +331,11 @@ async function assembleMonthlyReport(
   const startedAt = Date.now();
   const referenceMonthKey = previousMonthKey(monthKey);
   const daysInMonth = monthDayCount(monthKey);
+  let partial = false;
+  const missing = <T>(fallback: T) => {
+    partial = true;
+    return fallback;
+  };
 
   // Si la serie mensual falla no podemos saber si el mes tiene informe: lo
   // tratamos como error (no como "sin datos") para no cachear un noindex falso.
@@ -357,11 +364,11 @@ async function assembleMonthlyReport(
     districts,
   ] = await Promise.all([
     monthlySeriesPromise,
-    sources.loadDailyCurve(daysInMonth, monthKey).catch(() => []),
+    sources.loadDailyCurve(daysInMonth, monthKey).catch(() => missing([])),
     referenceMonthKey
-      ? sources.loadDailyCurve(monthDayCount(referenceMonthKey), referenceMonthKey).catch(() => [])
+      ? sources.loadDailyCurve(monthDayCount(referenceMonthKey), referenceMonthKey).catch(() => missing([]))
       : Promise.resolve([]),
-    sources.loadHourlyProfile(daysInMonth, monthKey).catch(() => []),
+    sources.loadHourlyProfile(daysInMonth, monthKey).catch(() => missing([])),
     sources.loadConclusions(monthKey).catch((error) => {
       captureWarningWithContext('Monthly report conclusions unavailable.', {
         area: 'reports.month',
@@ -371,11 +378,11 @@ async function assembleMonthlyReport(
       });
       return null;
     }),
-    sources.loadStationMetrics(monthKey).catch(() => []),
-    sources.loadEpisodes(monthKey).catch(() => ({})),
-    sources.loadHeatmap(monthKey).catch(() => []),
-    sources.loadStations().catch(() => []),
-    sources.loadDistricts().catch(() => null),
+    sources.loadStationMetrics(monthKey).catch(() => missing([])),
+    sources.loadEpisodes(monthKey).catch(() => missing({})),
+    sources.loadHeatmap(monthKey).catch(() => missing([])),
+    sources.loadStations().catch(() => missing([])),
+    sources.loadDistricts().catch(() => missing(null)),
   ]);
 
   if (monthlySeriesFailed) {
@@ -588,7 +595,7 @@ async function assembleMonthlyReport(
     hasReport: report.hasReport,
   });
 
-  return report;
+  return partial || !conclusions || isUncached(conclusions.payload) ? uncached(report) : report;
 }
 
 type ReportCacheMode = 'live' | 'sealed';
@@ -610,6 +617,25 @@ function reportCacheKey(monthKey: string, mode: ReportCacheMode): string {
   return `reports:monthly:${MONTHLY_REPORT_CACHE_VERSION}:${mode}:${monthKey}`;
 }
 
+function matchesSealedReport(value: unknown, key: string): boolean {
+  const report = value as Partial<MonthlyReport> | null;
+  return typeof report?.monthKey === 'string' && reportCacheKey(report.monthKey, 'sealed') === key
+    && validSealedReport(report, report.monthKey);
+}
+
+export async function cachedSealedMonths(months: string[]): Promise<Set<string>> {
+  const cached = new Set<string>();
+  const batchSize = 8;
+  for (let i = 0; i < months.length; i += batchSize) {
+    const batch = months.slice(i, i + batchSize);
+    const hits = await cachedJsonKeys(batch.map(month => reportCacheKey(month, 'sealed')), matchesSealedReport);
+    for (const month of batch) {
+      if (hits.has(reportCacheKey(month, 'sealed'))) cached.add(month);
+    }
+  }
+  return cached;
+}
+
 function legacyReportCacheKey(monthKey: string): string {
   return `reports:monthly:${LEGACY_REPORT_CACHE_VERSION}:${monthKey}`;
 }
@@ -624,10 +650,7 @@ async function readLegacySealedReport(monthKey: string): Promise<MonthlyReport |
   // La clave antigua se compartia entre el mes en curso y el sellado. Solo
   // reutilizamos el payload si se genero despues del cierre del mes; si no,
   // seria una foto parcial de los ultimos minutos y perderia el resto.
-  const monthEnd = new Date(getMonthBounds(monthKey).endExclusive);
-  const generatedAt = new Date(legacy.generatedAt);
-
-  if (Number.isNaN(generatedAt.getTime()) || generatedAt < monthEnd) {
+  if (!validSealedReport(legacy, monthKey)) {
     logger.warn('reports.legacy_cache_incomplete', {
       month: monthKey,
       generatedAt: legacy.generatedAt,
@@ -639,7 +662,7 @@ async function readLegacySealedReport(monthKey: string): Promise<MonthlyReport |
   return legacy;
 }
 
-async function readPersistedReport(monthKey: string): Promise<MonthlyReport | null> {
+async function readPersistedReport(monthKey: string): Promise<MonthlyReport | null | undefined> {
   try {
     const { readMonthlyReportSnapshot } = await import('@/lib/monthly-report-snapshot');
     const snapshot = await readMonthlyReportSnapshot(monthKey);
@@ -651,7 +674,7 @@ async function readPersistedReport(monthKey: string): Promise<MonthlyReport | nu
     return snapshot;
   } catch (error) {
     logger.warn('reports.snapshot_read_failed', { month: monthKey, error });
-    return null;
+    return undefined;
   }
 }
 
@@ -661,7 +684,7 @@ async function persistReport(monthKey: string, report: MonthlyReport): Promise<v
     await writeMonthlyReportSnapshot(monthKey, report);
     logger.info('reports.snapshot_stored', { month: monthKey });
   } catch (error) {
-    // La cache L1 (Redis) sigue sirviendo el informe aunque Postgres falle.
+    uncached(report);
     logger.warn('reports.snapshot_write_failed', { month: monthKey, error });
   }
 }
@@ -681,11 +704,31 @@ export function isClosedReportMonth(monthKey: string, nowIso: string): boolean {
  * y su PDF publico se regenera en la siguiente descarga.
  */
 export async function invalidateMonthlyReport(monthKey: string): Promise<void> {
-  await Promise.all([
-    deleteCachedJson(reportCacheKey(monthKey, 'sealed')),
-    deleteCachedJson(reportCacheKey(monthKey, 'live')),
-    deleteCachedJson(legacyReportCacheKey(monthKey)),
+  const { acquireJobLock } = await import('@/analytics/job-lock');
+  const lock = await acquireJobLock('monthly-report-seal');
+  if (!lock) throw new Error('Cannot invalidate monthly report: seal lock unavailable; retry later.');
+  try {
+    const writer = await acquireJobLock(`monthly-report-write:${monthKey}`);
+    if (!writer) throw new Error('Monthly report is being rebuilt; retry invalidation later.');
+    try {
+      await clearMonthlyReport(monthKey);
+    } finally {
+      await writer.release();
+    }
+  } finally {
+    await lock.release();
+  }
+}
+
+async function clearMonthlyReport(monthKey: string): Promise<void> {
+  const deletions = await Promise.allSettled([
+    deleteCachedJson(reportCacheKey(monthKey, 'sealed'), true),
+    deleteCachedJson(reportCacheKey(monthKey, 'live'), true),
+    deleteCachedJson(legacyReportCacheKey(monthKey), true),
   ]);
+  const errors = deletions.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
+  // Keep the durable copy until no Redis key can repopulate it during repair.
+  if (errors.length) throw new AggregateError(errors, `Incomplete invalidation for ${monthKey}`);
 
   try {
     const { deleteStoredMonthlyReportPdf } = await import('@/lib/monthly-report-pdf-store');
@@ -698,6 +741,7 @@ export async function invalidateMonthlyReport(monthKey: string): Promise<void> {
       tags: { handled: true },
     });
     logger.warn('reports.pdf_delete_failed', { month: monthKey, error });
+    errors.push(error);
   }
 
   try {
@@ -711,7 +755,9 @@ export async function invalidateMonthlyReport(monthKey: string): Promise<void> {
       tags: { handled: true },
     });
     logger.warn('reports.snapshot_delete_failed', { month: monthKey, error });
+    errors.push(error);
   }
+  if (errors.length) throw new AggregateError(errors, `Incomplete invalidation for ${monthKey}`);
 }
 
 export async function buildMonthlyReport(
@@ -727,6 +773,25 @@ export async function buildMonthlyReport(
     return buildFallbackMonthlyReport(monthKey, nowIso);
   }
 
+  // Hold the same lock as invalidation until Redis has acknowledged the write.
+  // Cache hits take no lock. A competing reader can still serve an uncached report.
+  const coordinate = async (loadAndStore: () => Promise<MonthlyReport>) => {
+    const { acquireJobLock } = await import('@/analytics/job-lock');
+    const writer = await acquireJobLock(`monthly-report-write:${monthKey}`);
+    if (!writer) {
+      if (isReportMonthSealable(monthKey, nowIso)) {
+        const existing = await readPersistedReport(monthKey) ?? await readLegacySealedReport(monthKey);
+        if (existing) return existing;
+      }
+      return uncached(await assembleMonthlyReport(monthKey, nowIso, sources));
+    }
+    try {
+      return await loadAndStore();
+    } finally {
+      await writer.release();
+    }
+  };
+
   if (!isClosedReportMonth(monthKey, nowIso) || !isReportMonthSealable(monthKey, nowIso)) {
     // El mes en curso se refresca en segundo plano: una peticion nunca espera
     // al escaneo completo si ya hay una version valida de hace menos de 6 h.
@@ -736,11 +801,13 @@ export async function buildMonthlyReport(
         softTtlSeconds: REPORT_CACHE_TTL_LIVE_SECONDS,
         hardTtlSeconds: REPORT_CACHE_HARD_TTL_LIVE_SECONDS,
       },
-      () => assembleMonthlyReport(monthKey, nowIso, sources)
+      () => assembleMonthlyReport(monthKey, nowIso, sources),
+      coordinate
     );
   }
 
-  return withCache(reportCacheKey(monthKey, 'sealed'), null, async () => {
+  const key = reportCacheKey(monthKey, 'sealed');
+  return withCache(key, null, async () => {
     const persisted = await readPersistedReport(monthKey);
 
     if (persisted) {
@@ -751,13 +818,19 @@ export async function buildMonthlyReport(
     // clave antigua en vez de reconstruirlo sin episodios historicos.
     const legacy = await readLegacySealedReport(monthKey);
 
+    if (persisted === undefined) {
+      // An unavailable snapshot is not proof that the month has never been sealed.
+      return uncached(legacy ?? await assembleMonthlyReport(monthKey, nowIso, sources));
+    }
+
     if (legacy) {
       await persistReport(monthKey, legacy);
       return legacy;
     }
 
     const report = await assembleMonthlyReport(monthKey, nowIso, sources);
+    if (isUncached(report) || !validSealedReport(report, monthKey)) return uncached(report);
     await persistReport(monthKey, report);
     return report;
-  });
+  }, value => matchesSealedReport(value, key), coordinate);
 }
