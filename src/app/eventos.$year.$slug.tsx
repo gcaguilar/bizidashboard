@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { ActivityIndexHint } from '@/app/_components/ActivityIndexHint';
+import { DataStateNotice } from '@/app/_components/DataStateNotice';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
 import { ShareButton } from '@/app/_components/ShareButton';
 import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
@@ -58,6 +59,7 @@ import {
   getCityEventDetailData,
   type CityEventDetailData,
 } from '@/server-functions/events';
+import { resolveEventCoverageDataState } from '@/app/eventos/_components/event-data-state';
 
 function normalizeEventRouteParams(params: {
   year?: string;
@@ -154,7 +156,7 @@ export const Route = createFileRoute('/eventos/$year/$slug')({
       path: canonicalPath,
       locale,
       robots: indexable ? undefined : 'noindex, follow',
-      socialImagePath: growthOgPath('event', `${event.year}/${event.slug}`),
+      socialImagePath: growthOgPath('event', `${event.year}/${event.slug}`, locale),
     });
   },
   notFoundComponent: CityEventNotFoundPage,
@@ -558,6 +560,7 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
     '@graph': structuredGraph,
   };
   const statusCopy = getStatusCopy(analysis, t);
+  const eventCoverageDataState = resolveEventCoverageDataState(analysis);
   const showAnalysis =
     analysis.kind === 'historical' && comparison !== null && analysis.isRetrospective;
 
@@ -766,6 +769,22 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
                   total: analysis.eventDays.length,
                 })}
               </p>
+            ) : null}
+            {analysis.kind === 'historical' && eventCoverageDataState !== 'ok' ? (
+              <DataStateNotice
+                className="mt-3"
+                compact
+                locale={locale}
+                state={eventCoverageDataState}
+              />
+            ) : null}
+            {analysis.kind === 'ongoing' ? (
+              <DataStateNotice
+                className="mt-3"
+                compact
+                locale={locale}
+                state={eventCoverageDataState}
+              />
             ) : null}
           </div>
         ) : (

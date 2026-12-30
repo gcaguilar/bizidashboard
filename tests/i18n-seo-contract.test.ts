@@ -96,8 +96,8 @@ describe.each(TRANSLATED_HEADS)('hreflang and locale meta of the $name route', (
 
 describe('pages without an English version', () => {
   it('emit no hreflang and no og:locale:alternate (Spanish head unchanged)', () => {
-    const head = buildSeoHead({ title: 'T', description: 'D', path: '/comparar' });
-    expect(head.links).toEqual([{ rel: 'canonical', href: `${getSiteUrl()}/comparar` }]);
+    const head = buildSeoHead({ title: 'T', description: 'D', path: '/dashboard' });
+    expect(head.links).toEqual([{ rel: 'canonical', href: `${getSiteUrl()}/dashboard` }]);
     expect(head.meta.filter((entry) => entry.property?.startsWith('og:locale'))).toEqual([
       { property: 'og:locale', content: 'es_ES' },
     ]);
@@ -131,11 +131,11 @@ describe('sitemap alternates', () => {
   });
 
   it('adds nothing to routes without an English version', () => {
-    expect(buildSitemapAlternates('/comparar', site)).toEqual([]);
-    const xml = renderSitemapUrlEntry({ href: '/comparar', changeFrequency: 'daily', priority: 0.5 }, site);
+    expect(buildSitemapAlternates('/dashboard', site)).toEqual([]);
+    const xml = renderSitemapUrlEntry({ href: '/dashboard', changeFrequency: 'daily', priority: 0.5 }, site);
     expect(xml).not.toContain('xhtml');
     expect(xml).toBe(`  <url>
-    <loc>${site}/comparar</loc>
+    <loc>${site}/dashboard</loc>
     <changefreq>daily</changefreq>
     <priority>0.5</priority>
   </url>`);

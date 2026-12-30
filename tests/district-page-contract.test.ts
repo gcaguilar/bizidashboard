@@ -72,7 +72,7 @@ describe('district ficha contracts', () => {
   const districtIndex = readFileSync('src/app/estadisticas/barrios/index.tsx', 'utf8');
 
   it('connects dynamic district OG and configured city JSON-LD', () => {
-    expect(districtSheet).toContain("growthOgPath('district', slug)");
+    expect(districtSheet).toContain("growthOgPath('district', slug, locale)");
     expect(districtSheet).toContain('buildDistrictStructuredData');
     expect(districtSheet).not.toContain('Página de barrio de Zaragoza');
     expect(districtSheet).not.toContain('en Zaragoza');

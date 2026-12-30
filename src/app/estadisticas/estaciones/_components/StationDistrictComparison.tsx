@@ -8,6 +8,7 @@ import {
 import type { Locale } from '@/lib/i18n/locales';
 import { useT } from '@/lib/i18n/use-locale';
 import { getStationDistrictComparisonCopy } from '@/lib/station-insights-copy';
+import { resolveStationDistrictDataState } from '@/app/estadisticas/estaciones/_components/station-data-state';
 
 type StationDistrictComparisonProps = {
   stationMetrics: StationComparisonMetrics;
@@ -29,6 +30,11 @@ export function StationDistrictComparison({
   const comparison = districtName
     ? buildStationDistrictComparison(stationMetrics, peerMetrics)
     : null;
+  const dataState = resolveStationDistrictDataState(
+    stationMetrics,
+    districtName,
+    peerMetrics
+  );
 
   return (
     <section className="ui-section-card" data-testid="station-district-comparison">
@@ -38,13 +44,23 @@ export function StationDistrictComparison({
           className="mt-4"
           compact
           locale={locale}
-          state="empty"
+          state={dataState === 'insufficient' ? 'insufficient' : 'empty'}
           subject={COPY.subject}
-          title={COPY.emptyTitle}
-          description={COPY.emptyDescription}
+          {...(dataState === 'insufficient'
+            ? {}
+            : { title: COPY.emptyTitle, description: COPY.emptyDescription })}
         />
       ) : (
         <>
+          {dataState !== 'ok' ? (
+            <DataStateNotice
+              className="mt-4"
+              compact
+              locale={locale}
+              state={dataState}
+              subject={COPY.subject}
+            />
+          ) : null}
           <p className="mt-2 text-sm text-[var(--muted)]">
             {COPY.peersLabel(districtName ?? '', comparison.peerCount)}
           </p>

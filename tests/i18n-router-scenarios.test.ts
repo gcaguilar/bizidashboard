@@ -54,14 +54,14 @@ describe('locale rewrite inside a real router', () => {
     expect(linkTo(router, '/metodologia')).toBe('/en/metodologia');
   });
 
-  it('keeps links right after /en -> /comparar -> back', async () => {
+  it('keeps links right after /en -> /dashboard -> back', async () => {
     const router = buildRouter('/en/metodologia');
     await router.load();
     expect(linkTo(router, '/')).toBe('/en');
 
-    await router.navigate({ to: '/comparar' });
-    expect(router.history.location.pathname).toBe('/comparar');
-    expect(router.latestLocation.publicHref).toBe('/comparar');
+    await router.navigate({ to: '/dashboard' });
+    expect(router.history.location.pathname).toBe('/dashboard');
+    expect(router.latestLocation.publicHref).toBe('/dashboard');
     expect(linkTo(router, '/metodologia')).toBe('/metodologia');
 
     router.history.back();
@@ -99,14 +99,14 @@ describe('locale rewrite inside a real router', () => {
   });
 
   it('does not strip /en from routes without English version', () => {
-    const router = buildRouter('/en/comparar');
-    expect(router.state.location.pathname).toBe('/en/comparar');
+    const router = buildRouter('/en/dashboard');
+    expect(router.state.location.pathname).toBe('/en/dashboard');
   });
 });
 
 describe('resolveLocaleRedirect', () => {
   it('sends untranslated /en routes to the Spanish route in one hop', () => {
-    expect(resolveLocaleRedirect('/en/comparar')).toBe('/comparar');
+    expect(resolveLocaleRedirect('/en/dashboard')).toBe('/dashboard');
     expect(resolveLocaleRedirect('/en/dashboard/estaciones')).toBe('/dashboard/estaciones');
     expect(resolveLocaleRedirect('/en/estadisticas/estaciones')).toBe('/estadisticas/estaciones');
   });
@@ -158,8 +158,9 @@ describe('normalizeEnglishPublicHref', () => {
     expect(normalizeEnglishPublicHref('/en/metodologia?a=1')).toBeNull();
     expect(normalizeEnglishPublicHref('/metodologia/')).toBeNull();
     expect(normalizeEnglishPublicHref('/')).toBeNull();
+    expect(normalizeEnglishPublicHref('/en/comparar/')).toBe('/en/comparar');
     // handled by the catch-all in a single hop to the Spanish route
-    expect(normalizeEnglishPublicHref('/en/comparar/')).toBeNull();
+    expect(normalizeEnglishPublicHref('/en/dashboard/')).toBeNull();
   });
 });
 
@@ -175,11 +176,11 @@ describe('catch-all route', () => {
   }
 
   it('redirects /en/<untranslated> with 308, preserving the query, in one hop', () => {
-    const thrown = run('en/comparar', '?a=1&b=2', 'top');
+    const thrown = run('en/dashboard', '?a=1&b=2', 'top');
     expect(isRedirect(thrown)).toBe(true);
     const redirect = thrown as { options: { href: string; statusCode: number } };
     expect(redirect.options.statusCode).toBe(308);
-    expect(redirect.options.href).toBe('/comparar?a=1&b=2#top');
+    expect(redirect.options.href).toBe('/dashboard?a=1&b=2#top');
   });
 
   it('redirects uppercase and double-slash English URLs to the canonical one', () => {

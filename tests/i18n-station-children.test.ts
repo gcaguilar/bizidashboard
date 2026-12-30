@@ -77,7 +77,34 @@ describe('station sheet children i18n', () => {
       description: 'No hay datos disponibles para la predicción ahora mismo.',
     });
     expect(getDataStateMeta('ok').description).toBe('los datos estan disponibles y son consistentes.');
+    expect(getDataStateMeta('ok').label).toBe('Completo');
+    expect(getDataStateMeta('ok', { locale: 'en' }).label).toBe('Complete');
     expect(getDataStateMeta('partial', { locale: 'en', subject: 'x' }).label).toBe('Partial data');
+
+    const insufficientEs = getDataStateMeta('insufficient', { subject: 'el histórico' });
+    expect(insufficientEs).toMatchObject({
+      label: 'Insuficiente',
+      title: 'Cobertura insuficiente',
+    });
+    expect(insufficientEs.description).toContain('el histórico');
+    expect(getDataStateMeta('insufficient', { locale: 'en', subject: 'the history' })).toMatchObject({
+      label: 'Insufficient',
+      title: 'Insufficient coverage',
+    });
+
+    const provisionalEn = getDataStateMeta('provisional', {
+      locale: 'en',
+      subject: 'the history',
+    });
+    expect(provisionalEn).toMatchObject({
+      label: 'Provisional',
+      title: 'Provisional data',
+    });
+    expect(provisionalEn.description).toContain('the history');
+    expect(translate('es', 'dataState.provisional.label')).toBe('Provisional');
+    expect(translate('en', 'dataState.provisional.label')).toBe('Provisional');
+    expect(translate('es', 'dataState.insufficient.label')).toBe('Insuficiente');
+    expect(translate('en', 'dataState.insufficient.label')).toBe('Insufficient');
   });
 
   it('keeps Spanish share/favorite copy', () => {

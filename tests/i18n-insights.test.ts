@@ -16,6 +16,9 @@ import {
   formatInsightPeriodLocalized,
   formatInsightVariationLocalized,
   insightMessages,
+  localizeInsightChart,
+  localizeInsightRelatedLabel,
+  localizeInsightWindowLabel,
   translateInsight,
 } from '@/lib/insights/ui-copy';
 import {
@@ -245,7 +248,7 @@ describe('insight localization API', () => {
     }
   });
 
-  it('uses English bilingual fields and falls back honestly to Spanish for old snapshots', () => {
+  it('localizes old snapshots without copyEn into real English and prefers bilingual fields', () => {
     const base: Insight = {
       id: 'zaragoza:2026-03:weekend-pattern-2026-03',
       cityId: 'zaragoza',
@@ -293,11 +296,14 @@ describe('insight localization API', () => {
 
     const legacy = localizeInsight(base, 'en');
     expect(legacy).toEqual({
-      title: 'Título español',
-      summary: 'Resumen español',
-      interpretation: 'Interpretación española',
-      methodology: 'Metodología española',
-      coverageLabel: 'periodo completo',
+      title: 'Weekends have 50% less daily activity than weekdays',
+      summary:
+        'The median daily activity at weekends is 100, against 200 on weekdays (-50%). The comparison uses the daily median, not weekly totals, and 1 March 2026 to 31 March 2026.',
+      interpretation:
+        'The pattern shows 50% less daily activity at weekends. The median reduces the effect of extreme days; the result describes the observed pattern and does not establish a cause.',
+      methodology:
+        'Compares the median daily activity of weekdays and weekends, excluding holidays from the configured calendar. Days with missing samples are not counted as zero. Daily medians are compared between weekdays and weekends for March 2026. Days are calendar days in the instance time zone and clock changes do not create or remove days from the period. Days without samples are excluded and figures are aggregated estimates, not official trips.',
+      coverageLabel: 'complete period',
       typeLabel: 'Weekend pattern',
       typeDescription: 'Difference in activity between weekdays and weekends.',
     });
@@ -310,6 +316,11 @@ describe('insight localization API', () => {
       'typeDescription',
       'typeLabel',
     ]);
+    for (const [key, value] of Object.entries(legacy)) {
+      if (key === 'typeLabel' || key === 'typeDescription') continue;
+      expectEnglish(value, `legacy.${key}`);
+    }
+    expect(legacy.title).not.toBe(base.title);
 
     const bilingual: Insight = {
       ...base,
@@ -343,6 +354,126 @@ describe('insight localization API', () => {
       typeLabel: 'Patrón de fin de semana',
       typeDescription: 'Diferencia de actividad entre laborables y fin de semana.',
     });
+  });
+
+  it('rebuilds English for every legacy field when copyEn, labelEn and titleEn are absent', () => {
+    const catalog = buildInsightsCatalog(
+      buildAllTypesDataset(),
+      withInsightsConfig(),
+      { nowIso: NOW }
+    );
+    expect(new Set(catalog.insights.map((insight) => insight.type))).toEqual(
+      new Set(INSIGHT_TYPES)
+    );
+
+    for (const generated of catalog.insights) {
+      const { copyEn: _copyEn, ...withoutCopy } = generated;
+      const legacy: Insight = {
+        ...withoutCopy,
+        title: `Título español ${generated.type}`,
+        summary: `Resumen español ${generated.type}`,
+        interpretation: `Interpretación española ${generated.type}`,
+        methodology: `Metodología española ${generated.type}`,
+        coverage: { ...generated.coverage, labelEn: undefined },
+        chart: generated.chart
+          ? {
+              ...generated.chart,
+              titleEn: undefined,
+              points: generated.chart.points.map((point) => ({
+                ...point,
+                labelEn: undefined,
+              })),
+            }
+          : null,
+        related: generated.related.map((related) => ({
+          ...related,
+          labelEn: undefined,
+        })),
+      };
+
+      const localized = localizeInsight(legacy, 'en');
+      for (const key of [
+        'title',
+        'summary',
+        'interpretation',
+        'methodology',
+        'coverageLabel',
+      ] as const) {
+        expectEnglish(localized[key], `${legacy.type}.${key}`);
+      }
+      expect(localized.title).not.toContain('español');
+      expect(localized.summary).not.toContain('español');
+      expect(localized.interpretation).not.toContain('español');
+      expect(localized.methodology).not.toContain('español');
+
+      const windowLabel = localizeInsightWindowLabel(legacy, 'en');
+      if (legacy.windowLabel) {
+        expect(windowLabel, `${legacy.type}.windowLabel`).toBeTruthy();
+        expectEnglish(windowLabel!, `${legacy.type}.windowLabel`);
+        expect(windowLabel).not.toBe(legacy.windowLabel);
+      } else {
+        expect(windowLabel).toBeNull();
+      }
+
+      const chart = localizeInsightChart(legacy, 'en');
+      if (legacy.chart) {
+        expect(chart, `${legacy.type}.chart`).not.toBeNull();
+        expectEnglish(chart!.title, `${legacy.type}.chart.title`);
+        expect(chart!.title).not.toBe(legacy.chart.title);
+        for (const point of chart!.points) {
+          expectEnglish(point.label, `${legacy.type}.chart.point`);
+        }
+      } else {
+        expect(chart).toBeNull();
+      }
+
+      for (const related of legacy.related) {
+        expectEnglish(
+          localizeInsightRelatedLabel(related, 'en'),
+          `${legacy.type}.related`
+        );
+      }
+
+      const spanish = localizeInsight(legacy, 'es');
+      expect(spanish.title).toBe(legacy.title);
+      expect(spanish.summary).toBe(legacy.summary);
+      expect(spanish.interpretation).toBe(legacy.interpretation);
+      expect(spanish.methodology).toBe(legacy.methodology);
+      expect(localizeInsightChart(legacy, 'es')).toEqual(legacy.chart);
+      expect(localizeInsightWindowLabel(legacy, 'es')).toBe(legacy.windowLabel);
+    }
+  });
+
+  it('keeps English chart titles and chart point labels free of Spanish for all 14 types', () => {
+    const catalog = buildInsightsCatalog(
+      buildAllTypesDataset(),
+      withInsightsConfig(),
+      { nowIso: NOW }
+    );
+    const chartTitles = new Set<string>();
+    for (const insight of catalog.insights) {
+      if (!insight.chart) continue;
+      const legacy: Insight = {
+        ...insight,
+        copyEn: undefined,
+        chart: {
+          ...insight.chart,
+          titleEn: undefined,
+          points: insight.chart.points.map((point) => ({
+            ...point,
+            labelEn: undefined,
+          })),
+        },
+      };
+      const chart = localizeInsightChart(legacy, 'en')!;
+      expectEnglish(chart.title, `${legacy.type}.chart.title`);
+      expect(chart.title).not.toBe(insight.chart.title);
+      chartTitles.add(chart.title);
+      for (const point of chart.points) {
+        expectEnglish(point.label, `${legacy.type}.chart.point`);
+      }
+    }
+    expect(chartTitles.size).toBeGreaterThanOrEqual(10);
   });
 
   it('localizes generated metrics, variations, periods, dates and coverage', () => {

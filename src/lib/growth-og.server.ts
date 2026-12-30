@@ -1,8 +1,6 @@
 import { fetchCachedStationsWithLatestStatus } from '@/lib/analytics-series';
 import { getCachedJson } from '@/lib/cache/cache';
 import {
-  CITY_EVENT_CATEGORY_LABELS,
-  CITY_EVENT_STATUS_LABELS,
   enumerateCityEventDateKeys,
   formatCityEventDateRange,
   getCityEventBySlug,
@@ -20,10 +18,19 @@ import {
   type AvailabilitySummary,
   type Destination,
 } from '@/lib/destinations';
-import { formatInteger, formatPercent } from '@/lib/format';
+import { formatInteger as formatIntegerShared, formatPercent } from '@/lib/format';
 import { isGrowthCity } from '@/lib/growth-city';
-import type { GrowthOgTarget } from '@/lib/growth-og';
+import {
+  translateGrowthOg,
+  type GrowthOgTarget,
+} from '@/lib/growth-og';
 import { getInstanceConfig } from '@/lib/instance-config';
+import { localizeDestination } from '@/lib/i18n/destinations-editorial';
+import { localizeCityEvent } from '@/lib/i18n/events-editorial';
+import { getEventCategoryLabel, getEventStatusLabel } from '@/lib/i18n/events';
+import { localizeInsight } from '@/lib/i18n/insights';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { localizeCoverageLabel } from '@/lib/i18n/reports';
 import { getArchivedInsight } from '@/lib/insights/archive';
 import {
   INSIGHTS_SCHEMA_VERSION,
@@ -37,6 +44,11 @@ import {
   formatInsightVariation,
   INSIGHT_TYPE_LABELS,
 } from '@/lib/insights/copy';
+import {
+  formatInsightMetricValueEn,
+  formatInsightMonthEn,
+  formatInsightVariationEn,
+} from '@/lib/insights/copy-en';
 import type { Insight } from '@/lib/insights/types';
 import {
   formatMonthLabel,
@@ -52,7 +64,7 @@ import {
   buildFallbackOgCard,
   escapeSvgText,
 } from '@/lib/og-cards';
-import { getCityName, getSystemName } from '@/lib/site';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 
 const FONT_STACK = "Inter, 'Helvetica Neue', Arial, sans-serif";
 const GROWTH_OG_ACCENTS = {
@@ -152,6 +164,11 @@ export type ReportOgData = {
   demandScore: number;
   avgOccupancy: number;
   activeStations: number;
+  coverage?: {
+    coveredDays: number;
+    expectedDays: number;
+    label?: string;
+  };
 };
 
 export type DestinationOgData = {
@@ -159,102 +176,209 @@ export type DestinationOgData = {
   availability: AvailabilitySummary | null;
 };
 
-export function buildDistrictOgCard(data: DistrictOgData): string {
+function formatInteger(value: number, locale: Locale = DEFAULT_LOCALE): string {
+  return formatIntegerShared(value, locale);
+}
+
+function ogText(
+  locale: Locale,
+  key: Parameters<typeof translateGrowthOg>[1],
+  params?: Record<string, string | number>,
+): string {
+  return translateGrowthOg(locale, key, params);
+}
+
+export function buildDistrictOgCard(
+  data: DistrictOgData,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   return renderGrowthCard({
-    eyebrow: `${getSystemName()} ${getCityName()} · barrio`,
+    eyebrow: ogText(locale, 'og.district.eyebrow', {
+      system: getSystemName(),
+      city: getCityName(),
+    }),
     title: data.name,
     accent: GROWTH_OG_ACCENTS.district,
-    badge: 'Ficha de barrio',
+    badge: ogText(locale, 'og.district.badge'),
     stats: [
-      { label: 'Estaciones', value: formatInteger(data.stationCount) },
-      { label: 'Bicis', value: formatInteger(data.bikesAvailable) },
-      { label: 'Huecos libres', value: formatInteger(data.anchorsFree) },
+      { label: ogText(locale, 'og.district.stations'), value: formatInteger(data.stationCount, locale) },
+      { label: ogText(locale, 'og.district.bikes'), value: formatInteger(data.bikesAvailable, locale) },
+      { label: ogText(locale, 'og.district.anchors'), value: formatInteger(data.anchorsFree, locale) },
     ],
-    footer: 'Disponibilidad actual del barrio',
+    footer: ogText(locale, 'og.district.footer'),
   });
 }
 
-export function buildReportOgCard(data: ReportOgData): string {
+export function buildReportOgCard(
+  data: ReportOgData,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const monthLabel = capitalize(formatMonthLabel(data.monthKey, locale));
+  const coverageFooter =
+    locale !== DEFAULT_LOCALE && data.coverage && data.coverage.expectedDays > 0
+      ? ` · ${ogText(locale, 'og.report.coverage', {
+          covered: data.coverage.coveredDays,
+          expected: data.coverage.expectedDays,
+        })}`
+      : '';
+  const localizedCoverageLabel =
+    locale !== DEFAULT_LOCALE && data.coverage?.label
+      ? localizeCoverageLabel(data.coverage.label, locale)
+      : null;
+  const reportBadge =
+    localizedCoverageLabel && localizedCoverageLabel !== data.coverage?.label
+      ? `${ogText(locale, 'og.report.badge')} · ${localizedCoverageLabel}`
+      : ogText(locale, 'og.report.badge');
+
   return renderGrowthCard({
-    eyebrow: `${getSystemName()} ${getCityName()} · informe mensual`,
-    title: `Informe ${capitalize(formatMonthLabel(data.monthKey))}`,
+    eyebrow: ogText(locale, 'og.report.eyebrow', {
+      system: getSystemName(),
+      city: getCityName(),
+    }),
+    title: ogText(locale, 'og.report.title', { month: monthLabel }),
     accent: GROWTH_OG_ACCENTS.report,
-    badge: 'Informe mensual',
+    badge: reportBadge,
     stats: [
-      { label: 'Índice de actividad', value: formatInteger(data.demandScore) },
-      { label: 'Ocupación media', value: formatPercent(data.avgOccupancy) },
-      { label: 'Estaciones activas', value: formatInteger(data.activeStations) },
+      { label: ogText(locale, 'og.report.activityIndex'), value: formatInteger(data.demandScore, locale) },
+      { label: ogText(locale, 'og.report.occupancy'), value: formatPercent(data.avgOccupancy) },
+      { label: ogText(locale, 'og.report.activeStations'), value: formatInteger(data.activeStations, locale) },
     ],
-    footer: 'Estimaciones a partir de datos agregados',
+    footer: `${ogText(locale, 'og.report.footer')}${coverageFooter}`,
   });
 }
 
-export function buildInsightOgCard(insight: Insight, monthKey: string): string {
+export function buildInsightOgCard(
+  insight: Insight,
+  monthKey: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const localized = localizeInsight(insight, locale);
   const variation =
     insight.variation === null || !Number.isFinite(insight.variation)
       ? '—'
-      : formatInsightVariation({
-          variation: insight.variation,
-          variationKind: insight.variationKind,
-          unit: insight.unit,
-        });
-  const typeLabel = INSIGHT_TYPE_LABELS[insight.type] ?? 'Descubrimiento';
+      : locale === DEFAULT_LOCALE
+        ? formatInsightVariation({
+            variation: insight.variation,
+            variationKind: insight.variationKind,
+            unit: insight.unit,
+          })
+        : formatInsightVariationEn({
+            variation: insight.variation,
+            variationKind: insight.variationKind,
+            unit: insight.unit,
+          });
+  const typeLabel =
+    localized.typeLabel ?? INSIGHT_TYPE_LABELS[insight.type] ?? ogText(locale, 'og.insight.fallbackType');
+  const valueText =
+    locale === DEFAULT_LOCALE
+      ? formatInsightMetricValue(insight.value, insight.unit)
+      : formatInsightMetricValueEn(insight.value, insight.unit);
+  const monthText =
+    locale === DEFAULT_LOCALE ? formatInsightMonth(monthKey) : formatInsightMonthEn(monthKey);
+  const coverageSuffix =
+    locale === DEFAULT_LOCALE || !localized.coverageLabel ? '' : ` · ${localized.coverageLabel}`;
 
   return renderGrowthCard({
-    eyebrow: `${getSystemName()} ${getCityName()} · descubrimiento`,
-    title: insight.title,
+    eyebrow: ogText(locale, 'og.insight.eyebrow', {
+      system: getSystemName(),
+      city: getCityName(),
+    }),
+    title: localized.title,
     accent: GROWTH_OG_ACCENTS.insight,
     badge: typeLabel,
     stats: [
-      { label: 'Valor', value: formatInsightMetricValue(insight.value, insight.unit) },
-      { label: 'Variación', value: variation },
+      { label: ogText(locale, 'og.insight.value'), value: valueText },
+      { label: ogText(locale, 'og.insight.variation'), value: variation },
       {
-        label: 'Días con datos',
+        label: ogText(locale, 'og.insight.days'),
         value: `${insight.coverage.coveredDays}/${insight.coverage.expectedDays}`,
       },
     ],
-    footer: `${formatInsightMonth(monthKey)} · ${insight.entityName}`,
+    footer: `${monthText} · ${insight.entityName}${coverageSuffix}`,
   });
 }
 
-export function buildDestinationOgCard(data: DestinationOgData): string {
-  const { destination, availability } = data;
+export function buildDestinationOgCard(
+  data: DestinationOgData,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const destination = localizeDestination(data.destination, locale);
+  const { availability } = data;
   const stats =
     availability && availability.stationCount > 0
       ? [
-          { label: 'Estaciones cerca', value: formatInteger(availability.stationCount) },
-          { label: 'Bicis cerca', value: formatInteger(availability.bikesAvailable) },
-          { label: 'Huecos cerca', value: formatInteger(availability.anchorsFree) },
+          {
+            label: ogText(locale, 'og.destination.stationsNear'),
+            value: formatInteger(availability.stationCount, locale),
+          },
+          {
+            label: ogText(locale, 'og.destination.bikesNear'),
+            value: formatInteger(availability.bikesAvailable, locale),
+          },
+          {
+            label: ogText(locale, 'og.destination.anchorsNear'),
+            value: formatInteger(availability.anchorsFree, locale),
+          },
         ]
       : [];
 
   return renderGrowthCard({
-    eyebrow: `${getSystemName()} ${getCityName()} · destino`,
+    eyebrow: ogText(locale, 'og.destination.eyebrow', {
+      system: getSystemName(),
+      city: getCityName(),
+    }),
     title: destination.name,
     accent: GROWTH_OG_ACCENTS.destination,
     badge: destination.categoryLabel,
     stats,
     footer: destination.districtName
-      ? `Barrio de ${destination.districtName} · datos abiertos`
-      : 'Destino de la red · datos abiertos',
+      ? ogText(locale, 'og.destination.footerDistrict', { district: destination.districtName })
+      : ogText(locale, 'og.destination.footerNetwork'),
   });
 }
 
-export function buildEventOgCard(event: CityEvent): string {
+export function buildEventOgCard(
+  event: CityEvent,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const localizedEvent = localizeCityEvent(event, locale);
   const days = enumerateCityEventDateKeys(event.from, event.to).length;
-  const categoryLabel = CITY_EVENT_CATEGORY_LABELS[event.category] ?? 'Acontecimiento';
+  const categoryLabel = getEventCategoryLabel(event.category, locale);
 
   return renderGrowthCard({
-    eyebrow: `${getSystemName()} ${getCityName()} · acontecimiento`,
-    title: event.title,
+    eyebrow: ogText(locale, 'og.event.eyebrow', {
+      system: getSystemName(),
+      city: getCityName(),
+    }),
+    title: localizedEvent.title,
     accent: event.status === 'cancelled' ? '#64748b' : GROWTH_OG_ACCENTS.event,
     badge: categoryLabel,
     stats: [
-      { label: 'Año', value: String(event.year) },
-      { label: 'Días', value: days > 0 ? String(days) : '—' },
-      { label: 'Festivo laboral', value: event.isPublicHoliday ? 'Sí' : 'No' },
+      { label: ogText(locale, 'og.event.year'), value: String(event.year) },
+      { label: ogText(locale, 'og.event.days'), value: days > 0 ? String(days) : '—' },
+      {
+        label: ogText(locale, 'og.event.publicHoliday'),
+        value: ogText(locale, event.isPublicHoliday ? 'og.event.yes' : 'og.event.no'),
+      },
     ],
-    footer: `${formatCityEventDateRange(event)} · ${CITY_EVENT_STATUS_LABELS[event.status]}`,
+    footer: `${formatCityEventDateRange(localizedEvent, locale)} · ${getEventStatusLabel(event.status, locale)}`,
+  });
+}
+
+/** Generic localised fallback card for growth OG requests without public data. */
+export function buildGrowthFallbackOgCard(locale: Locale = DEFAULT_LOCALE): string {
+  if (locale === DEFAULT_LOCALE) {
+    return buildFallbackOgCard();
+  }
+  const system = getSystemName();
+  const city = getCityName();
+  return renderGrowthCard({
+    eyebrow: getBrandName(),
+    title: ogText(locale, 'og.fallback.title', { system, city }),
+    accent: '#64748b',
+    badge: ogText(locale, 'og.fallback.badge'),
+    stats: [],
+    footer: ogText(locale, 'og.fallback.footer', { system, city }),
   });
 }
 
@@ -343,6 +467,33 @@ function unwrapCacheEnvelope(value: unknown): unknown {
   return value;
 }
 
+function extractReportCoverage(value: Record<string, unknown>): ReportOgData['coverage'] {
+  const coverage = isRecord(value.coverage) ? value.coverage : null;
+  const coveredDays =
+    finiteNumber(coverage?.coveredDays) ?? finiteNumber(value.coveredDays);
+  const expectedDays =
+    finiteNumber(coverage?.expectedDays) ?? finiteNumber(value.expectedDays);
+  if (
+    coveredDays === null ||
+    expectedDays === null ||
+    expectedDays <= 0 ||
+    coveredDays < 0
+  ) {
+    return undefined;
+  }
+  const label =
+    typeof coverage?.label === 'string'
+      ? coverage.label
+      : typeof value.coverageLabel === 'string'
+        ? value.coverageLabel
+        : undefined;
+  return {
+    coveredDays,
+    expectedDays,
+    ...(label ? { label } : {}),
+  };
+}
+
 function extractReportOgData(value: unknown, monthKey: string): ReportOgData | null {
   if (!isRecord(value)) {
     return null;
@@ -356,7 +507,19 @@ function extractReportOgData(value: unknown, monthKey: string): ReportOgData | n
   if (demandScore === null || avgOccupancy === null || activeStations === null) {
     return null;
   }
-  return { monthKey, demandScore, avgOccupancy, activeStations };
+  const headline = value.headline;
+  const coverage = extractReportCoverage({
+    ...value,
+    coveredDays: value.coveredDays ?? headline.coveredDays,
+    expectedDays: value.expectedDays ?? headline.expectedDays,
+  });
+  return {
+    monthKey,
+    demandScore,
+    avgOccupancy,
+    activeStations,
+    ...(coverage ? { coverage } : {}),
+  };
 }
 
 function extractSeriesReportOgData(value: unknown, monthKey: string): ReportOgData | null {
@@ -381,7 +544,14 @@ function extractSeriesReportOgData(value: unknown, monthKey: string): ReportOgDa
   ) {
     return null;
   }
-  return { monthKey, demandScore, avgOccupancy, activeStations };
+  const coverage = extractReportCoverage(row);
+  return {
+    monthKey,
+    demandScore,
+    avgOccupancy,
+    activeStations,
+    ...(coverage ? { coverage } : {}),
+  };
 }
 
 async function loadReport(monthKey: string): Promise<ReportOgData | null> {
@@ -542,33 +712,34 @@ export const defaultGrowthOgDeps: GrowthOgDeps = {
 export async function resolveGrowthOgSvg(
   target: GrowthOgTarget,
   deps: GrowthOgDeps = defaultGrowthOgDeps,
+  locale: Locale = DEFAULT_LOCALE,
 ): Promise<string> {
   try {
     switch (target.kind) {
       case 'district': {
         const data = await deps.loadDistrict(target.slug);
-        return data ? buildDistrictOgCard(data) : buildFallbackOgCard();
+        return data ? buildDistrictOgCard(data, locale) : buildGrowthFallbackOgCard(locale);
       }
       case 'report': {
         const data = await deps.loadReport(target.monthKey);
-        return data ? buildReportOgCard(data) : buildFallbackOgCard();
+        return data ? buildReportOgCard(data, locale) : buildGrowthFallbackOgCard(locale);
       }
       case 'insight': {
         const data = await deps.loadInsight(target.monthKey, target.slug);
         return data
-          ? buildInsightOgCard(data.insight, data.monthKey)
-          : buildFallbackOgCard();
+          ? buildInsightOgCard(data.insight, data.monthKey, locale)
+          : buildGrowthFallbackOgCard(locale);
       }
       case 'destination': {
         const data = await deps.loadDestination(target.slug);
-        return data ? buildDestinationOgCard(data) : buildFallbackOgCard();
+        return data ? buildDestinationOgCard(data, locale) : buildGrowthFallbackOgCard(locale);
       }
       case 'event': {
         const event = await deps.loadEvent(target.year, target.slug);
-        return event ? buildEventOgCard(event) : buildFallbackOgCard();
+        return event ? buildEventOgCard(event, locale) : buildGrowthFallbackOgCard(locale);
       }
     }
   } catch {
-    return buildFallbackOgCard();
+    return buildGrowthFallbackOgCard(locale);
   }
 }

@@ -331,7 +331,7 @@ describe('home page in English', () => {
     expect(html).not.toContain('Consulta en tiempo real las estaciones');
   });
 
-  it('falls back to the base insight copy when the English text is missing', async () => {
+  it('reconstructs English insight copy from structured fields when copyEn is missing', async () => {
     currentInsight = {
       ...insight,
       copyEn: undefined,
@@ -340,9 +340,10 @@ describe('home page in English', () => {
 
     const html = await renderHomeAt('/en');
 
-    expect(html).toContain('Patrón de prueba');
-    expect(html).toContain('Resumen de prueba');
-    expect(html).toContain('Coverage: periodo completo');
+    expect(html).toContain('Weekends have 50% less daily activity than weekdays');
+    expect(html).toContain('The median daily activity at weekends is 100');
+    expect(html).toContain('Coverage: complete period');
+    expect(html).not.toContain('Patrón de prueba');
   });
 
   it('keeps the Spanish home copy and featured insight unchanged', async () => {

@@ -3,6 +3,10 @@ import {
   INSIGHT_TYPE_DESCRIPTIONS,
   INSIGHT_TYPE_LABELS,
 } from '@/lib/insights/copy';
+import {
+  buildInsightFallbackCopyEn,
+  localizeInsightCoverageLabel,
+} from '@/lib/insights/fallback-copy';
 import type { Insight, InsightType } from '@/lib/insights/types';
 
 const INSIGHT_TYPE_LABELS_EN: Record<InsightType, string> = {
@@ -75,9 +79,9 @@ export function getInsightTypeDescription(
 
 /**
  * Localized public copy of an insight. Spanish returns the stored fields
- * untouched. English uses the bilingual fields generated with the catalogue;
- * snapshots archived before those fields existed fall back honestly to the
- * Spanish source text instead of inventing a translation.
+ * untouched. English prefers the bilingual fields generated with the
+ * catalogue; snapshots archived before those fields existed are rebuilt
+ * deterministically from their structured fields instead of leaking Spanish.
  */
 export function localizeInsight(
   insight: Insight,
@@ -105,12 +109,17 @@ export function localizeInsight(
     };
   }
   const copy = insight.copyEn;
+  const fallback = buildInsightFallbackCopyEn(insight);
   return {
-    title: copy?.title ?? insight.title,
-    summary: copy?.summary ?? insight.summary,
-    interpretation: copy?.interpretation ?? insight.interpretation,
-    methodology: copy?.methodology ?? insight.methodology,
-    coverageLabel: insight.coverage.labelEn ?? insight.coverage.label,
+    title: copy?.title?.trim() ? copy.title : fallback.title,
+    summary: copy?.summary?.trim() ? copy.summary : fallback.summary,
+    interpretation: copy?.interpretation?.trim()
+      ? copy.interpretation
+      : fallback.interpretation,
+    methodology: copy?.methodology?.trim()
+      ? copy.methodology
+      : fallback.methodology,
+    coverageLabel: localizeInsightCoverageLabel(insight.coverage),
     typeLabel,
     typeDescription,
   };

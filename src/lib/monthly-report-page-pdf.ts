@@ -9,6 +9,7 @@
  */
 
 import { chromium, type Browser } from 'playwright';
+import { DEFAULT_LOCALE, localizePathname, type Locale } from '@/lib/i18n/locales';
 import { appRoutes } from '@/lib/routes';
 
 /** Espera maxima para cargar la pagina y sus datos. */
@@ -38,8 +39,11 @@ function reportPageOrigin(): string {
   return `http://${host}:${process.env.PORT?.trim() || '3000'}`;
 }
 
-export function monthlyReportPageUrl(monthKey: string): string {
-  return `${reportPageOrigin()}${appRoutes.reportMonth(monthKey)}`;
+export function monthlyReportPageUrl(
+  monthKey: string,
+  locale: Locale = DEFAULT_LOCALE
+): string {
+  return `${reportPageOrigin()}${localizePathname(appRoutes.reportMonth(monthKey), locale)}`;
 }
 
 /** Hosts de analitica, que el render del informe no debe cargar. */
@@ -78,7 +82,8 @@ export async function createReportPdfBrowser(): Promise<Browser> {
  */
 export async function renderMonthlyReportPagePdf(
   monthKey: string,
-  browser?: Browser
+  browser?: Browser,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<Uint8Array> {
   const activeBrowser = browser ?? (await createReportPdfBrowser());
   const page = await activeBrowser.newPage({
@@ -102,7 +107,7 @@ export async function renderMonthlyReportPagePdf(
   });
 
   try {
-    const response = await page.goto(monthlyReportPageUrl(monthKey), {
+    const response = await page.goto(monthlyReportPageUrl(monthKey, locale), {
       waitUntil: 'load',
       timeout: NAVIGATION_TIMEOUT_MS,
     });

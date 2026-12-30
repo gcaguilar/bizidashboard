@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { PageShell } from '@/components/layout/page-shell';
+import { DataStateNotice } from '@/app/_components/DataStateNotice';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
 import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedLink } from '@/app/_components/TrackedLink';
@@ -37,6 +38,7 @@ import {
 } from '@/lib/site';
 import { buildItemListStructuredData, toJsonLdScript } from '@/lib/structured-data';
 import { getInsightsIndexData } from '@/server-functions/insights';
+import { resolveInsightDataState } from '@/app/descubre/insight-data-state';
 
 function resolveRouteLocale(match: unknown): Locale {
   return (
@@ -160,6 +162,7 @@ function InsightCard({
 }) {
   const t = createInsightTranslator(locale);
   const copy = localizeInsight(insight, locale);
+  const dataState = resolveInsightDataState(insight);
   return (
     <article className="ui-section-card flex h-full flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -171,6 +174,14 @@ function InsightCard({
           </span>
         ) : null}
       </div>
+      {dataState !== 'ok' ? (
+        <DataStateNotice
+          compact
+          locale={locale}
+          state={dataState}
+          subject={copy.title}
+        />
+      ) : null}
       <h3 className="text-lg font-black leading-tight text-[var(--foreground)]">
         {copy.title}
       </h3>
@@ -234,6 +245,7 @@ function FeaturedInsight({
 }) {
   const t = createInsightTranslator(locale);
   const copy = localizeInsight(insight, locale);
+  const dataState = resolveInsightDataState(insight);
   return (
     <section className="ui-section-card" aria-labelledby="insight-featured-heading">
       <div className="flex flex-wrap items-center gap-2">
@@ -241,6 +253,15 @@ function FeaturedInsight({
         <span className="ui-chip">{copy.typeLabel}</span>
         <span className="ui-chip">{entityLabel(insight, city, locale)}</span>
       </div>
+      {dataState !== 'ok' ? (
+        <DataStateNotice
+          className="mt-3"
+          compact
+          locale={locale}
+          state={dataState}
+          subject={copy.title}
+        />
+      ) : null}
       <h2
         id="insight-featured-heading"
         className="mt-3 text-2xl font-black leading-tight text-[var(--foreground)] md:text-3xl"

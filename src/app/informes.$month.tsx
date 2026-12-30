@@ -107,7 +107,7 @@ export const Route = createFileRoute('/informes/$month')({
       month: monthLabel,
     })
     const socialImagePath = /^\d{4}-\d{2}$/.test(month)
-      ? growthOgPath('report', month)
+      ? growthOgPath('report', month, locale)
       : getDefaultSocialImagePath()
     return buildSeoHead({
       title,
@@ -240,7 +240,7 @@ export function buildReportMonthStructuredData(input: {
 }
 
 function InformesMonthPage() {
-  const { month, monthRow, report, nearbyMonths, dataState, events, unavailable } = Route.useLoaderData()
+  const { month, monthRow, report, nearbyMonths, dataState, coverageState, events, unavailable } = Route.useLoaderData()
   const locale = useLocale()
   const t = createReportTranslator(locale)
   const activityIndexUnits = getActivityIndexUnits(locale)
@@ -342,7 +342,7 @@ function InformesMonthPage() {
       ) : null}
       {monthRow ? (
         <>
-          <ReportSummary report={report} locale={locale} />
+          <ReportSummary report={report} locale={locale} coverageState={coverageState} />
 
           {(events.length > 0 || unavailable.length > 0) && (
             <details className="ui-section-card space-y-3">

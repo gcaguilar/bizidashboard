@@ -31,6 +31,7 @@ import {
 } from '@/lib/site';
 import { buildItemListStructuredData, toJsonLdScript } from '@/lib/structured-data';
 import { getDestinationsIndexData } from '@/server-functions/destinations';
+import { resolveDestinationFreshnessState } from '@/app/destinos/_components/destination-data-state';
 
 function resolveRouteLocale(match: unknown): Locale {
   return (
@@ -123,13 +124,16 @@ function DestinationsIndexPage() {
   const city = getCityName();
   const system = getSystemName();
   const dataIsCurrent = isDestinationDataStateCurrent(data.dataState);
-  const dataIsStale = data.dataState === 'stale';
+  const dataIsStale =
+    data.dataState === 'stale' || data.dataState === 'provisional';
+  const displayState = resolveDestinationFreshnessState(data.dataState);
   const stationDataUnavailable =
     !data.stationDataAvailable ||
     data.dataState === 'error' ||
     data.dataState === 'no_coverage' ||
     data.dataState === 'loading' ||
-    data.dataState === 'empty';
+    data.dataState === 'empty' ||
+    data.dataState === 'insufficient';
   const recordedAtSuffix = data.recordedAt
     ? dataIsStale
       ? t('destination.recordedAt.suffix.stale')
@@ -237,9 +241,9 @@ function DestinationsIndexPage() {
         </p>
       ) : null}
 
-      {dataIsStale ? (
+      {displayState === 'provisional' ? (
         <DataStateNotice
-          state="stale"
+          state="provisional"
           subject={t('destination.dataState.subject')}
           description={t('destination.dataState.staleNotice.body', { datePart: '' })}
           href={appRoutes.status()}
@@ -249,11 +253,22 @@ function DestinationsIndexPage() {
         />
       ) : null}
 
-      {data.dataState === 'partial' ? (
+      {displayState === 'partial' ? (
         <DataStateNotice
           state="partial"
           subject={t('destination.dataState.subject')}
           description={t('destination.dataState.partialNotice.body')}
+          href={appRoutes.status()}
+          actionLabel={t('destination.dataState.action')}
+          locale={locale}
+          className="mb-4"
+        />
+      ) : null}
+
+      {displayState === 'insufficient' ? (
+        <DataStateNotice
+          state="insufficient"
+          subject={t('destination.dataState.subject')}
           href={appRoutes.status()}
           actionLabel={t('destination.dataState.action')}
           locale={locale}
@@ -291,14 +306,15 @@ function DestinationsIndexPage() {
       <section className="grid gap-4 md:grid-cols-2">
         {data.items.map((item) => {
           const { destination, availability, nearestStation, recordedAt, dataState } = item;
-          const itemIsStale = dataState === 'stale';
+          const itemIsStale = dataState === 'stale' || dataState === 'provisional';
           const itemIsCurrent = isDestinationDataStateCurrent(dataState);
           const itemUnavailable =
             stationDataUnavailable ||
             dataState === 'error' ||
             dataState === 'no_coverage' ||
             dataState === 'loading' ||
-            dataState === 'empty';
+            dataState === 'empty' ||
+            dataState === 'insufficient';
           const staleReference = nearestStation
             ? t('destination.index.card.stale.reference', {
                 stationName: nearestStation.name,

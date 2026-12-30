@@ -1,6 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { parseGrowthOgTarget } from '@/lib/growth-og'
-import { resolveGrowthOgSvg } from '@/lib/growth-og.server'
+import { parseGrowthOgLocale, parseGrowthOgTarget } from '@/lib/growth-og'
+import {
+  buildGrowthFallbackOgCard,
+  resolveGrowthOgSvg,
+} from '@/lib/growth-og.server'
+import { DEFAULT_LOCALE } from '@/lib/i18n/locales'
 import { OG_CARD_CACHE_CONTROL, buildFallbackOgCard, svgResponse } from '@/lib/og-cards'
 import { withPublicApiRoute } from '@/lib/security/public-api-route'
 
@@ -20,7 +24,8 @@ export const Route = createFileRoute('/api/og/growth')({
         async ({ request }) => {
           const params = new URL(request.url).searchParams
           const target = parseGrowthOgTarget(params.get('kind'), params.get('key'))
-          if (!target) {
+          const locale = parseGrowthOgLocale(params.get('locale'))
+          if (!target || !locale) {
             return new Response('Invalid growth OG request', {
               status: 400,
               headers: {
@@ -29,8 +34,17 @@ export const Route = createFileRoute('/api/og/growth')({
               },
             })
           }
-          const svg = await resolveGrowthOgSvg(target).catch(() => buildFallbackOgCard())
-          return svgResponse(svg || buildFallbackOgCard())
+          const fallback = () =>
+            locale === DEFAULT_LOCALE
+              ? buildFallbackOgCard()
+              : typeof buildGrowthFallbackOgCard === 'function'
+                ? buildGrowthFallbackOgCard(locale)
+                : buildFallbackOgCard()
+          const svg =
+            locale === DEFAULT_LOCALE
+              ? await resolveGrowthOgSvg(target).catch(fallback)
+              : await resolveGrowthOgSvg(target, undefined, locale).catch(fallback)
+          return svgResponse(svg || fallback())
         },
       ),
     },

@@ -31,6 +31,18 @@ type ReportExportBarProps = {
 /** Cabecera que indica de donde salio el PDF servido por la API. */
 const PDF_SOURCE_HEADER = 'X-Report-Pdf';
 
+function reportApiUrl(
+  month: string,
+  locale: Locale,
+  options: { format?: 'csv' | 'pdf' | null; section?: string | null } = {},
+): string {
+  const url = appRoutes.api.reports({ month, ...options });
+  if (locale === DEFAULT_LOCALE) {
+    return url;
+  }
+  return `${url}${url.includes('?') ? '&' : '?'}locale=${encodeURIComponent(locale)}`;
+}
+
 function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -82,8 +94,8 @@ export function ReportExportBar({
     trackExportClick('report_pdf', 'pdf');
 
     try {
-      // The server-side PDF/API is shared per month and renders the Spanish
-      // route; the English edition captures its own localised page instead.
+      // The English edition captures its own localised page; the API PDF also
+      // accepts locale=en for its rendered/table fallback paths.
       if (locale !== DEFAULT_LOCALE) {
         const englishRoot = document.querySelector<HTMLElement>('[data-report-export-root]');
 
@@ -101,7 +113,7 @@ export function ReportExportBar({
         }
       }
 
-      const response = await fetch(appRoutes.api.reports({ month, format: 'pdf' }));
+      const response = await fetch(reportApiUrl(month, locale, { format: 'pdf' }));
 
       if (!response.ok) {
         throw new Error(`PDF request failed with ${response.status}`);
@@ -172,7 +184,7 @@ export function ReportExportBar({
             {isGenerating ? t('report.export.generating') : t('report.export.downloadPdf')}
           </button>
           <a
-            href={appRoutes.api.reports({ month, format: 'csv' })}
+            href={reportApiUrl(month, locale, { format: 'csv' })}
             download
             onClick={() => trackExportClick('report_csv', 'csv')}
             className="ui-inline-action"
@@ -180,7 +192,7 @@ export function ReportExportBar({
             {t('report.export.downloadCsv')}
           </a>
           <a
-            href={appRoutes.api.reports({ month })}
+            href={reportApiUrl(month, locale)}
             download
             onClick={() => trackExportClick('report_json', 'json')}
             className="ui-inline-action"
@@ -213,7 +225,7 @@ export function ReportExportBar({
           {sections.map((section) => (
             <a
               key={section.id}
-              href={appRoutes.api.reports({ month, format: 'csv', section: section.id })}
+              href={reportApiUrl(month, locale, { format: 'csv', section: section.id })}
               download
               onClick={() => trackExportClick('report_section_csv', 'csv')}
               className="ui-chip"

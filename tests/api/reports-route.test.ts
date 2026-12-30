@@ -177,4 +177,113 @@ describe('GET /api/reports', () => {
     expect(payload.error).toContain('Unknown section');
     expect(buildMonthlyReportMock).not.toHaveBeenCalled();
   });
+
+  it('rejects an unsupported locale without building the report', async () => {
+    const response = await handler({
+      request: new Request('http://localhost/api/reports?month=2026-03&locale=fr'),
+    });
+    const payload = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(payload.error).toContain('Invalid locale');
+    expect(buildMonthlyReportMock).not.toHaveBeenCalled();
+  });
+
+  it('exports the JSON payload in English when locale=en', async () => {
+    const response = await handler({
+      request: new Request('http://localhost/api/reports?month=2026-03&locale=en'),
+    });
+    const payload = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('vary')).toContain('X-Report-Locale');
+    expect(payload.summary).toBe('Original summary not translated into English.');
+    expect(payload.coverage.label).toBe('incomplete period');
+    expect(payload.comparison.periodLabel).toBe('same days of the previous month');
+    expect(payload.balance.headline).toBe(
+      'Usage grew by 5% compared with February 2026.'
+    );
+  });
+
+  it('exports CSV titles, headers, labels and filename in English', async () => {
+    const response = await handler({
+      request: new Request(
+        'http://localhost/api/reports?month=2026-03&format=csv&locale=en'
+      ),
+    });
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Disposition')).toContain('report-2026-03.csv');
+    expect(response.headers.get('vary')).toContain('X-Report-Locale');
+    expect(body).toContain('"Summary"');
+    expect(body).toContain('"metric","value"');
+    expect(body).toContain('"Districts"');
+    expect(body).toContain('"Most active"');
+    expect(body).toContain('"Holiday (Local holiday)"');
+    expect(body).not.toContain('"Resumen"');
+    expect(body).not.toContain('"Barrios"');
+  });
+
+  it('exports a single English section with an English filename', async () => {
+    const response = await handler({
+      request: new Request(
+        'http://localhost/api/reports?month=2026-03&format=csv&locale=en&section=barrios'
+      ),
+    });
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Disposition')).toContain(
+      'report-2026-03-barrios.csv'
+    );
+    expect(body).toContain('"Districts"');
+    expect(body).toContain('"ranking","district"');
+    expect(body).not.toContain('"Summary"');
+  });
+
+  it('accepts the explicit X-Report-Locale header for direct exports', async () => {
+    const response = await handler({
+      request: new Request('http://localhost/api/reports?month=2026-03&format=csv', {
+        headers: { 'X-Report-Locale': 'en' },
+      }),
+    });
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Disposition')).toContain('report-2026-03.csv');
+    expect(body).toContain('"Summary"');
+  });
+
+  it('renders the English page for an English PDF without reading the Spanish stored PDF', async () => {
+    const response = await handler({
+      request: new Request(
+        'http://localhost/api/reports?month=2026-03&format=pdf&locale=en'
+      ),
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Disposition')).toContain('report-2026-03.pdf');
+    expect(getStoredMonthlyReportPdfMock).not.toHaveBeenCalled();
+    expect(renderMonthlyReportPagePdfMock).toHaveBeenCalledWith('2026-03', undefined, 'en');
+    expect(storeMonthlyReportPdfMock).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the localized table PDF in English when page rendering fails', async () => {
+    renderMonthlyReportPagePdfMock.mockRejectedValue(new Error('browser unavailable'));
+
+    const response = await handler({
+      request: new Request(
+        'http://localhost/api/reports?month=2026-04&format=pdf&locale=en'
+      ),
+    });
+    const content = Buffer.from(await response.arrayBuffer()).toString('latin1');
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Disposition')).toContain('report-2026-04.pdf');
+    expect(response.headers.get('X-Report-Pdf')).toBe('table');
+    expect(content).toContain('Monthly report for');
+    expect(content).toContain('Executive summary');
+    expect(content).not.toContain('Resumen ejecutivo');
+  });
 });

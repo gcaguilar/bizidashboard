@@ -104,12 +104,16 @@ sheet body and meta, methodology page static copy.
 - Home (`/en`), methodology, station sheets, destinations, district hub/sheets and
   permanent district comparison, events hub/year/sheets, reports archive/sheets,
   insights hub/sheets. Editorial copy uses per-area dictionaries and fallbacks.
-- Report CSV/JSON/PDF API endpoints remain Spanish unless generated client-side from
-  the English page; unknown manual report narratives and old archived insight text
-  without English fields fall back honestly to their original Spanish.
-- Search hub `/explorar`, `/comparar` interactive hub, press, legacy acquisition
-  landings and dashboard remain Spanish-only. Links from English pages keep their
-  canonical Spanish path for untranslated routes.
+- Report CSV/JSON/PDF API endpoints accept optional `?locale=en` (or
+  `X-Report-Locale: en`) and localize headers, filenames, narrative and PDF while
+  Spanish remains the default. Dynamic OG cards accept `locale=en` for English text.
+- Search hub `/explorar` and interactive `/comparar` are translated; both stay
+  `noindex` and are not added to the sitemap.
+- Old archived insights without `copyEn` are reconstructed in English from structured
+  fields. Unknown manual report narratives use a neutral English notice instead of
+  showing Spanish text; the original snapshot remains stored unchanged.
+- Press, legacy acquisition landings and dashboard remain Spanish-only. Links from
+  English pages keep their canonical Spanish path for untranslated routes.
 
 ## Not translated yet (falls back to Spanish)
 

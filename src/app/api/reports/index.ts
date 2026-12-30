@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { errorResponse } from '@/lib/api-response'
 import { csvSectionsResponse } from '@/lib/csv'
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/lib/i18n/locales'
+import { localizeMonthlyReportForExport } from '@/lib/i18n/reports'
 import { logger } from '@/lib/logger'
 import { isValidMonthKey } from '@/lib/months'
 import { buildMonthlyReport, isClosedReportMonth } from '@/lib/monthly-report'
@@ -10,6 +12,7 @@ import {
   buildReportExportSections,
   getReportExportSection,
   isReportExportSectionId,
+  monthlyReportCsvFilename,
 } from '@/lib/monthly-report-export'
 import { renderMonthlyReportPagePdf } from '@/lib/monthly-report-page-pdf'
 import {
@@ -68,7 +71,38 @@ function enqueuePdfRender<T>(task: () => Promise<T>): Promise<T> {
   return run
 }
 
-function pdfResponse({ bytes, source }: ReportPdfResult, month: string, cacheControl: string): Response {
+/**
+ * Locale de la exportacion directa. Por defecto es espanol; se acepta
+ * `locale=en|es` en la query o la cabecera explicita `X-Report-Locale`.
+ */
+function resolveRequestLocale(request: Request, url: URL): Locale | null {
+  const raw = url.searchParams.get('locale') ?? request.headers.get('X-Report-Locale')
+  if (raw === null) {
+    return DEFAULT_LOCALE
+  }
+  const normalized = raw.trim().toLowerCase()
+  if (!normalized) {
+    return DEFAULT_LOCALE
+  }
+  return (LOCALES as readonly string[]).includes(normalized)
+    ? (normalized as Locale)
+    : null
+}
+
+function pdfCacheKey(month: string, locale: Locale): string {
+  return locale === DEFAULT_LOCALE ? month : `${month}:${locale}`
+}
+
+function pdfFilename(month: string, locale: Locale): string {
+  return monthlyReportPdfFilename(month, locale)
+}
+
+function pdfResponse(
+  { bytes, source }: ReportPdfResult,
+  month: string,
+  cacheControl: string,
+  locale: Locale
+): Response {
   // Copia a un ArrayBuffer propio: `BodyInit` no acepta un Uint8Array sobre
   // memoria compartida.
   const body = new Uint8Array(bytes.byteLength)
@@ -79,7 +113,8 @@ function pdfResponse({ bytes, source }: ReportPdfResult, month: string, cacheCon
     headers: {
       'Content-Type': 'application/pdf',
       'Cache-Control': cacheControl,
-      'Content-Disposition': `attachment; filename="${monthlyReportPdfFilename(month)}"`,
+      'Content-Disposition': `attachment; filename="${pdfFilename(month, locale)}"`,
+      'Vary': 'X-Report-Locale',
       // La web usa esta cabecera para decidir si captura la pagina en el
       // cliente cuando el servidor no pudo renderizarla.
       'X-Report-Pdf': source,
@@ -89,18 +124,27 @@ function pdfResponse({ bytes, source }: ReportPdfResult, month: string, cacheCon
 
 /**
  * Devuelve el PDF publico del informe. Un mes cerrado se lee de la base de
- * datos; si aun no existe (o el mes sigue abierto) se renderiza la pagina y,
- * cuando el mes ya esta cerrado, se guarda para las siguientes descargas. Si
- * el render falla, se cae al PDF de tablas para no romper la descarga.
+ * datos solo para la edicion por defecto (espanol); las ediciones
+ * localizadas (p. ej. ingles) se renderizan desde su propia ruta y se cachean
+ * en memoria sin mezclarse con el PDF persistido. Si el render falla, se cae al
+ * PDF de tablas localizado para no romper la descarga.
  */
-async function resolveReportPdf(month: string, report: MonthlyReport): Promise<ReportPdfResult> {
+async function resolveReportPdf(
+  month: string,
+  report: MonthlyReport,
+  locale: Locale
+): Promise<ReportPdfResult> {
   // Un mes sin informe publicado no merece un render de navegador: la pagina
   // solo mostraria el aviso de "informe en preparacion".
   if (!report.hasReport && !isUncached(report)) {
-    return { bytes: new Uint8Array(buildMonthlyReportPdf(report)), source: 'table' }
+    return { bytes: new Uint8Array(buildMonthlyReportPdf(report, locale)), source: 'table' }
   }
 
-  const closed = isClosedReportMonth(month, new Date().toISOString()) && isReportMonthSealable(month)
+  const closed =
+    locale === DEFAULT_LOCALE &&
+    isClosedReportMonth(month, new Date().toISOString()) &&
+    isReportMonthSealable(month)
+  const cacheKey = pdfCacheKey(month, locale)
 
   if (closed) {
     const stored = await getStoredMonthlyReportPdf(month).catch((error) => {
@@ -117,16 +161,16 @@ async function resolveReportPdf(month: string, report: MonthlyReport): Promise<R
       return { bytes: stored, source: 'page' }
     }
   } else {
-    const cached = livePdfCache.get(month)
+    const cached = livePdfCache.get(cacheKey)
     if (cached && cached.expiresAt > Date.now()) {
       return cached.result
     }
   }
 
   if (isUncached(report)) {
-    return { bytes: new Uint8Array(buildMonthlyReportPdf(report)), source: 'table' }
+    return { bytes: new Uint8Array(buildMonthlyReportPdf(report, locale)), source: 'table' }
   }
-  const inflight = inflightPdfRenders.get(month)
+  const inflight = inflightPdfRenders.get(cacheKey)
 
   if (inflight) {
     return inflight
@@ -134,7 +178,11 @@ async function resolveReportPdf(month: string, report: MonthlyReport): Promise<R
 
   const render = (async () => {
     try {
-      const bytes = await enqueuePdfRender(() => renderMonthlyReportPagePdf(month))
+      const bytes = await enqueuePdfRender(() =>
+        locale === DEFAULT_LOCALE
+          ? renderMonthlyReportPagePdf(month)
+          : renderMonthlyReportPagePdf(month, undefined, locale)
+      )
 
       if (closed) {
         await storeMonthlyReportPdf(month, bytes).catch((error) => {
@@ -146,7 +194,7 @@ async function resolveReportPdf(month: string, report: MonthlyReport): Promise<R
           logger.warn('reports.pdf_store_failed', { month, error })
         })
       } else {
-        livePdfCache.set(month, {
+        livePdfCache.set(cacheKey, {
           result: { bytes, source: 'page' },
           expiresAt: Date.now() + LIVE_PDF_CACHE_TTL_MS,
         })
@@ -157,16 +205,19 @@ async function resolveReportPdf(month: string, report: MonthlyReport): Promise<R
       captureExceptionWithContext(error, {
         area: 'reports.pdf',
         operation: 'renderPdf',
-        extra: { month },
+        extra: { month, locale },
       })
-      logger.warn('reports.pdf_render_failed', { month, error })
-      return { bytes: new Uint8Array(buildMonthlyReportPdf(report)), source: 'table' as const }
+      logger.warn('reports.pdf_render_failed', { month, locale, error })
+      return {
+        bytes: new Uint8Array(buildMonthlyReportPdf(report, locale)),
+        source: 'table' as const,
+      }
     } finally {
-      inflightPdfRenders.delete(month)
+      inflightPdfRenders.delete(cacheKey)
     }
   })()
 
-  inflightPdfRenders.set(month, render)
+  inflightPdfRenders.set(cacheKey, render)
 
   return render
 }
@@ -195,9 +246,14 @@ export const Route = createFileRoute('/api/reports/')({
           const month = url.searchParams.get('month') ?? ''
           const format = url.searchParams.get('format')
           const section = url.searchParams.get('section')
+          const locale = resolveRequestLocale(request, url)
 
           if (!isValidMonthKey(month)) {
             return errorResponse('Invalid month. Use YYYY-MM.', 400)
+          }
+
+          if (locale === null) {
+            return errorResponse('Invalid locale. Use es or en.', 400)
           }
 
           if (section !== null && !isReportExportSectionId(section)) {
@@ -208,26 +264,32 @@ export const Route = createFileRoute('/api/reports/')({
           const cacheControl = isUncached(report) ? 'no-store' : SUCCESS_CACHE_CONTROL
 
           if (format === 'pdf') {
-            return pdfResponse(await resolveReportPdf(month, report), month, cacheControl)
+            return pdfResponse(
+              await resolveReportPdf(month, report, locale),
+              month,
+              cacheControl,
+              locale
+            )
           }
 
           if (format === 'csv') {
             const sections = section
-              ? [getReportExportSection(report, section)]
-              : buildReportExportSections(report)
+              ? [getReportExportSection(report, section, locale)]
+              : buildReportExportSections(report, locale)
 
             return csvSectionsResponse({
               sections,
-              filename: section ? `informe-${month}-${section}.csv` : `informe-${month}.csv`,
-              extraHeaders: { 'Cache-Control': cacheControl },
+              filename: monthlyReportCsvFilename(month, locale, section ?? undefined),
+              extraHeaders: { 'Cache-Control': cacheControl, Vary: 'X-Report-Locale' },
             })
           }
 
-          return new Response(JSON.stringify(report), {
+          return new Response(JSON.stringify(localizeMonthlyReportForExport(report, locale)), {
             status: 200,
             headers: {
               'Content-Type': 'application/json',
               'Cache-Control': cacheControl,
+              'Vary': 'X-Report-Locale',
             },
           })
         }

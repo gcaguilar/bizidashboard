@@ -132,6 +132,22 @@ export function DistrictIndicatorsSection({
   );
 }
 
+function monthlyStatusLabel(
+  status: DistrictMonthlyEvolutionModel['status'],
+  t: ReturnType<typeof createDistrictTranslator>,
+): string {
+  switch (status) {
+    case 'ok':
+      return t('district.insights.monthly.status.ok');
+    case 'partial':
+      return t('district.insights.monthly.status.partial');
+    case 'insufficient':
+      return t('district.insights.monthly.status.insufficient');
+    default:
+      return t('district.insights.monthly.status.unavailable');
+  }
+}
+
 export function DistrictMonthlyEvolutionSection({
   monthly,
   districtName,
@@ -150,6 +166,9 @@ export function DistrictMonthlyEvolutionSection({
       point.cityMedian.activityPerStationDay ?? 0,
     ]),
   );
+  const hasMonthlyWindow = monthly.windowMonths !== null;
+  const blockingReasons = monthly.hasSufficientEvidence ? [] : monthly.reasons;
+  const warningReasons = monthly.hasSufficientEvidence ? monthly.reasons : [];
 
   return (
     <section className="ui-section-card" aria-labelledby="district-monthly-heading">
@@ -159,13 +178,53 @@ export function DistrictMonthlyEvolutionSection({
             {t('district.insights.monthly.heading')}
           </h2>
           <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-            {t('district.insights.monthly.intro', { days: monthly.periodDays })}
+            {hasMonthlyWindow
+              ? t('district.insights.monthly.introMonths', {
+                  months: monthly.windowMonths ?? monthly.periodDays,
+                })
+              : t('district.insights.monthly.intro', { days: monthly.periodDays })}
           </p>
         </div>
-        <span className="ui-chip">
-          {t('district.insights.monthly.window', { days: monthly.periodDays })}
-        </span>
+        <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
+          <span className="ui-chip">
+            {hasMonthlyWindow
+              ? t('district.insights.monthly.windowMonths', {
+                  months: monthly.windowMonths ?? monthly.periodDays,
+                })
+              : t('district.insights.monthly.window', { days: monthly.periodDays })}
+          </span>
+          <span className="ui-chip">{monthlyStatusLabel(monthly.status, t)}</span>
+          <span className="ui-chip">
+            {monthly.source === 'monthly-station-stats'
+              ? t('district.insights.monthly.source.monthly')
+              : t('district.insights.monthly.source.daily')}
+          </span>
+        </div>
       </div>
+
+      {monthly.points.length > 0 ? (
+        <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
+          {t('district.insights.monthly.coverageSummary', {
+            percent: formatDistrictCoveragePercent(monthly.coverage.coverageRatio, locale),
+            observed: formatInteger(monthly.coverage.observedStations, locale),
+            total: formatInteger(monthly.coverage.totalStations, locale),
+            months: formatInteger(monthly.availableMonths, locale),
+          })}
+        </p>
+      ) : null}
+
+      {warningReasons.length > 0 ? (
+        <div
+          role="status"
+          className="mt-4 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning)]/10 px-4 py-3 text-xs leading-5 text-[var(--foreground)]"
+        >
+          <ul className="list-disc space-y-1 pl-5 text-[var(--muted)]">
+            {warningReasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {!monthly.hasSufficientEvidence ? (
         <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--secondary)]/60 px-4 py-3 text-sm text-[var(--muted)]">
@@ -173,7 +232,7 @@ export function DistrictMonthlyEvolutionSection({
             {t('district.insights.monthly.empty.title', { name: districtName })}
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5">
-            {monthly.reasons.map((reason) => (
+            {blockingReasons.map((reason) => (
               <li key={reason}>{reason}</li>
             ))}
           </ul>
@@ -198,104 +257,147 @@ export function DistrictMonthlyEvolutionSection({
           ) : null}
         </div>
       ) : (
-        <div className="mt-4 grid gap-3">
-          {monthly.points.map((point) => {
-            const targetActivity = point.target?.activityPerStationDay ?? null;
-            const medianActivity = point.cityMedian.activityPerStationDay;
-            const targetWidth =
-              targetActivity !== null && maxActivity > 0
-                ? Math.max(2, (targetActivity / maxActivity) * 100)
-                : 0;
-            const medianWidth =
-              medianActivity !== null && maxActivity > 0
-                ? Math.max(2, (medianActivity / maxActivity) * 100)
-                : 0;
+        <>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[560px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border)] text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
+                  <th className="py-2 pr-3">{t('district.insights.monthly.table.month')}</th>
+                  <th className="py-2 pr-3">{t('district.insights.monthly.table.activity')}</th>
+                  <th className="py-2 pr-3">{t('district.insights.monthly.table.median')}</th>
+                  <th className="py-2 pr-3">{t('district.insights.monthly.table.occupancy')}</th>
+                  <th className="py-2">{t('district.insights.monthly.table.coverage')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthly.points.map((point) => (
+                  <tr key={point.monthKey} className="border-b border-[var(--border)]/60">
+                    <td className="py-2 pr-3 font-semibold text-[var(--foreground)]">
+                      {formatMonthLabel(point.monthKey, locale)}
+                      {point.isProvisional
+                        ? ` · ${t('district.insights.monthly.provisional')}`
+                        : ''}
+                    </td>
+                    <td className="py-2 pr-3 text-[var(--foreground)]">
+                      {point.target
+                        ? `${formatDecimal(point.target.activityPerStationDay, locale)} ${units.perDay}`
+                        : t('district.format.noData')}
+                    </td>
+                    <td className="py-2 pr-3 text-[var(--foreground)]">
+                      {point.cityMedian.activityPerStationDay === null
+                        ? t('district.format.noData')
+                        : `${formatDecimal(point.cityMedian.activityPerStationDay, locale)} ${units.perDay}`}
+                    </td>
+                    <td className="py-2 pr-3 text-[var(--foreground)]">
+                      {formatRatioPercent(point.target?.occupancy ?? null, locale)}
+                    </td>
+                    <td className="py-2 text-[var(--muted)]">
+                      {formatDistrictCoveragePercent(point.targetCoverage.coverageRatio, locale)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-4 grid gap-3">
+            {monthly.points.map((point) => {
+              const targetActivity = point.target?.activityPerStationDay ?? null;
+              const medianActivity = point.cityMedian.activityPerStationDay;
+              const targetWidth =
+                targetActivity !== null && maxActivity > 0
+                  ? Math.max(2, (targetActivity / maxActivity) * 100)
+                  : 0;
+              const medianWidth =
+                medianActivity !== null && maxActivity > 0
+                  ? Math.max(2, (medianActivity / maxActivity) * 100)
+                  : 0;
 
-            return (
-              <article key={point.monthKey} className="ui-surface-block">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-[var(--foreground)]">
-                    {formatMonthLabel(point.monthKey, locale)}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
-                    {point.isProvisional ? (
-                      <span className="ui-chip">
-                        {t('district.insights.monthly.provisional')}
-                      </span>
-                    ) : null}
-                    {point.target ? (
-                      <span>
-                        {t('district.insights.monthly.coverageInline', {
-                          percent: formatDistrictCoveragePercent(
-                            point.targetCoverage.coverageRatio,
-                            locale,
-                          ),
-                          observed: formatInteger(point.targetCoverage.observedStations, locale),
-                          total: formatInteger(point.targetCoverage.totalStations, locale),
-                        })}
-                      </span>
-                    ) : (
-                      <span>{t('district.insights.monthly.insufficientCoverage')}</span>
-                    )}
-                  </div>
-                </div>
-
-                {point.target ? (
-                  <div className="mt-3 grid gap-3 md:grid-cols-2">
-                    <div>
-                      <div className="flex items-baseline justify-between gap-2 text-sm">
-                        <span className="text-[var(--muted)]">{districtName}</span>
-                        <strong className="text-[var(--foreground)]">
-                          {formatDecimal(point.target.activityPerStationDay, locale)} {units.perDay}
-                        </strong>
-                      </div>
-                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--secondary)]">
-                        <div
-                          className="h-full rounded-full bg-[var(--primary)]"
-                          style={{ width: `${targetWidth}%` }}
-                        />
-                      </div>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        {t('district.insights.monthly.occupancy', {
-                          value: formatRatioPercent(point.target.occupancy, locale),
-                        })}
-                      </p>
-                    </div>
-                    <div>
-                      <div className="flex items-baseline justify-between gap-2 text-sm">
-                        <span className="text-[var(--muted)]">
-                          {t('district.insights.monthly.cityMedian', {
-                            count: formatInteger(point.cityMedian.districtsCount, locale),
+              return (
+                <article key={point.monthKey} className="ui-surface-block">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-[var(--foreground)]">
+                      {formatMonthLabel(point.monthKey, locale)}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+                      {point.isProvisional ? (
+                        <span className="ui-chip">
+                          {t('district.insights.monthly.provisional')}
+                        </span>
+                      ) : null}
+                      {point.target ? (
+                        <span>
+                          {t('district.insights.monthly.coverageInline', {
+                            percent: formatDistrictCoveragePercent(
+                              point.targetCoverage.coverageRatio,
+                              locale,
+                            ),
+                            observed: formatInteger(point.targetCoverage.observedStations, locale),
+                            total: formatInteger(point.targetCoverage.totalStations, locale),
                           })}
                         </span>
-                        <strong className="text-[var(--foreground)]">
-                          {medianActivity === null
-                            ? t('district.format.noData')
-                            : `${formatDecimal(medianActivity, locale)} ${units.perDay}`}
-                        </strong>
-                      </div>
-                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--secondary)]">
-                        <div
-                          className="h-full rounded-full bg-[var(--foreground)]/45"
-                          style={{ width: `${medianWidth}%` }}
-                        />
-                      </div>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        {t('district.insights.monthly.medianOccupancy', {
-                          value: formatRatioPercent(point.cityMedian.occupancy, locale),
-                        })}
-                      </p>
+                      ) : (
+                        <span>{t('district.insights.monthly.insufficientCoverage')}</span>
+                      )}
                     </div>
                   </div>
-                ) : (
-                  <p className="mt-3 text-xs text-[var(--muted)]">
-                    {t('district.insights.monthly.noData')}
-                  </p>
-                )}
-              </article>
-            );
-          })}
-        </div>
+
+                  {point.target ? (
+                    <div className="mt-3 grid gap-3 md:grid-cols-2">
+                      <div>
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="text-[var(--muted)]">{districtName}</span>
+                          <strong className="text-[var(--foreground)]">
+                            {formatDecimal(point.target.activityPerStationDay, locale)} {units.perDay}
+                          </strong>
+                        </div>
+                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--secondary)]">
+                          <div
+                            className="h-full rounded-full bg-[var(--primary)]"
+                            style={{ width: `${targetWidth}%` }}
+                          />
+                        </div>
+                        <p className="mt-1 text-xs text-[var(--muted)]">
+                          {t('district.insights.monthly.occupancy', {
+                            value: formatRatioPercent(point.target.occupancy, locale),
+                          })}
+                        </p>
+                      </div>
+                      <div>
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="text-[var(--muted)]">
+                            {t('district.insights.monthly.cityMedian', {
+                              count: formatInteger(point.cityMedian.districtsCount, locale),
+                            })}
+                          </span>
+                          <strong className="text-[var(--foreground)]">
+                            {medianActivity === null
+                              ? t('district.format.noData')
+                              : `${formatDecimal(medianActivity, locale)} ${units.perDay}`}
+                          </strong>
+                        </div>
+                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--secondary)]">
+                          <div
+                            className="h-full rounded-full bg-[var(--foreground)]/45"
+                            style={{ width: `${medianWidth}%` }}
+                          />
+                        </div>
+                        <p className="mt-1 text-xs text-[var(--muted)]">
+                          {t('district.insights.monthly.medianOccupancy', {
+                            value: formatRatioPercent(point.cityMedian.occupancy, locale),
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-xs text-[var(--muted)]">
+                      {t('district.insights.monthly.noData')}
+                    </p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
     </section>
   );
@@ -364,6 +466,26 @@ export function DistrictReliabilitySection({
             stations: formatInteger(coverage.episodeStationCount, locale),
           })}
         </span>
+        {coverage.episodeAverageEmptyMinutes !== null &&
+        coverage.episodeMaxEmptyMinutes !== null ? (
+          <span className="ui-chip">
+            {t('district.insights.reliability.episodeEmpty', {
+              average: formatDecimal(coverage.episodeAverageEmptyMinutes, locale),
+              maximum: formatDecimal(coverage.episodeMaxEmptyMinutes, locale),
+              count: formatInteger(coverage.emptyEpisodeCount, locale),
+            })}
+          </span>
+        ) : null}
+        {coverage.episodeAverageFullMinutes !== null &&
+        coverage.episodeMaxFullMinutes !== null ? (
+          <span className="ui-chip">
+            {t('district.insights.reliability.episodeFull', {
+              average: formatDecimal(coverage.episodeAverageFullMinutes, locale),
+              maximum: formatDecimal(coverage.episodeMaxFullMinutes, locale),
+              count: formatInteger(coverage.fullEpisodeCount, locale),
+            })}
+          </span>
+        ) : null}
         <span className="ui-chip">
           {t('district.insights.reliability.period', {
             days: reliability.periods.hourlyDays,

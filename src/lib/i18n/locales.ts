@@ -32,6 +32,8 @@ export const TRANSLATED_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/informes\/[^/]+$/,
   /^\/descubre$/,
   /^\/descubre\/\d{4}\/(?:0[1-9]|1[0-2])\/[^/]+$/,
+  /^\/comparar$/,
+  /^\/explorar$/,
 ];
 
 function normalizePathname(pathname: string): string {

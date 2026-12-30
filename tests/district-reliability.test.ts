@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DISTRICT_MONTHLY_EVOLUTION_MONTHS,
   DISTRICT_RELIABILITY_EPISODE_CAP_MINUTES,
+  DISTRICT_RELIABILITY_EPISODE_DURATION_WEIGHTS,
   DISTRICT_RELIABILITY_WEIGHTS,
   buildDistrictMonthlyEvolution,
   buildDistrictProfile,
   buildDistrictReliability,
   formatDistrictReliabilityScore,
   type DistrictCriticalEpisodeInput,
+  type DistrictMonthlyDemandInput,
 } from '@/lib/district-reliability';
 import {
   buildDistrictComparison,
@@ -330,6 +333,117 @@ describe('buildDistrictMonthlyEvolution', () => {
   });
 });
 
+function buildMonthlyRows(monthCount: number): DistrictMonthlyDemandInput[] {
+  const result: DistrictMonthlyDemandInput[] = [];
+  const stations = ['s1', 's2', 's3', 's4'];
+  for (let index = 0; index < monthCount; index += 1) {
+    const date = new Date(Date.UTC(2026, 0 + index, 1));
+    const monthKey = date.toISOString().slice(0, 7);
+    const daysInMonth = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+    for (const stationId of stations) {
+      result.push({
+        stationId,
+        monthKey,
+        demandScore: (stationId === 's1' || stationId === 's2' ? 20 : 10) * (index + 1),
+        avgOccupancy: 0.4,
+        sampleCount: daysInMonth * 2,
+        observedDays: daysInMonth,
+      });
+    }
+  }
+  return result;
+}
+
+describe('buildDistrictMonthlyEvolution extended history', () => {
+  it('uses a twelve-month monthly history beyond the 90-day daily window with coverage and status', () => {
+    const monthlyRows = buildMonthlyRows(12);
+    const monthly = buildDistrictMonthlyEvolution({
+      targetSlug: 'centro',
+      rows,
+      stationDistricts: assignments,
+      monthlyDemand: monthlyRows,
+      monthlyAvailable: true,
+      nowIso: '2026-12-30T10:00:00.000Z',
+    });
+
+    expect(DISTRICT_MONTHLY_EVOLUTION_MONTHS).toBe(12);
+    expect(monthly.points).toHaveLength(12);
+    expect(monthly.points[0]?.monthKey).toBe('2026-01');
+    expect(monthly.points[11]?.monthKey).toBe('2026-12');
+    expect(monthly.status).toBe('ok');
+    expect(monthly.source).toBe('monthly-station-stats');
+    expect(monthly.fallbackUsed).toBe(false);
+    expect(monthly.windowMonths).toBe(12);
+    expect(monthly.availableMonths).toBe(12);
+    expect(monthly.periodDays).toBeGreaterThan(90);
+    expect(monthly.reasons).toEqual([]);
+    expect(monthly.coverage.observedStations).toBe(2);
+    expect(monthly.coverage.totalStations).toBe(2);
+    expect(monthly.coverage.observedMonths).toBe(12);
+    expect(monthly.coverage.sufficientMonths).toBe(12);
+    expect(monthly.coverage.coverageRatio).toBeCloseTo(1);
+    const last = monthly.points[11]!;
+    expect(last.isProvisional).toBe(true);
+    expect(last.target?.activityPerStationDay).toBeCloseTo(8);
+    expect(last.targetCoverage.coverageRatio).toBeCloseTo(1);
+  });
+
+  it('caps the window to the last twelve months when more history is supplied', () => {
+    const monthlyRows = buildMonthlyRows(14);
+    const monthly = buildDistrictMonthlyEvolution({
+      targetSlug: 'centro',
+      rows,
+      stationDistricts: assignments,
+      monthlyDemand: monthlyRows,
+      monthlyAvailable: true,
+      nowIso: '2027-02-20T10:00:00.000Z',
+    });
+    expect(monthly.points).toHaveLength(12);
+    expect(monthly.points[0]?.monthKey).toBe('2026-03');
+    expect(monthly.points[11]?.monthKey).toBe('2027-02');
+  });
+
+  it('marks partial coverage honestly when monthly rows cover only some stations or days', () => {
+    const monthlyRows = buildMonthlyRows(12).filter(
+      (row) => !row.monthKey.endsWith('-12') || row.stationId === 's1',
+    );
+    const monthly = buildDistrictMonthlyEvolution({
+      targetSlug: 'centro',
+      rows,
+      stationDistricts: assignments,
+      monthlyDemand: monthlyRows,
+      monthlyAvailable: true,
+      nowIso: '2026-12-30T10:00:00.000Z',
+    });
+    const december = monthly.points.find((point) => point.monthKey === '2026-12');
+    expect(december?.targetCoverage.observedStations).toBe(1);
+    expect(december?.targetCoverage.coverageRatio).toBeCloseTo(0.5);
+    expect(december?.target).not.toBeNull();
+    expect(monthly.coverage.observedStations).toBe(2);
+    expect(monthly.coverage.observedMonths).toBe(12);
+  });
+
+  it('falls back to the daily 90-day series with partial status when monthly history is unavailable', () => {
+    const monthly = buildDistrictMonthlyEvolution({
+      targetSlug: 'centro',
+      rows,
+      stationDistricts: assignments,
+      dailyDemand: buildMonthlyDemandRows(),
+      monthlyDemand: [],
+      monthlyAvailable: false,
+      nowIso: '2026-12-30T10:00:00.000Z',
+      periodDays: 90,
+    });
+    expect(monthly.fallbackUsed).toBe(true);
+    expect(monthly.source).toBe('daily-demand');
+    expect(monthly.status).toBe('partial');
+    expect(monthly.windowMonths).toBeNull();
+    expect(monthly.periodDays).toBe(90);
+    expect(monthly.hasSufficientEvidence).toBe(true);
+    expect(monthly.reasons.join(' ')).toContain('histórico mensual');
+  });
+});
+
 describe('buildDistrictReliability', () => {
   it('applies the published weights and episode cap only when coverage is sufficient', () => {
     const profile = buildProfile();
@@ -341,34 +455,114 @@ describe('buildDistrictReliability', () => {
       bikes: 0.35,
       anchors: 0.25,
       peakHour: 0.25,
-      episodes: 0.15,
+      episodesEmpty: 0.075,
+      episodesFull: 0.075,
     });
+    expect(DISTRICT_RELIABILITY_EPISODE_DURATION_WEIGHTS).toEqual({
+      average: 0.7,
+      maximum: 0.3,
+    });
+    expect(
+      Object.values(DISTRICT_RELIABILITY_WEIGHTS).reduce((sum, weight) => sum + weight, 0),
+    ).toBeCloseTo(1);
     expect(reliability.hasSufficientEvidence).toBe(true);
     expect(reliability.reasons).toEqual([]);
     expect(reliability.components.map((component) => component.key)).toEqual([
       'bikes',
       'anchors',
       'peakHour',
-      'episodes',
+      'episodesEmpty',
+      'episodesFull',
     ]);
     expect(reliability.components[0]?.value).toBeCloseTo(58 / 60);
     expect(reliability.components[1]?.value).toBeCloseTo(35 / 60);
     expect(reliability.components[2]?.value).toBeCloseTo(0.8);
-    expect(reliability.coverage.episodeAverageMinutes).toBeCloseTo(70 / 3);
-    const expectedEpisodeScore =
-      1 - (70 / 3) / DISTRICT_RELIABILITY_EPISODE_CAP_MINUTES;
-    expect(reliability.components[3]?.value).toBeCloseTo(expectedEpisodeScore);
-    expect(reliability.score).toBeCloseTo(
-      Math.round(
-        (0.35 * (58 / 60) + 0.25 * (35 / 60) + 0.25 * 0.8 + 0.15 * expectedEpisodeScore) *
-          1000,
-      ) / 10,
-    );
-    expect(reliability.score).toBeCloseTo(80.5);
+    expect(reliability.coverage.episodeAverageEmptyMinutes).toBeCloseTo(30);
+    expect(reliability.coverage.episodeMaxEmptyMinutes).toBeCloseTo(30);
+    expect(reliability.coverage.episodeAverageFullMinutes).toBeCloseTo(80 / 3);
+    expect(reliability.coverage.episodeMaxFullMinutes).toBeCloseTo(60);
+    expect(reliability.coverage.episodeAverageMinutes).toBeCloseTo(28);
+    const expectedEmptyScore =
+      1 - 30 / DISTRICT_RELIABILITY_EPISODE_CAP_MINUTES;
+    const expectedFullScore =
+      1 -
+      ((80 / 3) * 0.7 + 60 * 0.3) / DISTRICT_RELIABILITY_EPISODE_CAP_MINUTES;
+    expect(reliability.components[3]?.value).toBeCloseTo(expectedEmptyScore);
+    expect(reliability.components[4]?.value).toBeCloseTo(expectedFullScore);
+    const expectedScore =
+      (0.35 * (58 / 60) +
+        0.25 * (35 / 60) +
+        0.25 * 0.8 +
+        0.075 * expectedEmptyScore +
+        0.075 * expectedFullScore) *
+      100;
+    expect(reliability.score).toBeCloseTo(expectedScore, 1);
+    expect(reliability.score).toBeCloseTo(79.2);
     expect(reliability.coverage.hourlyStationCount).toBe(2);
     expect(reliability.coverage.stationCount).toBe(2);
     expect(reliability.formulaLabel).toContain('0,35');
-    expect(formatDistrictReliabilityScore(reliability.score)).toBe('80,5 / 100');
+    expect(reliability.formulaLabel).toContain('0,075');
+    expect(formatDistrictReliabilityScore(reliability.score)).toBe('79,2 / 100');
+  });
+
+  it('keeps empty and full episode averages and maxima separate by district, weighting each kind explicitly', () => {
+    const reliability = buildDistrictReliability({
+      indicators: buildProfile()!.indicators,
+      stationIds: new Set(['s1', 's2']),
+      criticalEpisodes: {
+        s1: {
+          stationId: 's1',
+          avgEmptyEpisodeMinutes: 10,
+          maxEmptyEpisodeMinutes: 50,
+          avgFullEpisodeMinutes: 100,
+          maxFullEpisodeMinutes: 240,
+          episodeCount: 5,
+          emptyEpisodeCount: 3,
+          fullEpisodeCount: 2,
+        },
+        s2: {
+          stationId: 's2',
+          avgEmptyEpisodeMinutes: 30,
+          maxEmptyEpisodeMinutes: 40,
+          avgFullEpisodeMinutes: 60,
+          maxFullEpisodeMinutes: 80,
+          episodeCount: 2,
+          emptyEpisodeCount: 1,
+          fullEpisodeCount: 1,
+        },
+        otro: {
+          stationId: 'otro',
+          avgEmptyEpisodeMinutes: 999,
+          maxEmptyEpisodeMinutes: 999,
+          avgFullEpisodeMinutes: 999,
+          maxFullEpisodeMinutes: 999,
+          episodeCount: 99,
+          emptyEpisodeCount: 99,
+          fullEpisodeCount: 99,
+        },
+      },
+      criticalEpisodesAvailable: true,
+    });
+
+    expect(reliability.coverage.episodeStationCount).toBe(2);
+    expect(reliability.coverage.episodeCount).toBe(7);
+    expect(reliability.coverage.emptyEpisodeCount).toBe(4);
+    expect(reliability.coverage.fullEpisodeCount).toBe(3);
+    expect(reliability.coverage.episodeAverageEmptyMinutes).toBeCloseTo((10 * 3 + 30) / 4);
+    expect(reliability.coverage.episodeMaxEmptyMinutes).toBe(50);
+    expect(reliability.coverage.episodeAverageFullMinutes).toBeCloseTo((100 * 2 + 60) / 3);
+    expect(reliability.coverage.episodeMaxFullMinutes).toBe(240);
+    const emptyScore =
+      1 - ((10 * 3 + 30) / 4 * 0.7 + 50 * 0.3) / DISTRICT_RELIABILITY_EPISODE_CAP_MINUTES;
+    const fullScore = Math.max(
+      0,
+      1 - (((100 * 2 + 60) / 3) * 0.7 + 240 * 0.3) / DISTRICT_RELIABILITY_EPISODE_CAP_MINUTES,
+    );
+    expect(reliability.components.find((piece) => piece.key === 'episodesEmpty')?.value).toBeCloseTo(emptyScore);
+    expect(reliability.components.find((piece) => piece.key === 'episodesFull')?.value).toBeCloseTo(fullScore);
+    expect(reliability.components.find((piece) => piece.key === 'episodesFull')?.value).toBeLessThan(
+      reliability.components.find((piece) => piece.key === 'episodesEmpty')!.value!,
+    );
   });
 
   it('refuses to publish a score when hourly coverage is below the threshold', () => {
@@ -390,7 +584,8 @@ describe('buildDistrictReliability', () => {
     });
     expect(profile).not.toBeNull();
     if (!profile) return;
-    expect(profile.reliability.components[3]?.value).toBeNull();
+    expect(profile.reliability.components.find((piece) => piece.key === 'episodesEmpty')?.value).toBeNull();
+    expect(profile.reliability.components.find((piece) => piece.key === 'episodesFull')?.value).toBeNull();
     expect(profile.reliability.score).toBeNull();
     expect(profile.reliability.reasons.join(' ')).toContain('episodios críticos');
   });
@@ -406,7 +601,10 @@ describe('buildDistrictReliability', () => {
     });
     expect(reliability.coverage.episodeCount).toBe(0);
     expect(reliability.coverage.episodeAverageMinutes).toBe(0);
-    expect(reliability.components[3]?.value).toBe(1);
+    expect(reliability.coverage.episodeAverageEmptyMinutes).toBe(0);
+    expect(reliability.coverage.episodeAverageFullMinutes).toBe(0);
+    expect(reliability.components.find((piece) => piece.key === 'episodesEmpty')?.value).toBe(1);
+    expect(reliability.components.find((piece) => piece.key === 'episodesFull')?.value).toBe(1);
     expect(reliability.score).not.toBeNull();
   });
 

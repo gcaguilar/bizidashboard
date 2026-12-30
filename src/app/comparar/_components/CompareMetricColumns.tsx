@@ -1,4 +1,5 @@
 import type { InteractiveComparisonOption } from '@/lib/comparison-hub';
+import type { Locale } from '@/lib/i18n/locales';
 
 function MetricColumn({ option }: { option: InteractiveComparisonOption }) {
   if (!option.metrics || option.metrics.length === 0) {
@@ -35,6 +36,7 @@ export function CompareMetricColumns({
 }: {
   left: InteractiveComparisonOption;
   right: InteractiveComparisonOption;
+  locale?: Locale;
 }) {
   const hasMetrics = (left.metrics?.length ?? 0) > 0 || (right.metrics?.length ?? 0) > 0;
   if (!hasMetrics) {

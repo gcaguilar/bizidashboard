@@ -4,6 +4,7 @@ import { DayType } from '@/analytics/types';
 import { useT } from '@/lib/i18n/use-locale';
 import { buildStationBestTime, formatHourSpan, type HourSpan } from '@/lib/station-best-time';
 import { getStationBestTimeCopy } from '@/lib/station-insights-copy';
+import { resolveStationBestTimeDataState } from '@/app/estadisticas/estaciones/_components/station-data-state';
 
 type StationBestTimeProps = {
   patterns: StationPatternRow[];
@@ -23,6 +24,7 @@ export function StationBestTime({ patterns, peakHours }: StationBestTimeProps) {
   const { locale, t } = useT();
   const COPY = getStationBestTimeCopy(locale);
   const view = buildStationBestTime(patterns, peakHours);
+  const dataState = resolveStationBestTimeDataState(patterns, peakHours);
   const dayTypeLabel = (dayType: string) =>
     dayType === DayType.WEEKDAY
       ? t('station.dayType.weekday')
@@ -38,13 +40,23 @@ export function StationBestTime({ patterns, peakHours }: StationBestTimeProps) {
           className="mt-4"
           compact
           locale={locale}
-          state="empty"
+          state={dataState === 'insufficient' ? 'insufficient' : 'empty'}
           subject={COPY.subject}
-          title={COPY.emptyTitle}
-          description={COPY.emptyDescription}
+          {...(dataState === 'insufficient'
+            ? {}
+            : { title: COPY.emptyTitle, description: COPY.emptyDescription })}
         />
       ) : (
         <>
+          {dataState !== 'ok' ? (
+            <DataStateNotice
+              className="mt-4"
+              compact
+              locale={locale}
+              state={dataState}
+              subject={COPY.subject}
+            />
+          ) : null}
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {view.byDayType.map((entry) => (
               <div key={entry.dayType} className="ui-surface-block">

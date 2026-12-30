@@ -17,6 +17,11 @@ import {
   formatInsightMetricValueEn,
   formatInsightVariationEn,
 } from './copy-en';
+import {
+  localizeInsightChartFallback,
+  localizeInsightRelatedLabelFallback,
+  localizeInsightWindowLabelEn,
+} from './fallback-copy';
 import type {
   Insight,
   InsightChart,
@@ -440,28 +445,31 @@ export function getInsightUnitLabel(
 }
 
 export function localizeInsightChart(
-  insight: Pick<Insight, 'chart'>,
+  insight: Pick<Insight, 'chart'> &
+    Partial<Pick<Insight, 'type' | 'metric'>>,
   locale: Locale = DEFAULT_LOCALE
 ): InsightChart | null {
-  const chart = insight.chart;
-  if (!chart) return null;
-  if (locale === 'es') return chart;
-  return {
-    ...chart,
-    title: chart.titleEn ?? chart.title,
-    points: chart.points.map((point) => ({
-      ...point,
-      label: point.labelEn ?? point.label,
-    })),
-  };
+  if (!insight.chart) return null;
+  if (locale === 'es') return insight.chart;
+  return localizeInsightChartFallback(insight);
 }
 
 export function localizeInsightWindowLabel(
-  insight: Pick<Insight, 'windowLabel' | 'copyEn'>,
+  insight: Pick<Insight, 'windowLabel' | 'copyEn'> &
+    Partial<
+      Pick<
+        Insight,
+        'type' | 'comparisonStart' | 'comparisonEnd' | 'periodEnd' | 'chart'
+      >
+    >,
   locale: Locale = DEFAULT_LOCALE
 ): string | null {
   if (locale === 'es') return insight.windowLabel;
-  return insight.copyEn?.windowLabel ?? insight.windowLabel;
+  const copyEnWindow = insight.copyEn?.windowLabel;
+  if (typeof copyEnWindow === 'string' && copyEnWindow.trim()) {
+    return copyEnWindow;
+  }
+  return localizeInsightWindowLabelEn(insight);
 }
 
 export function localizeInsightRelatedLabel(
@@ -478,7 +486,7 @@ export function localizeInsightRelatedLabel(
       monthKey: related.id,
     });
   }
-  return related.label;
+  return localizeInsightRelatedLabelFallback(related);
 }
 
 export function formatInsightCount(value: number, locale: Locale = DEFAULT_LOCALE): string {

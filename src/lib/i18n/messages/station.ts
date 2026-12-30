@@ -169,10 +169,18 @@ export const stationMessages = defineArea({
     'dataState.no_coverage.title': 'Aún no hay cobertura suficiente',
     'dataState.no_coverage.description':
       'Todavía no hay histórico suficiente para mostrar {subject} con confianza.',
+    'dataState.insufficient.label': 'Insuficiente',
+    'dataState.insufficient.title': 'Cobertura insuficiente',
+    'dataState.insufficient.description':
+      'Hay algunas muestras para {subject}, pero no alcanzan los umbrales mínimos. Los días sin muestras no cuentan como cero.',
     'dataState.partial.label': 'Datos parciales',
     'dataState.partial.title': 'La cobertura es parcial',
     'dataState.partial.description':
       'Hay datos para {subject}, pero la ventana disponible todavía no esta completa.',
+    'dataState.provisional.label': 'Provisional',
+    'dataState.provisional.title': 'Datos provisionales',
+    'dataState.provisional.description':
+      'Los datos de {subject} corresponden a un periodo en curso o a una muestra que aún puede cambiar; no se tratan como resultado final.',
     'dataState.stale.label': 'Datos antiguos',
     'dataState.stale.title': 'Los datos no estan frescos',
     'dataState.stale.description':
@@ -181,7 +189,7 @@ export const stationMessages = defineArea({
     'dataState.error.title': 'No hemos podido cargar los datos',
     'dataState.error.description':
       'No se han podido cargar {subject} ahora mismo. Intentalo de nuevo o revisa el estado del sistema.',
-    'dataState.ok.label': 'Listo',
+    'dataState.ok.label': 'Completo',
     'dataState.ok.title': 'Datos listos para consultar',
     'dataState.ok.description': '{subject} estan disponibles y son consistentes.',
   },
@@ -345,10 +353,18 @@ export const stationMessages = defineArea({
     'dataState.no_coverage.title': 'There is not enough coverage yet',
     'dataState.no_coverage.description':
       'There is not enough history yet to show {subject} with confidence.',
+    'dataState.insufficient.label': 'Insufficient',
+    'dataState.insufficient.title': 'Insufficient coverage',
+    'dataState.insufficient.description':
+      'Some samples exist for {subject}, but they do not meet the minimum thresholds. Days without samples are not counted as zero.',
     'dataState.partial.label': 'Partial data',
     'dataState.partial.title': 'Coverage is partial',
     'dataState.partial.description':
       'There is data for {subject}, but the available window is not complete yet.',
+    'dataState.provisional.label': 'Provisional',
+    'dataState.provisional.title': 'Provisional data',
+    'dataState.provisional.description':
+      'The data for {subject} covers a period in progress or a sample that may still change; it is not treated as a final result.',
     'dataState.stale.label': 'Outdated data',
     'dataState.stale.title': 'The data is not fresh',
     'dataState.stale.description':
@@ -357,7 +373,7 @@ export const stationMessages = defineArea({
     'dataState.error.title': 'We could not load the data',
     'dataState.error.description':
       'Could not load {subject} right now. Try again or check the system status.',
-    'dataState.ok.label': 'Ready',
+    'dataState.ok.label': 'Complete',
     'dataState.ok.title': 'Data ready to explore',
     'dataState.ok.description': '{subject} is available and consistent.',
   },

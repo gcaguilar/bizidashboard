@@ -1,36 +1,53 @@
 import type { ComparisonBand, InteractiveComparisonOption } from '@/lib/comparison-hub';
 import {
-  CITIZEN_MAP_LEGEND,
+  getCitizenMapLegend,
   getCitizenStatusByLevel,
   type CitizenStatusLevel,
 } from '@/lib/map-colors';
+import { createCompareTranslator } from '@/lib/i18n/compare';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 
 // Mismos tres estados (icono + texto + color) que el mapa; ver CITIZEN_MAP_LEGEND.
-function fromCitizenLevel(level: CitizenStatusLevel) {
-  const status = getCitizenStatusByLevel(level);
-  return { icon: status.icon, label: status.description, short: status.label };
+function statusMeta(locale: Locale) {
+  const t = createCompareTranslator(locale);
+  const fromCitizenLevel = (level: CitizenStatusLevel) => {
+    const status = getCitizenStatusByLevel(level, locale);
+    return { icon: status.icon, label: status.description, short: status.label };
+  };
+  return {
+    green: fromCitizenLevel('balanced'),
+    amber: fromCitizenLevel('low'),
+    red: fromCitizenLevel('depleted'),
+    unknown: {
+      icon: '?',
+      label: t('compare.bands.noData'),
+      short: t('compare.bands.noDataShort'),
+    },
+  } satisfies Record<ComparisonBand['status'], { icon: string; label: string; short: string }>;
 }
 
-const STATUS_META: Record<ComparisonBand['status'], { icon: string; label: string; short: string }> = {
-  green: fromCitizenLevel('balanced'),
-  amber: fromCitizenLevel('low'),
-  red: fromCitizenLevel('depleted'),
-  unknown: { icon: '?', label: 'Sin datos suficientes', short: 'Sin datos' },
-};
-
-const numberFormatter = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
-
-function BandRow({ option }: { option: InteractiveComparisonOption }) {
+function BandRow({
+  option,
+  locale,
+}: {
+  option: InteractiveComparisonOption;
+  locale: Locale;
+}) {
   if (!option.bands || option.bands.length === 0) {
     return null;
   }
+  const t = createCompareTranslator(locale);
+  const statuses = statusMeta(locale);
+  const numberFormatter = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES', {
+    maximumFractionDigits: 1,
+  });
 
   return (
     <div className="space-y-2">
       <p className="text-sm font-bold text-[var(--foreground)]">{option.label}</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {option.bands.map((band) => {
-          const meta = STATUS_META[band.status];
+          const meta = statuses[band.status];
           const showPeakHour =
             band.peakHour !== null && (band.status === 'red' || band.status === 'amber');
           return (
@@ -48,12 +65,17 @@ function BandRow({ option }: { option: InteractiveComparisonOption }) {
               </span>
               {band.avgBikes !== null && band.avgAnchors !== null ? (
                 <span className="text-xs text-[var(--muted)]">
-                  {numberFormatter.format(band.avgBikes)} bicis · {numberFormatter.format(band.avgAnchors)} huecos
+                  {t('compare.bands.availability', {
+                    bikes: numberFormatter.format(band.avgBikes),
+                    anchors: numberFormatter.format(band.avgAnchors),
+                  })}
                 </span>
               ) : null}
               {showPeakHour ? (
                 <span className="text-xs font-semibold text-[var(--muted)]">
-                  Crítico ~{String(band.peakHour).padStart(2, '0')}:00
+                  {t('compare.bands.critical', {
+                    hour: String(band.peakHour).padStart(2, '0'),
+                  })}
                 </span>
               ) : null}
             </div>
@@ -72,28 +94,33 @@ function BandRow({ option }: { option: InteractiveComparisonOption }) {
 export function CompareTideBands({
   left,
   right,
+  locale = DEFAULT_LOCALE,
 }: {
   left: InteractiveComparisonOption;
   right: InteractiveComparisonOption;
+  locale?: Locale;
 }) {
   const hasBands = (left.bands?.length ?? 0) > 0 || (right.bands?.length ?? 0) > 0;
   if (!hasBands) {
     return null;
   }
+  const t = createCompareTranslator(locale);
+  const legend = getCitizenMapLegend(locale)
+    .map((item) => `${item.icon} ${item.label.toLowerCase()}`)
+    .join(' · ');
 
   return (
     <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--secondary)] p-4">
       <div>
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-          Efecto marea por franjas
+          {t('compare.bands.title')}
         </p>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          {CITIZEN_MAP_LEGEND.map((item) => `${item.icon} ${item.label.toLowerCase()}`).join(' · ')}. Así
-          cambia la disponibilidad a lo largo del día.
+          {t('compare.bands.intro', { legend })}
         </p>
       </div>
-      <BandRow option={left} />
-      <BandRow option={right} />
+      <BandRow option={left} locale={locale} />
+      <BandRow option={right} locale={locale} />
     </div>
   );
 }

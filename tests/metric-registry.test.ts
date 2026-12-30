@@ -6,11 +6,14 @@ import {
   evaluateCoverage,
   evaluateMetricCoverage,
   formatCoverageThresholds,
+  coverageEvaluationToDataState,
+  evaluateMetricDataState,
   getCoverageStateLegend,
   getMetricById,
   getMetricCoverageThresholds,
   getMetricRegistry,
   getMetricVocabulary,
+  mapCoverageStateToDataState,
   mapDataStateToCoverageState,
   resolveCoverageThresholds,
 } from '@/lib/metric-registry';
@@ -100,11 +103,67 @@ describe('coverage states and configurable thresholds', () => {
   it('maps data-state semantics to the explicit coverage states', () => {
     expect(mapDataStateToCoverageState('ok')).toBe('complete');
     expect(mapDataStateToCoverageState('partial')).toBe('partial');
+    expect(mapDataStateToCoverageState('insufficient')).toBe('insufficient');
+    expect(mapDataStateToCoverageState('provisional')).toBe('provisional');
     expect(mapDataStateToCoverageState('stale')).toBe('provisional');
     expect(mapDataStateToCoverageState('loading')).toBe('provisional');
     expect(mapDataStateToCoverageState('empty')).toBe('no_data');
     expect(mapDataStateToCoverageState('no_coverage')).toBe('no_data');
     expect(mapDataStateToCoverageState('error')).toBe('no_data');
+
+    expect(mapCoverageStateToDataState('complete')).toBe('ok');
+    expect(mapCoverageStateToDataState('partial')).toBe('partial');
+    expect(mapCoverageStateToDataState('insufficient')).toBe('insufficient');
+    expect(mapCoverageStateToDataState('provisional')).toBe('provisional');
+    expect(mapCoverageStateToDataState('no_data')).toBe('no_coverage');
+  });
+
+  it('maps full coverage evaluations to data states, including insufficient and provisional', () => {
+    const insufficient = evaluateMetricCoverage('activity_index_total', {
+      ...baseInput,
+      coveredDays: 5,
+      sampleCount: 10,
+    });
+    expect(coverageEvaluationToDataState(insufficient)).toBe('insufficient');
+    expect(
+      evaluateMetricDataState('activity_index_total', {
+        ...baseInput,
+        coveredDays: 5,
+        sampleCount: 10,
+      }).state
+    ).toBe('insufficient');
+
+    const provisional = evaluateMetricCoverage('current_bikes', {
+      expectedDays: 1,
+      coveredDays: 1,
+      sampleCount: 1,
+      activeDays: 1,
+      activeStations: 1,
+      latestSampleAgeMinutes: 30,
+      isClosed: true,
+    });
+    expect(coverageEvaluationToDataState(provisional)).toBe('provisional');
+    expect(
+      evaluateMetricDataState('current_bikes', {
+        expectedDays: 1,
+        coveredDays: 1,
+        sampleCount: 1,
+        activeDays: 1,
+        activeStations: 1,
+        latestSampleAgeMinutes: 30,
+        isClosed: true,
+      }).state
+    ).toBe('provisional');
+
+    const noData = evaluateMetricCoverage('activity_index_total', {
+      expectedDays: 30,
+      coveredDays: 0,
+      sampleCount: 0,
+    });
+    expect(coverageEvaluationToDataState(noData)).toBe('no_coverage');
+    expect(
+      coverageEvaluationToDataState(evaluateCoverage({ error: new Error('boom') }))
+    ).toBe('error');
   });
 
   it('exposes the five visible states in Spanish and English', () => {

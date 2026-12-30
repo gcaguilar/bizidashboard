@@ -23,4 +23,19 @@ describe('ReportExportBar', () => {
   it('is hidden when printing', () => {
     expect(html).toContain('ui-print-hide');
   });
+
+  it('adds locale=en to direct export links in the English edition', () => {
+    const english = renderToStaticMarkup(
+      <ReportExportBar month="2026-03" locale="en" />
+    );
+
+    expect(english).toContain('Download CSV');
+    expect(english).toContain('Download JSON');
+    expect(english).toContain('/api/reports?month=2026-03&amp;format=csv&amp;locale=en"');
+    expect(english).toContain('/api/reports?month=2026-03&amp;locale=en"');
+    expect(english).toContain(
+      'month=2026-03&amp;format=csv&amp;section=barrios&amp;locale=en'
+    );
+    expect(english).not.toContain('Descargar CSV');
+  });
 });

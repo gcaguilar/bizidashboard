@@ -166,7 +166,25 @@ export const districtMessages = defineArea({
     'district.insights.monthly.heading': 'Evolución mensual y mediana de la ciudad',
     'district.insights.monthly.intro':
       'Actividad media por estación y día y ocupación media por mes, calculadas desde la demanda diaria agregada de los últimos {days} días. El mes en curso es provisional.',
+    'district.insights.monthly.introMonths':
+      'Actividad media por estación y día y ocupación media por mes con el histórico mensual de DailyStationStat de los últimos {months} meses o el máximo disponible. El mes en curso es provisional.',
     'district.insights.monthly.window': 'Ventana: últimos {days} días',
+    'district.insights.monthly.windowMonths': 'Ventana: últimos {months} meses (o máximo disponible)',
+    'district.insights.monthly.status.ok': 'Estado: completo',
+    'district.insights.monthly.status.partial': 'Estado: parcial',
+    'district.insights.monthly.status.insufficient': 'Estado: evidencia insuficiente',
+    'district.insights.monthly.status.unavailable': 'Estado: sin datos',
+    'district.insights.monthly.coverageSummary':
+      'Cobertura del periodo: {percent} · {observed}/{total} estaciones · {months} meses con datos',
+    'district.insights.monthly.source.monthly':
+      'Fuente: DailyStationStat (histórico mensual, máximo 12 meses)',
+    'district.insights.monthly.source.daily':
+      'Fuente: demanda diaria agregada (ventana limitada)',
+    'district.insights.monthly.table.month': 'Mes',
+    'district.insights.monthly.table.activity': 'Actividad media diaria',
+    'district.insights.monthly.table.occupancy': 'Ocupación',
+    'district.insights.monthly.table.coverage': 'Cobertura',
+    'district.insights.monthly.table.median': 'Mediana ciudad',
     'district.insights.monthly.empty.title': 'Sin evolución mensual suficiente para {name}',
     'district.insights.monthly.coverage': 'Cobertura observada: {coverage}',
     'district.insights.monthly.coverageItem':
@@ -182,7 +200,7 @@ export const districtMessages = defineArea({
       'Sin datos suficientes para este barrio en el mes.',
     'district.insights.reliability.heading': 'Fiabilidad experimental',
     'district.insights.reliability.intro':
-      'Puntuación orientativa de 0 a 100 sobre disponibilidad y episodios críticos. No es una evaluación contractual del operador ni una garantía de servicio.',
+      'Puntuación orientativa de 0 a 100 sobre disponibilidad y episodios críticos separados sin bicis (empty) y sin anclajes (full), con media y máxima duración. No es una evaluación contractual del operador ni una garantía de servicio.',
     'district.insights.reliability.scoreLabel': 'Puntuación experimental',
     'district.insights.reliability.insufficientLabel': 'Evidencia insuficiente',
     'district.insights.reliability.profiles': 'Perfiles: {covered}/{total} estaciones',
@@ -201,15 +219,15 @@ export const districtMessages = defineArea({
     'district.insights.reliability.contribution': 'Aportación: {points} puntos',
     'district.insights.reliability.formula': 'Fórmula:',
     'district.insights.reliability.periodAndCoverage':
-      'Periodo: {period}. Cobertura horaria mínima exigida: 60% de las estaciones del barrio y 24 muestras por estación con perfiles. Sin episodios registrados disponibles no se publica puntuación.',
+      'Periodo: {period}. Cobertura horaria mínima exigida: 60% de las estaciones del barrio y 24 muestras por estación con perfiles. Episodios: 85% disponibilidad + 15% repartido entre episodios sin bicis (0,075) y sin anclajes (0,075); dentro de cada tipo, media 70% y máxima 30% con tope de 120 min. Sin episodios registrados disponibles no se publica puntuación.',
     'district.insights.reliability.insufficient.title':
       'No se calcula la puntuación con evidencia insuficiente',
 
     // Reliability model copy
     'district.reliability.formula':
-      '100 × (0,35 × bicis + 0,25 × huecos + 0,25 × hora punta + 0,15 × episodios)',
+      '100 × (0,35 × bicis + 0,25 × huecos + 0,25 × hora punta + 0,075 × episodios sin bicis + 0,075 × episodios sin anclajes)',
     'district.reliability.episodeFormula':
-      'episodios = 1 − duración media (min) / 120, acotado entre 0 y 1',
+      'cada tipo de episodio = 1 − (0,7 × duración media + 0,3 × duración máxima) / 120, acotado entre 0 y 1',
     'district.reliability.period':
       'Perfiles horarios y episodios de los últimos {days} días; disponibilidad del último snapshot',
     'district.reliability.component.bikes.label': 'Bicis disponibles',
@@ -224,6 +242,12 @@ export const districtMessages = defineArea({
     'district.reliability.component.episodes.label': 'Episodios críticos',
     'district.reliability.component.episodes.hint':
       'Duración media de episodios vacíos o llenos · últimos {days} días · {formula}',
+    'district.reliability.component.episodesEmpty.label': 'Episodios sin bicis (empty)',
+    'district.reliability.component.episodesEmpty.hint':
+      'Duración media y máxima de episodios sin bicis · últimos {days} días · {formula}',
+    'district.reliability.component.episodesFull.label': 'Episodios sin anclajes (full)',
+    'district.reliability.component.episodesFull.hint':
+      'Duración media y máxima de episodios sin anclajes · últimos {days} días · {formula}',
     'district.reliability.reason.noStations':
       'El barrio no tiene estaciones asignadas en el GeoJSON de distritos.',
     'district.reliability.reason.noHourlyProfiles':
@@ -236,6 +260,10 @@ export const districtMessages = defineArea({
       'No hay muestras horarias en las franjas de hora punta.',
     'district.reliability.reason.noEpisodes':
       'No hay agregado de episodios críticos disponible para el periodo.',
+    'district.insights.reliability.episodeEmpty':
+      'Sin bicis (empty): media {average} min · máxima {maximum} min · {count} episodios',
+    'district.insights.reliability.episodeFull':
+      'Sin anclajes (full): media {average} min · máxima {maximum} min · {count} episodios',
     'district.reliability.reason.missingComponents':
       'Faltan componentes del cálculo para completar la puntuación.',
 
@@ -246,6 +274,8 @@ export const districtMessages = defineArea({
       'Solo hay {count} mes con cobertura suficiente; se necesitan al menos {minimum}.',
     'district.monthly.reason.insufficientMonths.other':
       'Solo hay {count} meses con cobertura suficiente; se necesitan al menos {minimum}.',
+    'district.monthly.reason.fallback':
+      'No se pudo leer el histórico mensual de 12 meses; se muestra la serie diaria disponible como respaldo.',
 
     // Indicator definitions (model rows)
     'district.indicator.occupancy.label': 'Ocupación del último snapshot',
@@ -383,7 +413,7 @@ export const districtMessages = defineArea({
     'district.compare.limitation.noData':
       'Los valores sin muestra suficiente se muestran como «Sin datos»; no se sustituyen por cero.',
     'district.compare.limitation.noReliability':
-      'Esta comparativa no calcula la puntuación experimental de fiabilidad 0–100 ni la duración de episodios críticos porque no hay un agregado por barrio reutilizable en esta ruta.',
+      'Esta comparativa no calcula la puntuación experimental de fiabilidad 0–100 ni la duración separada de episodios críticos empty/full; consulta la ficha de cada barrio para ese desglose.',
     'district.compare.limitation.noRanking':
       'No hay un corte de ranking disponible: la actividad y el riesgo de disponibilidad se muestran como «Sin datos».',
     'district.compare.limitation.rankingDated':
@@ -561,7 +591,25 @@ export const districtMessages = defineArea({
     'district.insights.monthly.heading': 'Monthly evolution and city median',
     'district.insights.monthly.intro':
       'Average activity per station and day and average occupancy per month, calculated from aggregated daily demand over the last {days} days. The current month is provisional.',
+    'district.insights.monthly.introMonths':
+      'Average activity per station and day and average occupancy per month from the DailyStationStat monthly history for the last {months} months or the maximum available. The current month is provisional.',
     'district.insights.monthly.window': 'Window: last {days} days',
+    'district.insights.monthly.windowMonths': 'Window: last {months} months (or maximum available)',
+    'district.insights.monthly.status.ok': 'Status: complete',
+    'district.insights.monthly.status.partial': 'Status: partial',
+    'district.insights.monthly.status.insufficient': 'Status: insufficient evidence',
+    'district.insights.monthly.status.unavailable': 'Status: no data',
+    'district.insights.monthly.coverageSummary':
+      'Period coverage: {percent} · {observed}/{total} stations · {months} months with data',
+    'district.insights.monthly.source.monthly':
+      'Source: DailyStationStat (monthly history, up to 12 months)',
+    'district.insights.monthly.source.daily':
+      'Source: aggregated daily demand (limited window)',
+    'district.insights.monthly.table.month': 'Month',
+    'district.insights.monthly.table.activity': 'Average daily activity',
+    'district.insights.monthly.table.occupancy': 'Occupancy',
+    'district.insights.monthly.table.coverage': 'Coverage',
+    'district.insights.monthly.table.median': 'City median',
     'district.insights.monthly.empty.title':
       'Not enough monthly evolution for {name}',
     'district.insights.monthly.coverage': 'Observed coverage: {coverage}',
@@ -579,7 +627,7 @@ export const districtMessages = defineArea({
       'Not enough data for this district in the month.',
     'district.insights.reliability.heading': 'Experimental reliability',
     'district.insights.reliability.intro':
-      'Indicative score from 0 to 100 on availability and critical episodes. It is not a contractual assessment of the operator or a service guarantee.',
+      'Indicative score from 0 to 100 on availability and critical episodes split into empty (no bikes) and full (no docks), with average and maximum duration. It is not a contractual assessment of the operator or a service guarantee.',
     'district.insights.reliability.scoreLabel': 'Experimental score',
     'district.insights.reliability.insufficientLabel': 'Insufficient evidence',
     'district.insights.reliability.profiles': 'Profiles: {covered}/{total} stations',
@@ -598,15 +646,15 @@ export const districtMessages = defineArea({
     'district.insights.reliability.contribution': 'Contribution: {points} points',
     'district.insights.reliability.formula': 'Formula:',
     'district.insights.reliability.periodAndCoverage':
-      'Period: {period}. Minimum hourly coverage required: 60% of the district stations and 24 samples per station with profiles. Without recorded episodes available, no score is published.',
+      'Period: {period}. Minimum hourly coverage required: 60% of the district stations and 24 samples per station with profiles. Episodes: 85% availability + 15% split between empty episodes (0.075) and full episodes (0.075); within each kind, average 70% and maximum 30% with a 120 min cap. Without recorded episodes available, no score is published.',
     'district.insights.reliability.insufficient.title':
       'The score is not calculated with insufficient evidence',
 
     // Reliability model copy
     'district.reliability.formula':
-      '100 × (0.35 × bikes + 0.25 × free docks + 0.25 × peak hours + 0.15 × episodes)',
+      '100 × (0.35 × bikes + 0.25 × free docks + 0.25 × peak hours + 0.075 × empty episodes + 0.075 × full episodes)',
     'district.reliability.episodeFormula':
-      'episodes = 1 − average duration (min) / 120, clamped between 0 and 1',
+      'each episode kind = 1 − (0.7 × average duration + 0.3 × maximum duration) / 120, clamped between 0 and 1',
     'district.reliability.period':
       'Hourly profiles and episodes from the last {days} days; availability from the latest snapshot',
     'district.reliability.component.bikes.label': 'Available bikes',
@@ -621,6 +669,12 @@ export const districtMessages = defineArea({
     'district.reliability.component.episodes.label': 'Critical episodes',
     'district.reliability.component.episodes.hint':
       'Average duration of empty or full episodes · last {days} days · {formula}',
+    'district.reliability.component.episodesEmpty.label': 'Empty episodes (no bikes)',
+    'district.reliability.component.episodesEmpty.hint':
+      'Average and maximum duration of empty episodes · last {days} days · {formula}',
+    'district.reliability.component.episodesFull.label': 'Full episodes (no docks)',
+    'district.reliability.component.episodesFull.hint':
+      'Average and maximum duration of full episodes · last {days} days · {formula}',
     'district.reliability.reason.noStations':
       'The district has no stations assigned in the district GeoJSON.',
     'district.reliability.reason.noHourlyProfiles':
@@ -633,6 +687,10 @@ export const districtMessages = defineArea({
       'There are no hourly samples in peak-hour slots.',
     'district.reliability.reason.noEpisodes':
       'There is no critical episode aggregate available for the period.',
+    'district.insights.reliability.episodeEmpty':
+      'Empty (no bikes): average {average} min · maximum {maximum} min · {count} episodes',
+    'district.insights.reliability.episodeFull':
+      'Full (no docks): average {average} min · maximum {maximum} min · {count} episodes',
     'district.reliability.reason.missingComponents':
       'Calculation components are missing to complete the score.',
 
@@ -643,6 +701,8 @@ export const districtMessages = defineArea({
       'There is only {count} month with enough coverage; at least {minimum} are required.',
     'district.monthly.reason.insufficientMonths.other':
       'There are only {count} months with enough coverage; at least {minimum} are required.',
+    'district.monthly.reason.fallback':
+      'The 12-month monthly history could not be read; the available daily series is shown as a fallback.',
 
     // Indicator definitions
     'district.indicator.occupancy.label': 'Occupancy in the latest snapshot',
@@ -779,7 +839,7 @@ export const districtMessages = defineArea({
     'district.compare.limitation.noData':
       'Values without enough samples are shown as “No data”; they are not replaced by zero.',
     'district.compare.limitation.noReliability':
-      'This comparison does not calculate the 0–100 experimental reliability score or critical episode duration because there is no reusable district aggregate on this route.',
+      'This comparison does not calculate the 0–100 experimental reliability score or the separate empty/full critical episode durations; open each district sheet for that breakdown.',
     'district.compare.limitation.noRanking':
       'There is no ranking period available: activity and availability risk are shown as “No data”.',
     'district.compare.limitation.rankingDated':

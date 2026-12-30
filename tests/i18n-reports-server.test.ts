@@ -124,5 +124,40 @@ describe('reports month loader i18n', () => {
       'There is not a reliable comparison with the previous month yet.',
     );
     expect(data.report.summary).toContain('not enough data yet');
+    expect(data.coverageState.state).toBe('no_data');
+  });
+
+  it('exposes provisional coverage state for a month still in progress', async () => {
+    const base = storedSpanishReport();
+    buildMonthlyReportMock.mockResolvedValue({
+      ...base,
+      coverage: { ...base.coverage, isClosed: false },
+    });
+    const { getReportMonthPageData } = await import('@/server-functions/informes-month');
+
+    const data = await getReportMonthPageData({
+      data: { month: '2026-03', locale: 'en' },
+    });
+
+    expect(data.coverageState.state).toBe('provisional');
+    expect(data.coverageState.label).toBe('provisional');
+    expect(data.coverageState.description).toContain('still in progress');
+  });
+
+  it('exposes insufficient coverage state when thresholds are not met', async () => {
+    const base = storedSpanishReport();
+    buildMonthlyReportMock.mockResolvedValue({
+      ...base,
+      coverage: { ...base.coverage, coveredDays: 3, isClosed: true },
+      headline: { ...base.headline, coveredDays: 3, sampleCount: 12 },
+    });
+    const { getReportMonthPageData } = await import('@/server-functions/informes-month');
+
+    const data = await getReportMonthPageData({
+      data: { month: '2026-03', locale: 'es' },
+    });
+
+    expect(data.coverageState.state).toBe('insufficient');
+    expect(data.coverageState.label).toBe('insuficiente');
   });
 });

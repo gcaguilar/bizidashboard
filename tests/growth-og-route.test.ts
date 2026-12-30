@@ -19,6 +19,7 @@ vi.mock('@/lib/security/public-api-route', () => ({
 
 vi.mock('@/lib/growth-og.server', () => ({
   resolveGrowthOgSvg: resolveGrowthOgSvgMock,
+  buildGrowthFallbackOgCard: vi.fn(() => buildFallbackOgCard()),
 }));
 
 function buildRequest(url: string) {
@@ -106,5 +107,63 @@ describe('GET /api/og/growth', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('image/png');
+  });
+
+  it('accepts locale=en and passes it to the resolver (PNG 200)', async () => {
+    const { Route } = await import('@/app/api/og/growth');
+    const handler = serverHandlers(Route).GET!;
+
+    const response = await handler(
+      buildRequest(
+        'http://localhost/api/og/growth?kind=destination&key=plaza-del-pilar&locale=en',
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(resolveGrowthOgSvgMock).toHaveBeenCalledWith(
+      { kind: 'destination', slug: 'plaza-del-pilar' },
+      undefined,
+      'en',
+    );
+  });
+
+  it('keeps the legacy Spanish resolver call without locale and with locale=es', async () => {
+    const { Route } = await import('@/app/api/og/growth');
+    const handler = serverHandlers(Route).GET!;
+    resolveGrowthOgSvgMock.mockClear();
+
+    await handler(
+      buildRequest('http://localhost/api/og/growth?kind=district&key=universidad'),
+    );
+    expect(resolveGrowthOgSvgMock).toHaveBeenLastCalledWith({
+      kind: 'district',
+      slug: 'universidad',
+    });
+
+    await handler(
+      buildRequest(
+        'http://localhost/api/og/growth?kind=district&key=universidad&locale=es',
+      ),
+    );
+    expect(resolveGrowthOgSvgMock).toHaveBeenLastCalledWith({
+      kind: 'district',
+      slug: 'universidad',
+    });
+  });
+
+  it('rejects an unknown locale with 400 and no-store without calling the resolver', async () => {
+    resolveGrowthOgSvgMock.mockReset();
+    const { Route } = await import('@/app/api/og/growth');
+    const handler = serverHandlers(Route).GET!;
+
+    const response = await handler(
+      buildRequest('http://localhost/api/og/growth?kind=district&key=universidad&locale=fr'),
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.text()).toBe('Invalid growth OG request');
+    expect(resolveGrowthOgSvgMock).not.toHaveBeenCalled();
   });
 });

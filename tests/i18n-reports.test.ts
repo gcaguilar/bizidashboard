@@ -6,6 +6,7 @@ import {
   localizeComparisonReason,
   localizeCoverageLabel,
   localizeMonthlyReport,
+  localizeMonthlyReportForExport,
   localizeReportEventCategory,
   localizeServiceCause,
   reportMessages,
@@ -346,33 +347,90 @@ describe('localizeMonthlyReport', () => {
     );
   });
 
-  it('exposes an honest fallback for stored narrative it cannot translate reliably', () => {
-    // Legacy snapshots may contain hand-edited or older narrative templates.
-    // We never guess a translation: unknown strings are returned verbatim so
-    // the reader sees the original stored text instead of invented figures.
-    const english = localizeMonthlyReport(
-      buildSpanishStoredReport({
-        summary: 'Resumen legado sin plantilla.',
-        highlights: [{ title: 'Hallazgo legado', detail: 'Detalle legado.' }],
-        recommendations: ['Recomendación legada.'],
-        monthlyConclusions: ['Conclusión legada.'],
-        redistribution: {
-          networkFrictionRate: 0.12,
-          emptyHours: 300,
-          fullHours: 250,
-          rotation: 5200,
-          ineffectiveStations: [],
-          note: 'Nota metodológica legada.',
-        },
-      }),
-      'en',
+  it('uses a neutral English fallback for stored narrative it cannot translate reliably', () => {
+    // Legacy snapshots may contain hand-edited or older narrative templates
+    // without English fields. The English edition must not leak Spanish or
+    // invent figures; it shows a neutral notice and keeps the original data
+    // intact internally.
+    const snapshot = buildSpanishStoredReport({
+      summary: 'Resumen legado sin plantilla.',
+      highlights: [{ title: 'Hallazgo legado', detail: 'Detalle legado.' }],
+      recommendations: ['Recomendación legada.'],
+      monthlyConclusions: ['Conclusión legada.'],
+      seasonality: {
+        sameMonthYears: 0,
+        previousYearsAvgDemand: null,
+        ratioVsPreviousYears: null,
+        seriesAvgDemand: 0,
+        ratioVsSeries: null,
+        label: 'Estacionalidad legada.',
+      },
+      comparison: {
+        isComparable: false,
+        periodLabel: 'mismos días del mes anterior',
+        reason: 'Motivo legado sin plantilla.',
+        normalizedDemandRatio: null,
+        trend: 'sin-datos',
+        previousMonthKey: '2026-02',
+      },
+      redistribution: {
+        networkFrictionRate: 0.12,
+        emptyHours: 300,
+        fullHours: 250,
+        rotation: 5200,
+        ineffectiveStations: [],
+        note: 'Nota metodológica legada.',
+      },
+    });
+    const original = JSON.parse(JSON.stringify(snapshot));
+    const english = localizeMonthlyReport(snapshot, 'en');
+
+    expect(english.summary).toBe('Original summary not translated into English.');
+    expect(english.highlights).toEqual([
+      {
+        title: 'Untranslated finding',
+        detail: 'Original finding not translated into English.',
+      },
+    ]);
+    expect(english.recommendations).toEqual([
+      'Original recommendation not translated into English.',
+    ]);
+    expect(english.monthlyConclusions).toEqual([
+      'Original conclusion not translated into English.',
+    ]);
+    expect(english.seasonality.label).toBe(
+      'Original seasonality note not translated into English.',
+    );
+    expect(english.redistribution.note).toBe('Original note not translated into English.');
+    expect(english.comparison.reason).toBe(
+      'Original comparison note not translated into English.',
+    );
+    expect(english.balance.detail).toBe(
+      'Original comparison note not translated into English.',
     );
 
-    expect(english.summary).toBe('Resumen legado sin plantilla.');
-    expect(english.highlights).toEqual([{ title: 'Hallazgo legado', detail: 'Detalle legado.' }]);
-    expect(english.recommendations).toEqual(['Recomendación legada.']);
-    expect(english.monthlyConclusions).toEqual(['Conclusión legada.']);
-    expect(english.redistribution.note).toBe('Nota metodológica legada.');
+    const visible = [
+      english.summary,
+      ...english.highlights.flatMap((item) => [item.title, item.detail]),
+      ...english.recommendations,
+      ...english.monthlyConclusions,
+      english.seasonality.label,
+      english.redistribution.note,
+      english.comparison.reason,
+      english.balance.detail,
+    ].join('\n');
+    expect(visible).not.toMatch(/legado|legada|sin plantilla|metodológica/u);
+
+    // The stored Spanish snapshot remains untouched.
+    expect(snapshot).toEqual(original);
+  });
+
+  it('localizes the exported coverage label and stays idempotent', () => {
+    const spanish = buildSpanishStoredReport();
+    const exported = localizeMonthlyReportForExport(spanish, 'en');
+    expect(exported.coverage.label).toBe('incomplete period');
+    expect(localizeMonthlyReport(exported, 'en')).toBe(exported);
+    expect(spanish.coverage.label).toBe('periodo incompleto');
   });
 });
 

@@ -94,6 +94,70 @@ describe('English report components', () => {
     expect(html).not.toContain('Resumen ejecutivo');
   });
 
+  it('shows insufficient and provisional coverage states in the report summary', () => {
+    const insufficient = renderToStaticMarkup(
+      <ReportSummary
+        report={localizeMonthlyReport(
+          buildMonthlyReportFixture({
+            coverage: {
+              monthKey: '2026-03',
+              startAt: '2026-03-01T00:00:00.000Z',
+              endAt: '2026-04-01T00:00:00.000Z',
+              coveredDays: 3,
+              expectedDays: 31,
+              sampleCount: 12,
+              isClosed: true,
+              isComplete: false,
+              label: 'periodo incompleto',
+            },
+            headline: {
+              demandScore: 520,
+              avgOccupancy: 0.5,
+              activeStations: 4,
+              sampleCount: 12,
+              demandDeltaRatio: null,
+              occupancyDeltaRatio: null,
+              peakHour: 9,
+              coveredDays: 3,
+              expectedDays: 31,
+            },
+          }),
+          'en',
+        )}
+        locale="en"
+      />,
+    );
+    expect(insufficient).toContain('Coverage status');
+    expect(insufficient).toContain('insufficient');
+    expect(insufficient).toContain('fall below the minimum thresholds');
+    expect(insufficient).not.toContain('Estado de cobertura');
+
+    const provisional = renderToStaticMarkup(
+      <ReportSummary
+        report={localizeMonthlyReport(
+          buildMonthlyReportFixture({
+            coverage: {
+              monthKey: '2026-03',
+              startAt: '2026-03-01T00:00:00.000Z',
+              endAt: '2026-04-01T00:00:00.000Z',
+              coveredDays: 30,
+              expectedDays: 31,
+              sampleCount: 1200,
+              isClosed: false,
+              isComplete: false,
+              label: 'periodo incompleto',
+            },
+          }),
+          'en',
+        )}
+        locale="en"
+      />,
+    );
+    expect(provisional).toContain('Coverage status');
+    expect(provisional).toContain('provisional');
+    expect(provisional).toContain('still in progress');
+  });
+
   it('translates districts, problems, redistribution and anomalies', () => {
     const report = englishReport();
     const districts = renderToStaticMarkup(<ReportDistricts report={report} locale="en" />);

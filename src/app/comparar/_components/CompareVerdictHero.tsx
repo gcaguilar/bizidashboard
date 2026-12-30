@@ -1,18 +1,27 @@
 import type { ComparisonVerdict } from '@/lib/comparison-verdict';
+import { createCompareTranslator } from '@/lib/i18n/compare';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 
 /**
  * Hero de diagnóstico: traduce la comparación a una conclusión en lenguaje
  * natural que un ciudadano puede leer sin interpretar gráficos ni tablas.
  */
-export function CompareVerdictHero({ verdict }: { verdict: ComparisonVerdict | null }) {
+export function CompareVerdictHero({
+  verdict,
+  locale = DEFAULT_LOCALE,
+}: {
+  verdict: ComparisonVerdict | null;
+  locale?: Locale;
+}) {
   if (!verdict) {
     return null;
   }
+  const t = createCompareTranslator(locale);
 
   return (
     <article className="compare-verdict" data-tone={verdict.tone}>
       <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-        Conclusión
+        {t('compare.verdict.label')}
       </p>
       <h3 className="mt-2 text-lg font-black leading-snug text-[var(--foreground)]">
         <span aria-hidden className="mr-1">

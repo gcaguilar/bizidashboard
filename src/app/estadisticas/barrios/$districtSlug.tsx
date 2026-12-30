@@ -74,7 +74,7 @@ export const Route = createFileRoute('/estadisticas/barrios/$districtSlug')({
       name: districtName,
       city: getCityName(),
     })
-    const socialImagePath = growthOgPath('district', slug)
+    const socialImagePath = growthOgPath('district', slug, locale)
     return buildSeoHead({
       title,
       description,

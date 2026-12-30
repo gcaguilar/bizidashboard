@@ -250,7 +250,7 @@ describe('insight metadata keeps canonical, hreflang, dynamic OG and indexabilit
     );
     expect(metaContent(head, 'name', 'robots')).not.toContain('noindex');
     expect(metaContent(head, 'property', 'og:image')).toBe(
-      `${getSiteUrl()}${growthOgPath('insight', `2026/03/${insight.slug}`)}`
+      `${getSiteUrl()}${growthOgPath('insight', `2026/03/${insight.slug}`, 'en')}`
     );
     expect(head.links).toEqual([
       { rel: 'canonical', href: localizedUrl(path, 'en') },

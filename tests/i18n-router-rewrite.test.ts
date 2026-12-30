@@ -44,7 +44,7 @@ describe('router with the locale rewrite', () => {
     await router.load();
 
     expect(router.buildLocation({ to: '/metodologia' }).publicHref).toBe('/en/metodologia');
-    expect(router.buildLocation({ to: '/comparar' }).publicHref).toBe('/comparar');
+    expect(router.buildLocation({ to: '/comparar' }).publicHref).toBe('/en/comparar');
   });
 
   it('leaves Spanish pages and links untouched', async () => {

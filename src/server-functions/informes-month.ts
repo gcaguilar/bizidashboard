@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { resolveDataState } from '@/lib/data-state';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/lib/i18n/locales';
 import { localizeMonthlyReport } from '@/lib/i18n/reports';
+import { evaluateCoverage } from '@/lib/metric-registry-coverage';
 import { buildMonthlyReport } from '@/lib/monthly-report';
 import { isValidMonthKey } from '@/lib/months';
 import { loadPressCalendar } from '@/lib/press-calendar.server';
@@ -34,6 +35,21 @@ const MonthInputSchema = z
     };
   });
 
+function evaluateReportCoverage(rawReport: Awaited<ReturnType<typeof buildMonthlyReport>>, locale: Locale) {
+  const coverage = rawReport.coverage;
+  const headline = rawReport.headline;
+  return evaluateCoverage(
+    {
+      coveredDays: coverage?.coveredDays,
+      expectedDays: coverage?.expectedDays,
+      sampleCount: headline?.sampleCount,
+      activeStations: headline?.activeStations,
+      isClosed: coverage?.isClosed,
+    },
+    { locale }
+  );
+}
+
 export const getReportMonthPageData = createServerFn({ method: 'GET' })
   .validator(inputValidator(MonthInputSchema))
   .handler(
@@ -51,6 +67,7 @@ export const getReportMonthPageData = createServerFn({ method: 'GET' })
           loadPressCalendar(Number(month.slice(0, 4))),
         ]);
         const report = localizeMonthlyReport(rawReport, locale);
+        const coverageState = evaluateReportCoverage(rawReport, locale);
         const monthRow = report.trends.monthly.find((row) => row.monthKey === month) ?? null;
 
         const monthEventRows = monthEvents(month, calendar.events, report.trends.daily).map(
@@ -69,6 +86,7 @@ export const getReportMonthPageData = createServerFn({ method: 'GET' })
           events: monthEventRows,
           unavailable: calendar.unavailable,
           report,
+          coverageState,
           nearbyMonths: report.trends.monthly
             .filter((row) => row.monthKey !== month)
             .slice(-6)
@@ -81,7 +99,8 @@ export const getReportMonthPageData = createServerFn({ method: 'GET' })
         };
       } catch (error) {
         captureExceptionWithContext(error, { area: 'reports.month', operation: 'loader' });
-        const report = localizeMonthlyReport(buildFallbackMonthlyReport(month, nowIso), locale);
+        const rawReport = buildFallbackMonthlyReport(month, nowIso);
+        const report = localizeMonthlyReport(rawReport, locale);
 
         return {
           month,
@@ -89,6 +108,7 @@ export const getReportMonthPageData = createServerFn({ method: 'GET' })
           events: [],
           unavailable: [],
           report,
+          coverageState: evaluateReportCoverage(rawReport, locale),
           nearbyMonths: [] as string[],
           dataState: 'error' as const,
         };

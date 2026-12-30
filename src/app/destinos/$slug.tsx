@@ -50,6 +50,11 @@ import {
 } from '@/lib/site';
 import { toJsonLdScript } from '@/lib/structured-data';
 import { getDestinationDetailData } from '@/server-functions/destinations';
+import {
+  resolveDestinationBestTimesDataState,
+  resolveDestinationFreshnessState,
+  resolveDestinationHistoryDataState,
+} from '@/app/destinos/_components/destination-data-state';
 
 function resolveRouteLocale(match: unknown): Locale {
   return (
@@ -128,7 +133,7 @@ export const Route = createFileRoute('/destinos/$slug')({
       locale,
       robots: indexable ? undefined : 'noindex, follow',
       socialImagePath: destination
-        ? growthOgPath('destination', destination.slug)
+        ? growthOgPath('destination', destination.slug, locale)
         : getDefaultSocialImagePath(),
     });
   },
@@ -296,13 +301,20 @@ function DestinationPage() {
   const city = getCityName();
   const system = getSystemName();
   const dataIsCurrent = isDestinationDataStateCurrent(dataState);
-  const dataIsStale = dataState === 'stale';
+  const dataIsStale = dataState === 'stale' || dataState === 'provisional';
+  const displayState = resolveDestinationFreshnessState(dataState);
   const stationDataUnavailable =
     !stationDataAvailable ||
     dataState === 'error' ||
     dataState === 'no_coverage' ||
     dataState === 'loading' ||
-    dataState === 'empty';
+    dataState === 'empty' ||
+    dataState === 'insufficient';
+  const bestTimesDataState = resolveDestinationBestTimesDataState(
+    bestTimes,
+    nearbyStations.length
+  );
+  const historyDataState = resolveDestinationHistoryDataState(history);
   const hasStationContext = stationDataAvailable && !stationDataUnavailable;
   const availabilityDataAvailable = hasAvailabilityData(nearbyStations);
   const recordedAtLabel = recordedAt
@@ -537,9 +549,9 @@ function DestinationPage() {
         ) : null}
       </header>
 
-      {dataIsStale ? (
+      {displayState === 'provisional' ? (
         <DataStateNotice
-          state="stale"
+          state="provisional"
           subject={t('destination.dataState.subject')}
           description={staleNoticeDescription}
           href={appRoutes.status()}
@@ -547,11 +559,20 @@ function DestinationPage() {
           locale={locale}
           className="mb-4"
         />
-      ) : dataState === 'partial' ? (
+      ) : displayState === 'partial' ? (
         <DataStateNotice
           state="partial"
           subject={t('destination.dataState.subject')}
           description={t('destination.dataState.partialNotice.body')}
+          href={appRoutes.status()}
+          actionLabel={t('destination.dataState.action')}
+          locale={locale}
+          className="mb-4"
+        />
+      ) : displayState === 'insufficient' ? (
+        <DataStateNotice
+          state="insufficient"
+          subject={t('destination.dataState.subject')}
           href={appRoutes.status()}
           actionLabel={t('destination.dataState.action')}
           locale={locale}
@@ -869,8 +890,19 @@ function DestinationPage() {
           >
             {t('destination.detail.bestTimes.title')}
           </h2>
-          {bestTimes.state === 'ok' ? (
+          {bestTimesDataState === 'ok' ||
+          bestTimesDataState === 'partial' ||
+          bestTimesDataState === 'provisional' ? (
             <>
+              {bestTimesDataState !== 'ok' ? (
+                <DataStateNotice
+                  className="mb-3"
+                  compact
+                  locale={locale}
+                  state={bestTimesDataState}
+                  subject={t('destination.detail.bestTimes.title')}
+                />
+              ) : null}
               <p className="text-sm leading-6 text-[var(--muted)]">
                 {t('destination.detail.bestTimes.intro')}
               </p>
@@ -907,6 +939,14 @@ function DestinationPage() {
                 </div>
               </div>
             </>
+          ) : bestTimesDataState === 'insufficient' ? (
+            <DataStateNotice
+              className="mt-4"
+              compact
+              locale={locale}
+              state="insufficient"
+              subject={t('destination.detail.bestTimes.title')}
+            />
           ) : (
             <p className="text-sm leading-6 text-[var(--muted)]">
               {t('destination.detail.bestTimes.empty', { name: destination.name })}
@@ -923,8 +963,19 @@ function DestinationPage() {
           >
             {t('destination.detail.history.title')}
           </h2>
-          {history.state === 'ok' ? (
+          {historyDataState === 'ok' ||
+          historyDataState === 'partial' ||
+          historyDataState === 'provisional' ? (
             <>
+              {historyDataState !== 'ok' ? (
+                <DataStateNotice
+                  className="mb-3"
+                  compact
+                  locale={locale}
+                  state={historyDataState}
+                  subject={t('destination.detail.history.title')}
+                />
+              ) : null}
               <p className="text-sm leading-6 text-[var(--muted)]">
                 {t(
                   history.days === 1
@@ -957,6 +1008,14 @@ function DestinationPage() {
                 </div>
               </div>
             </>
+          ) : historyDataState === 'insufficient' ? (
+            <DataStateNotice
+              className="mt-4"
+              compact
+              locale={locale}
+              state="insufficient"
+              subject={t('destination.detail.history.title')}
+            />
           ) : (
             <p className="text-sm leading-6 text-[var(--muted)]">
               {t('destination.detail.history.empty', { name: destination.name })}

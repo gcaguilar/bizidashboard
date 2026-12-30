@@ -40,6 +40,8 @@ export function DataStateNotice({
 
   return (
     <Card
+      role="status"
+      data-state={meta.state}
       className={joinClasses(
         'rounded-2xl px-4 py-4 shadow-[var(--shadow-soft)]',
         meta.toneClasses,

@@ -1,4 +1,6 @@
 import type { ComparisonPreset } from '@/lib/comparison-hub';
+import { createCompareTranslator } from '@/lib/i18n/compare';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 
 /**
  * Accesos directos a preguntas ciudadanas frecuentes. Cada preset fija modo,
@@ -10,20 +12,24 @@ export function ComparePresets({
   activePresetId,
   onSelect,
   getDisabledReason,
+  locale = DEFAULT_LOCALE,
 }: {
   presets: ComparisonPreset[];
   activePresetId: string | null;
   onSelect: (preset: ComparisonPreset) => void;
   getDisabledReason?: (preset: ComparisonPreset) => string | null;
+  locale?: Locale;
 }) {
   if (presets.length === 0) {
     return null;
   }
 
+  const t = createCompareTranslator(locale);
+
   return (
     <div>
       <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-        Comparaciones rápidas
+        {t('compare.panel.presetsTitle')}
       </p>
       <div className="compare-preset-grid mt-2">
         {presets.map((preset) => {

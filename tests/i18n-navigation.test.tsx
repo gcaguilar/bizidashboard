@@ -127,7 +127,7 @@ describe('language switcher', () => {
   });
 
   it('renders nothing on routes without an English version', () => {
-    locationMock.mockReturnValue({ pathname: '/comparar', publicHref: '/comparar' });
+    locationMock.mockReturnValue({ pathname: '/dashboard', publicHref: '/dashboard' });
     expect(renderToStaticMarkup(<LanguageSwitcher />)).toBe('');
   });
 });

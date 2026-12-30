@@ -35,11 +35,13 @@ describe('locale paths', () => {
     expect(localizePath('/destinos/plaza-del-pilar?tab=mapa#faq', 'en')).toBe(
       '/en/destinos/plaza-del-pilar?tab=mapa#faq',
     );
-    expect(localizePath('/comparar', 'en')).toBe('/comparar');
+    expect(localizePath('/comparar', 'en')).toBe('/en/comparar');
     for (const path of [
       '/estadisticas/barrios',
       '/estadisticas/barrios/centro',
+      '/comparar',
       '/comparar/barrios/centro/delicias',
+      '/explorar',
       '/eventos',
       '/eventos/2026',
       '/eventos/2026/cincomarzada',
@@ -81,7 +83,7 @@ describe('locale rewrite', () => {
     expect(rewrite.input({ url: new URL('https://x.test/en/destinos/plaza-del-pilar') }).pathname).toBe(
       '/destinos/plaza-del-pilar',
     );
-    expect(rewrite.input({ url: new URL('https://x.test/en/comparar') }).pathname).toBe('/en/comparar');
+    expect(rewrite.input({ url: new URL('https://x.test/en/comparar') }).pathname).toBe('/comparar');
     expect(rewrite.input({ url: new URL('https://x.test/metodologia') }).pathname).toBe('/metodologia');
   });
 
@@ -96,7 +98,7 @@ describe('locale rewrite', () => {
       '/en/destinos/plaza-del-pilar',
     );
     expect(rewrite.output({ url: new URL('https://x.test/') }).pathname).toBe('/en');
-    expect(rewrite.output({ url: new URL('https://x.test/comparar') }).pathname).toBe('/comparar');
+    expect(rewrite.output({ url: new URL('https://x.test/comparar') }).pathname).toBe('/en/comparar');
   });
 
   it('keeps no state between calls (input never changes what output does)', () => {
@@ -137,8 +139,8 @@ describe('dictionary', () => {
 
 describe('seo head', () => {
   it('keeps Spanish head for untranslated routes byte-identical', () => {
-    const head = buildSeoHead({ title: 'T', description: 'D', path: '/comparar' });
-    expect(head.links).toEqual([{ rel: 'canonical', href: expect.stringMatching(/\/comparar$/) }]);
+    const head = buildSeoHead({ title: 'T', description: 'D', path: '/dashboard' });
+    expect(head.links).toEqual([{ rel: 'canonical', href: expect.stringMatching(/\/dashboard$/) }]);
     expect(head.meta).toContainEqual({ property: 'og:locale', content: 'es_ES' });
   });
 
@@ -151,6 +153,6 @@ describe('seo head', () => {
     expect(en.meta).toContainEqual({ property: 'og:locale', content: 'en_US' });
     expect(en.links.filter((link) => link.hreflang)).toEqual(buildLocaleAlternates('/metodologia'));
     expect(buildLocaleAlternates('/metodologia').map((link) => link.hreflang)).toEqual(['es', 'en', 'x-default']);
-    expect(buildLocaleAlternates('/comparar')).toEqual([]);
+    expect(buildLocaleAlternates('/dashboard')).toEqual([]);
   });
 });

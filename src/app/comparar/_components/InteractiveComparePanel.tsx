@@ -25,7 +25,7 @@ import type {
   InteractiveComparisonDimension,
   InteractiveComparisonOption,
 } from '@/lib/comparison-hub';
-import { buildComparisonVerdict } from '@/lib/comparison-verdict';
+import { buildLocalizedComparisonVerdict } from '@/lib/i18n/compare-verdict';
 import { resolveDistrictComparisonPair } from '@/lib/district-comparison';
 import {
   buildCopyActionEvent,
@@ -36,6 +36,8 @@ import {
 import { appRoutes } from '@/lib/routes';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { createDistrictTranslator } from '@/lib/i18n/districts';
+import { createCompareTranslator } from '@/lib/i18n/compare';
+import { localizeGrowthPublicPath } from '@/lib/i18n/compare-routes';
 import { useSavedComparisons, type SavedComparison } from '@/lib/use-saved-comparisons';
 
 type InteractiveComparePanelProps = {
@@ -170,6 +172,7 @@ export function InteractiveComparePanel({
 }: InteractiveComparePanelProps) {
   const navigate = useNavigate();
   const t = createDistrictTranslator(locale);
+  const ct = createCompareTranslator(locale);
   const [activeDimensionId, setActiveDimensionId] = useState(() =>
     resolveDimension(data, initialQuery?.dimensionId)?.id ??
     data.defaultDimensionId ??
@@ -232,25 +235,28 @@ export function InteractiveComparePanel({
     if (!activeDimension || !leftOption || !rightOption) {
       return null;
     }
-    return buildComparisonVerdict({
-      dimensionId: activeDimension.id,
-      left: leftOption,
-      right: rightOption,
-    });
-  }, [activeDimension, leftOption, rightOption]);
+    return buildLocalizedComparisonVerdict(
+      {
+        dimensionId: activeDimension.id,
+        left: leftOption,
+        right: rightOption,
+      },
+      locale,
+    );
+  }, [activeDimension, leftOption, rightOption, locale]);
 
   const shareHref = useMemo(() => {
-    if (!activeDimension || !leftOption || !rightOption) {
-      return appRoutes.compare();
-    }
-
-    return appRoutes.compare({
-      dimension: activeDimension.id,
-      left: leftOption.id,
-      right: rightOption.id,
-      scope: activeScope?.id ?? null,
-    });
-  }, [activeDimension, leftOption, rightOption, activeScope]);
+    const internalHref =
+      !activeDimension || !leftOption || !rightOption
+        ? appRoutes.compare()
+        : appRoutes.compare({
+            dimension: activeDimension.id,
+            left: leftOption.id,
+            right: rightOption.id,
+            scope: activeScope?.id ?? null,
+          });
+    return localizeGrowthPublicPath(internalHref, locale);
+  }, [activeDimension, leftOption, rightOption, activeScope, locale]);
 
   const permanentDistrictComparisonHref = useMemo(() => {
     if (activeDimension?.id !== 'districts' || !leftOption || !rightOption) {
@@ -260,8 +266,10 @@ export function InteractiveComparePanel({
       return null;
     }
     const pair = resolveDistrictComparisonPair(leftOption.id, rightOption.id);
-    return pair ? appRoutes.districtCompare(pair.left, pair.right) : null;
-  }, [activeDimension, leftOption, rightOption]);
+    return pair
+      ? localizeGrowthPublicPath(appRoutes.districtCompare(pair.left, pair.right), locale)
+      : null;
+  }, [activeDimension, leftOption, rightOption, locale]);
 
   const labelLookup = useMemo(() => {
     const map = new Map<string, string>();
@@ -367,9 +375,9 @@ export function InteractiveComparePanel({
           if (nearest) {
             rightId = nearest.id;
           }
-          note = 'Solo hay una estación guardada: la comparamos con la más cercana.';
+          note = ct('compare.panel.noteOneFavorite');
         } else {
-          note = 'Guarda al menos dos estaciones con la estrella para usar este acceso.';
+          note = ct('compare.panel.noteNoFavorites');
         }
       }
 
@@ -406,11 +414,17 @@ export function InteractiveComparePanel({
                 { lat: alternative.lat, lon: alternative.lon }
               );
               const minutes = Math.max(1, Math.round(meters / 80));
-              note = `${anchor.label} está a ~${minutes} min a pie de ${nearest.label}${
-                minutes > 5 ? ' (algo más de 5 min)' : ''
-              }.`;
+              note = ct('compare.panel.noteWalkDistance', {
+                anchor: anchor.label,
+                minutes,
+                nearest: nearest.label,
+                suffix: minutes > 5 ? ct('compare.panel.noteWalkDistanceLong') : '',
+              });
             } else if (anchor) {
-              note = `Alternativa a ${nearest.label}: ${anchor.label}.`;
+              note = ct('compare.panel.noteAlternative', {
+                nearest: nearest.label,
+                anchor: anchor.label,
+              });
             }
           }
         }
@@ -432,7 +446,7 @@ export function InteractiveComparePanel({
       setSelectionState((current) => ({ ...current, [dimension.id]: nextSelection }));
       syncCompareSelection(dimension, nextSelection, dimension.scopes?.[0]?.id ?? null);
     },
-    [data.dimensions, favoriteIds, locateUser, syncCompareSelection]
+    [ct, data.dimensions, favoriteIds, locateUser, syncCompareSelection]
   );
 
   function selectDimension(dimension: InteractiveComparisonDimension) {
@@ -532,14 +546,13 @@ export function InteractiveComparePanel({
     return (
       <section className="ui-section-card">
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-          Comparador interactivo
+          {ct('compare.panel.eyebrow')}
         </p>
         <h2 className="mt-2 text-xl font-black text-[var(--foreground)]">
-          Elige dos lados y compáralos manualmente
+          {ct('compare.panel.emptyTitle')}
         </h2>
         <p className="mt-2 text-sm text-[var(--muted)]">
-          El comparador libre ya está preparado, pero esta instalación todavía no tiene suficiente
-          cobertura para poblar selectores manuales en esta vista.
+          {ct('compare.panel.emptyNoDimensions')}
         </p>
       </section>
     );
@@ -549,13 +562,13 @@ export function InteractiveComparePanel({
     return (
       <section className="ui-section-card">
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-          Comparador interactivo
+          {ct('compare.panel.eyebrow')}
         </p>
         <h2 className="mt-2 text-xl font-black text-[var(--foreground)]">
-          Elige dos lados y compáralos manualmente
+          {ct('compare.panel.emptyTitle')}
         </h2>
         <p className="mt-2 text-sm text-[var(--muted)]">
-          No hay suficientes datos agregados para completar esta comparación todavía.
+          {ct('compare.panel.emptyNoOptions')}
         </p>
       </section>
     );
@@ -588,20 +601,22 @@ export function InteractiveComparePanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-            Comparador interactivo
+            {ct('compare.panel.eyebrow')}
           </p>
           <h2 className="text-xl font-black text-[var(--foreground)]">
-            Elige dos lados y compáralos
+            {ct('compare.panel.title')}
           </h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Sin registro: compara estaciones, barrios o periodos y lee la conclusión en lenguaje
-            claro. Tus estaciones guardadas se quedan en este dispositivo.
+            {ct('compare.panel.intro')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
-          <span className="ui-chip">{data.dimensions.length} dimensiones comparables</span>
+          <span className="ui-chip">{ct('compare.panel.chipDimensions', { count: data.dimensions.length })}</span>
           <span className="ui-chip">
-            {optionPool.length} opciones en {activeDimension.label.toLowerCase()}
+            {ct('compare.panel.chipOptions', {
+              count: optionPool.length,
+              dimension: activeDimension.label.toLowerCase(),
+            })}
           </span>
         </div>
       </div>
@@ -610,12 +625,13 @@ export function InteractiveComparePanel({
         presets={presets}
         activePresetId={activePresetId}
         onSelect={handlePreset}
+        locale={locale}
         getDisabledReason={(preset) => {
           if (!preset.requiresFavorites) {
             return null;
           }
           if (favoriteIds.length < 2) {
-            return 'Guarda al menos dos estaciones con la estrella para compararlas aquí.';
+            return ct('compare.panel.presetsDisabledFavorites');
           }
           return null;
         }}
@@ -628,11 +644,11 @@ export function InteractiveComparePanel({
       ) : null}
 
       {geoState === 'locating' ? (
-        <p className="text-xs text-[var(--muted)]">Buscando tu ubicación para la estación más cercana…</p>
+        <p className="text-xs text-[var(--muted)]">{ct('compare.panel.geoLocating')}</p>
       ) : null}
       {geoState === 'denied' || geoState === 'unsupported' ? (
         <p className="text-xs text-[var(--muted)]">
-          Sin acceso a tu ubicación: usamos la estación principal como referencia.
+          {ct('compare.panel.geoUnavailable')}
         </p>
       ) : null}
 
@@ -648,11 +664,11 @@ export function InteractiveComparePanel({
               onClick={() => selectDimension(dimension)}
             >
               {dimension.id === 'stations'
-                ? '2 Estaciones'
+                ? ct('compare.panel.tabStations')
                 : dimension.id === 'districts'
-                  ? '2 Barrios'
+                  ? ct('compare.panel.tabDistricts')
                   : dimension.id === 'periods'
-                    ? '2 Periodos'
+                    ? ct('compare.panel.tabPeriods')
                     : dimension.label}
             </button>
           );
@@ -662,7 +678,7 @@ export function InteractiveComparePanel({
       {secondaryDimensions.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-            Más comparativas
+            {ct('compare.panel.more')}
           </span>
           {secondaryDimensions.map((dimension) => (
             <Button
@@ -686,7 +702,7 @@ export function InteractiveComparePanel({
       {activeDimension.scopes && activeDimension.scopes.length > 0 ? (
         <div className="max-w-sm">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-            Ámbito
+            {ct('compare.panel.scope')}
           </p>
           <Select
             value={activeScope?.id ?? activeDimension.scopes[0]?.id ?? ''}
@@ -719,8 +735,8 @@ export function InteractiveComparePanel({
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {[
-          { side: 'left' as const, label: 'Lado A', option: leftOption },
-          { side: 'right' as const, label: 'Lado B', option: rightOption },
+          { side: 'left' as const, label: ct('compare.panel.sideLeft'), option: leftOption },
+          { side: 'right' as const, label: ct('compare.panel.sideRight'), option: rightOption },
         ].map((side) => {
           const isFavorite = favoriteIds.includes(side.option.id);
           return (
@@ -736,7 +752,7 @@ export function InteractiveComparePanel({
                   {searchableDimension ? (
                     <CompareEntitySelect
                       id={`compare-${side.side}`}
-                      ariaLabel={`${side.label}: seleccionar entidad`}
+                      ariaLabel={ct('compare.panel.selectEntityAria', { side: side.label })}
                       options={optionPool}
                       value={side.option.id}
                       onValueChange={(value) => changeSideOption(side.side, value)}
@@ -748,9 +764,10 @@ export function InteractiveComparePanel({
                       favoriteIds={activeDimension.id === 'stations' ? favoriteIds : undefined}
                       searchPlaceholder={
                         activeDimension.id === 'stations'
-                          ? 'Buscar estación por nombre o ID'
-                          : 'Buscar barrio'
+                          ? ct('compare.panel.searchStation')
+                          : ct('compare.panel.searchDistrict')
                       }
+                      locale={locale}
                     />
                   ) : (
                     <Select
@@ -777,8 +794,16 @@ export function InteractiveComparePanel({
                     type="button"
                     className="ui-icon-button mt-5 shrink-0"
                     aria-pressed={isFavorite}
-                    aria-label={isFavorite ? 'Quitar de guardadas' : 'Guardar estación'}
-                    title={isFavorite ? 'Quitar de guardadas' : 'Guardar en este dispositivo'}
+                    aria-label={
+                      isFavorite
+                        ? ct('compare.panel.favoriteRemove')
+                        : ct('compare.panel.favoriteAdd')
+                    }
+                    title={
+                      isFavorite
+                        ? ct('compare.panel.favoriteTitleRemove')
+                        : ct('compare.panel.favoriteTitleAdd')
+                    }
                     onClick={() => {
                       toggleFavorite(side.option.id);
                       trackEvent(buildEntityFavoriteEvent(
@@ -819,15 +844,18 @@ export function InteractiveComparePanel({
                 <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">{side.option.note}</p>
               ) : null}
 
-              <TrackedLink href={side.option.href} className="ui-inline-action mt-4">
-                Abrir {side.option.label}
+              <TrackedLink
+                href={localizeGrowthPublicPath(side.option.href, locale)}
+                className="ui-inline-action mt-4"
+              >
+                {ct('compare.panel.openEntity', { name: side.option.label })}
               </TrackedLink>
             </article>
           );
         })}
       </div>
 
-      <CompareVerdictHero verdict={verdict} />
+      <CompareVerdictHero verdict={verdict} locale={locale} />
 
       {permanentDistrictComparisonHref ? (
         <article className="rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-3">
@@ -860,13 +888,13 @@ export function InteractiveComparePanel({
         </article>
       ) : null}
 
-      <CompareMetricColumns left={leftOption} right={rightOption} />
+      <CompareMetricColumns left={leftOption} right={rightOption} locale={locale} />
 
-      <CompareTideBands left={leftOption} right={rightOption} />
+      <CompareTideBands left={leftOption} right={rightOption} locale={locale} />
 
       <article className="rounded-2xl border border-[var(--border)] bg-[var(--secondary)] p-4">
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-          URL compartible
+          {ct('compare.panel.shareTitle')}
         </p>
         <p className="mt-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono text-xs text-[var(--foreground)]">
           {shareHref}
@@ -904,17 +932,19 @@ export function InteractiveComparePanel({
             variant="default"
             size="sm"
           >
-            Copiar enlace
+            {ct('compare.panel.copyLink')}
           </Button>
           <TrackedLink href={shareHref} className="ui-inline-action">
-            Abrir esta selección
+            {ct('compare.panel.openSelection')}
           </TrackedLink>
         </div>
         {copyState !== 'idle' ? (
           <p className="mt-2 text-xs text-[var(--muted)]">
             {copyState === 'copied'
-              ? 'Enlace copiado al portapapeles.'
-              : 'No se pudo copiar automáticamente. Selecciona y copia la URL compartible de arriba.'}
+              ? ct('compare.panel.copied')
+              : locale === 'es'
+                ? 'No se pudo copiar automáticamente. Selecciona y copia la URL compartible de arriba.'
+                : ct('compare.panel.copyError')}
           </p>
         ) : null}
       </article>
@@ -923,10 +953,10 @@ export function InteractiveComparePanel({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
-              Comparaciones guardadas
+              {ct('compare.panel.savedTitle')}
             </p>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              Se guardan en este dispositivo, sin cuenta ni registro.
+              {ct('compare.panel.savedSubtitle')}
             </p>
           </div>
           <Button
@@ -939,7 +969,7 @@ export function InteractiveComparePanel({
                 : saveComparison(currentComparison)
             }
           >
-            {isCurrentSaved ? '★ Quitar de guardadas' : '☆ Guardar esta comparación'}
+            {isCurrentSaved ? ct('compare.panel.savedRemove') : ct('compare.panel.savedSave')}
           </Button>
         </div>
 
@@ -969,7 +999,10 @@ export function InteractiveComparePanel({
                   <button
                     type="button"
                     className="ui-icon-button min-h-6 min-w-6 px-2 text-xs"
-                    aria-label={`Quitar ${leftLabel} vs ${rightLabel}`}
+                    aria-label={ct('compare.panel.savedRemoveAria', {
+                      left: leftLabel,
+                      right: rightLabel,
+                    })}
                     onClick={() => removeComparison(entry)}
                   >
                     <span aria-hidden>×</span>
@@ -980,8 +1013,7 @@ export function InteractiveComparePanel({
           </div>
         ) : (
           <p className="mt-3 text-xs text-[var(--muted)]">
-            Aún no has guardado ninguna comparación. Guarda las que uses a menudo para volver a
-            ellas con un clic.
+            {ct('compare.panel.savedEmpty')}
           </p>
         )}
       </article>

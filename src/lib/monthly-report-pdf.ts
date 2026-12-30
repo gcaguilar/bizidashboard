@@ -1,5 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { localizeCoverageLabel, localizeMonthlyReport } from '@/lib/i18n/reports';
 import type { MonthlyReport } from '@/lib/monthly-report';
 import {
   buildReportExportSections,
@@ -18,6 +20,9 @@ import { formatMonthLabel } from '@/lib/months';
  * recomendaciones) las redacta como prosa. El PDF sale de JS puro, sin binario
  * de navegador: es el fallback de la API cuando el render de la pagina
  * (`monthly-report-page-pdf`) no esta disponible.
+ *
+ * El locale es opcional y por defecto español; `locale=en` traduce titulos,
+ * cabeceras, etiquetas, narrativa y nombre de archivo.
  */
 
 const PAGE_MARGIN = 40;
@@ -67,9 +72,10 @@ function toCell(value: unknown): string {
 /**
  * Cabeceras de `monthly-report-export` en ASCII snake_case para que las hojas de
  * calculo no se rompan; en el PDF, que es un documento para leer, se muestran
- * con su etiqueta castellana acentuada. Las cabeceras nuevas caen al generador.
+ * con su etiqueta legible del idioma solicitado. Las cabeceras nuevas caen al
+ * generador.
  */
-const HEADER_LABELS: Record<string, string> = {
+const HEADER_LABELS_ES: Record<string, string> = {
   metrica: 'Métrica',
   valor: 'Valor',
   mes: 'Mes',
@@ -114,8 +120,54 @@ const HEADER_LABELS: Record<string, string> = {
   recomendacion: 'Recomendación',
 };
 
-function humanizeHeader(header: string): string {
-  const label = HEADER_LABELS[header];
+const HEADER_LABELS_EN: Record<string, string> = {
+  metric: 'Metric',
+  value: 'Value',
+  month: 'Month',
+  day: 'Day',
+  hour: 'Hour',
+  samples: 'Samples',
+  estimated_movement: 'Estimated movement',
+  average_occupancy: 'Average occupancy',
+  active_stations: 'Active stations',
+  avg_bikes_available: 'Bikes available (avg)',
+  ranking: 'Ranking',
+  district: 'District',
+  stations: 'Stations',
+  empty_hours: 'Hours empty (no bikes)',
+  full_hours: 'Hours full (no docks)',
+  total_hours: 'Total hours',
+  friction_hours: 'Friction hours',
+  friction_rate: 'Friction rate',
+  station_id: 'Station ID',
+  station: 'Station',
+  morning_hours: 'Morning hours',
+  morning_empty_hours: 'Empty hours (morning)',
+  morning_full_hours: 'Full hours (morning)',
+  morning_empty_rate: 'Empty rate (morning)',
+  morning_full_rate: 'Full rate (morning)',
+  morning_friction_rate: 'Friction rate (morning)',
+  episodes: 'Episodes',
+  avg_empty_min: 'Avg empty (min)',
+  avg_full_min: 'Avg full (min)',
+  max_empty_min: 'Max empty (min)',
+  max_full_min: 'Max full (min)',
+  rotation: 'Rotation',
+  baseline: 'Baseline',
+  deviation: 'Deviation',
+  z: 'Z',
+  direction: 'Direction',
+  cause: 'Cause',
+  average_demand: 'Average demand',
+  conclusion: 'Conclusion',
+  title: 'Title',
+  detail: 'Detail',
+  recommendation: 'Recommendation',
+};
+
+function humanizeHeader(header: string, locale: Locale): string {
+  const labels = locale === 'en' ? HEADER_LABELS_EN : HEADER_LABELS_ES;
+  const label = labels[header];
 
   if (label) {
     return label;
@@ -127,11 +179,95 @@ function humanizeHeader(header: string): string {
     .join(' ');
 }
 
-export function monthlyReportPdfFilename(monthKey: string): string {
-  return `informe-${monthKey}.pdf`;
+const PDF_TEXT: Record<
+  Locale,
+  {
+    header: (system: string, city: string) => string;
+    title: (month: string) => string;
+    generated: (date: string) => string;
+    executiveSummary: string;
+    coverage: (covered: number, expected: number, label: string) => string;
+    noCoverage: string;
+    comparison: (period: string) => string;
+    metricHeader: string;
+    valueHeader: string;
+    activityIndex: string;
+    vsPreviousMonth: string;
+    noComparison: string;
+    averageOccupancy: string;
+    occupancyChange: string;
+    activeStations: string;
+    daysAnalysed: string;
+    daysOf: (covered: string, expected: string) => string;
+    peakHour: string;
+    anomalousPeaks: string;
+    footer: (brand: string, month: string, page: number, total: number) => string;
+  }
+> = {
+  es: {
+    header: (system, city) => `Informe mensual de ${system} ${city}`,
+    title: (month) => `Informe ${month}`,
+    generated: (date) => `Generado el ${date}.`,
+    executiveSummary: 'Resumen ejecutivo',
+    coverage: (covered, expected, label) =>
+      `${covered} de ${expected} días con datos (${label}).`,
+    noCoverage: 'Sin días de cobertura registrados.',
+    comparison: (period) => ` Comparación: ${period}.`,
+    metricHeader: 'Métrica',
+    valueHeader: 'Valor',
+    activityIndex: 'Índice de actividad',
+    vsPreviousMonth: 'Variación frente al mes anterior',
+    noComparison: 'Sin comparación disponible',
+    averageOccupancy: 'Ocupación media',
+    occupancyChange: 'Variación de ocupación',
+    activeStations: 'Estaciones activas',
+    daysAnalysed: 'Días analizados',
+    daysOf: (covered, expected) => `${covered} de ${expected}`,
+    peakHour: 'Hora punta',
+    anomalousPeaks: 'Picos anómalos',
+    footer: (brand, month, page, total) =>
+      `${brand} · Informe ${month} · página ${page} de ${total}`,
+  },
+  en: {
+    header: (system, city) => `Monthly report for ${system} ${city}`,
+    title: (month) => `Report ${month}`,
+    generated: (date) => `Generated on ${date}.`,
+    executiveSummary: 'Executive summary',
+    coverage: (covered, expected, label) =>
+      `${covered} of ${expected} days with data (${label}).`,
+    noCoverage: 'No coverage days recorded.',
+    comparison: (period) => ` Comparison: ${period}.`,
+    metricHeader: 'Metric',
+    valueHeader: 'Value',
+    activityIndex: 'Activity index',
+    vsPreviousMonth: 'Change vs previous month',
+    noComparison: 'No comparison available',
+    averageOccupancy: 'Average occupancy',
+    occupancyChange: 'Occupancy change',
+    activeStations: 'Active stations',
+    daysAnalysed: 'Days analysed',
+    daysOf: (covered, expected) => `${covered} of ${expected}`,
+    peakHour: 'Peak hour',
+    anomalousPeaks: 'Anomalous peaks',
+    footer: (brand, month, page, total) =>
+      `${brand} · Report ${month} · page ${page} of ${total}`,
+  },
+};
+
+export function monthlyReportPdfFilename(
+  monthKey: string,
+  locale: Locale = DEFAULT_LOCALE
+): string {
+  return locale === 'en' ? `report-${monthKey}.pdf` : `informe-${monthKey}.pdf`;
 }
 
-export function buildMonthlyReportPdf(report: MonthlyReport): ArrayBuffer {
+export function buildMonthlyReportPdf(
+  report: MonthlyReport,
+  locale: Locale = DEFAULT_LOCALE
+): ArrayBuffer {
+  const localized = localizeMonthlyReport(report, locale);
+  const copy = PDF_TEXT[locale];
+  const monthLabel = formatMonthLabel(localized.monthKey, locale);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   // `internal.getNumberOfPages` existe en tiempo de ejecucion pero no esta en
   // las firmas de tipos de jsPDF.
@@ -180,61 +316,76 @@ export function buildMonthlyReportPdf(report: MonthlyReport): ArrayBuffer {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(BRAND[0], BRAND[1], BRAND[2]);
-  doc.text(`Informe mensual de ${getSystemName()} ${getCityName()}`, PAGE_MARGIN, cursorY);
+  doc.text(copy.header(getSystemName(), getCityName()), PAGE_MARGIN, cursorY);
   cursorY += 24;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(20);
   doc.setTextColor(0, 0, 0);
-  doc.text(normalizePdfText(`Informe ${formatMonthLabel(report.monthKey)}`), PAGE_MARGIN, cursorY);
+  doc.text(normalizePdfText(copy.title(monthLabel)), PAGE_MARGIN, cursorY);
   cursorY += 22;
 
-  writeParagraph(`Generado el ${report.generatedAt.slice(0, 10)}.`, {
+  writeParagraph(copy.generated(localized.generatedAt.slice(0, 10)), {
     size: 9,
     color: MUTED,
     gap: 10,
   });
 
   // ── Resumen ejecutivo ────────────────────────────────────────────────────
-  writeSectionTitle('Resumen ejecutivo');
-  writeParagraph(report.balance.headline, { bold: true });
-  writeParagraph(report.balance.detail, { color: MUTED, gap: 8 });
-  writeParagraph(report.summary);
+  writeSectionTitle(copy.executiveSummary);
+  writeParagraph(localized.balance.headline, { bold: true });
+  writeParagraph(localized.balance.detail, { color: MUTED, gap: 8 });
+  writeParagraph(localized.summary);
 
+  const coverageLabel = localizeCoverageLabel(localized.coverage.label, locale);
   const coverageNote =
-    report.coverage.expectedDays > 0
-      ? `${report.coverage.coveredDays} de ${report.coverage.expectedDays} días con datos (${report.coverage.label}).`
-      : 'Sin días de cobertura registrados.';
+    localized.coverage.expectedDays > 0
+      ? copy.coverage(
+          localized.coverage.coveredDays,
+          localized.coverage.expectedDays,
+          coverageLabel
+        )
+      : copy.noCoverage;
   writeParagraph(
-    `${coverageNote}${report.comparison.isComparable ? ` Comparación: ${report.comparison.periodLabel}.` : ''}`,
+    `${coverageNote}${
+      localized.comparison.isComparable
+        ? copy.comparison(localized.comparison.periodLabel)
+        : ''
+    }`,
     { color: MUTED, gap: 12 }
   );
 
   // ── Titulares ───────────────────────────────────────────────────────────
-  const { headline } = report;
+  const { headline } = localized;
   autoTable(doc, {
     startY: cursorY,
     margin: { left: PAGE_MARGIN, right: PAGE_MARGIN },
-    head: [['Métrica', 'Valor']],
+    head: [[copy.metricHeader, copy.valueHeader]],
     body: [
-      ['Índice de actividad', toCell(headline.demandScore)],
+      [copy.activityIndex, toCell(headline.demandScore)],
       [
-        'Variación frente al mes anterior',
+        copy.vsPreviousMonth,
         headline.demandDeltaRatio === null
-          ? 'Sin comparación disponible'
+          ? copy.noComparison
           : `${headline.demandDeltaRatio >= 0 ? '+' : ''}${Math.round(headline.demandDeltaRatio * 100)} %`,
       ],
-      ['Ocupación media', `${Math.round(headline.avgOccupancy * 100)} %`],
+      [copy.averageOccupancy, `${Math.round(headline.avgOccupancy * 100)} %`],
       [
-        'Variación de ocupación',
+        copy.occupancyChange,
         headline.occupancyDeltaRatio === null
-          ? 'Sin comparación disponible'
+          ? copy.noComparison
           : `${headline.occupancyDeltaRatio >= 0 ? '+' : ''}${Math.round(headline.occupancyDeltaRatio * 100)} %`,
       ],
-      ['Estaciones activas', toCell(headline.activeStations)],
-      ['Días analizados', `${toCell(headline.coveredDays)} de ${toCell(headline.expectedDays)}`],
-      ['Hora punta', headline.peakHour === null ? '-' : `${String(headline.peakHour).padStart(2, '0')}:00`],
-      ['Picos anómalos', toCell(report.anomalies.length)],
+      [copy.activeStations, toCell(headline.activeStations)],
+      [
+        copy.daysAnalysed,
+        copy.daysOf(toCell(headline.coveredDays), toCell(headline.expectedDays)),
+      ],
+      [
+        copy.peakHour,
+        headline.peakHour === null ? '-' : `${String(headline.peakHour).padStart(2, '0')}:00`,
+      ],
+      [copy.anomalousPeaks, toCell(localized.anomalies.length)],
     ],
     styles: { fontSize: TABLE_FONT_SIZE, cellPadding: 5, lineColor: BORDER, lineWidth: 0.5 },
     headStyles: {
@@ -249,7 +400,7 @@ export function buildMonthlyReportPdf(report: MonthlyReport): ArrayBuffer {
   cursorY += 12;
 
   // ── Secciones de texto ──────────────────────────────────────────────────
-  const sections = buildReportExportSections(report);
+  const sections = buildReportExportSections(localized, locale);
   const proseById = new Map(sections.map((section) => [section.id, section]));
 
   for (const id of PROSE_SECTIONS) {
@@ -296,7 +447,7 @@ export function buildMonthlyReportPdf(report: MonthlyReport): ArrayBuffer {
     autoTable(doc, {
       startY: cursorY,
       margin: { left: PAGE_MARGIN, right: PAGE_MARGIN },
-      head: [section.headers.map(humanizeHeader)],
+      head: [section.headers.map((header) => humanizeHeader(header, locale))],
       body,
       styles: {
         fontSize: TABLE_FONT_SIZE,
@@ -327,9 +478,7 @@ export function buildMonthlyReportPdf(report: MonthlyReport): ArrayBuffer {
     doc.setFontSize(8);
     doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
     doc.text(
-      normalizePdfText(
-        `${getBrandName()} · Informe ${formatMonthLabel(report.monthKey)} · página ${page} de ${totalPages}`
-      ),
+      normalizePdfText(copy.footer(getBrandName(), monthLabel, page, totalPages)),
       PAGE_MARGIN,
       pageHeight - 22
     );

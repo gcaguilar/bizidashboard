@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { PageShell } from '@/components/layout/page-shell';
+import { DataStateNotice } from '@/app/_components/DataStateNotice';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
 import { ShareButton } from '@/app/_components/ShareButton';
 import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
@@ -48,6 +49,7 @@ import {
 } from '@/lib/site';
 import { toJsonLdScript } from '@/lib/structured-data';
 import { getInsightDetailData } from '@/server-functions/insights';
+import { resolveInsightDataState } from '@/app/descubre/insight-data-state';
 
 function resolveRouteLocale(match: unknown): Locale {
   return (
@@ -124,6 +126,7 @@ export const Route = createFileRoute('/descubre/$year/$month/$slug')({
       socialImagePath: growthOgPath(
         'insight',
         `${params.year ?? ''}/${params.month ?? ''}/${insight.slug}`,
+        locale,
       ),
       ogType: 'article',
       extraMeta: [
@@ -551,7 +554,8 @@ function InsightDetailPage() {
     insight.unit,
     locale
   )} · ${system} ${city}`;
-  const incompleteCoverage = !insight.coverage.isComplete || !insight.indexable;
+  const insightDataState = resolveInsightDataState(insight);
+  const incompleteCoverage = insightDataState !== 'ok';
 
   return (
     <PageShell>
@@ -622,15 +626,14 @@ function InsightDetailPage() {
       </header>
 
       {incompleteCoverage ? (
-        <section className="ui-section-card" role="status">
-          <h2 className="text-lg font-black text-[var(--foreground)]">
-            {t('insight.detail.provisional.title')}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-            {t('insight.detail.provisional.body')}{' '}
-            {formatCoverageSummaryLocalized(insight.coverage, locale)}
-          </p>
-        </section>
+        <DataStateNotice
+          className="mb-4"
+          locale={locale}
+          state={insightDataState}
+          subject={localized.title}
+          title={t('insight.detail.provisional.title')}
+          description={`${t('insight.detail.provisional.body')} ${formatCoverageSummaryLocalized(insight.coverage, locale)}`}
+        />
       ) : null}
 
       <section

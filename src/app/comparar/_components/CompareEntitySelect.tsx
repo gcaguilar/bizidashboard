@@ -12,6 +12,8 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { rankComparisonOptions } from '@/lib/compare-search';
 import type { InteractiveComparisonOption } from '@/lib/comparison-hub';
+import { createCompareTranslator } from '@/lib/i18n/compare';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { cn } from '@/lib/utils';
 
 /**
@@ -28,6 +30,7 @@ export function CompareEntitySelect({
   popularHints,
   favoriteIds,
   searchPlaceholder,
+  locale = DEFAULT_LOCALE,
 }: {
   id?: string;
   ariaLabel: string;
@@ -37,7 +40,9 @@ export function CompareEntitySelect({
   popularHints?: readonly string[];
   favoriteIds?: readonly string[];
   searchPlaceholder?: string;
+  locale?: Locale;
 }) {
+  const t = createCompareTranslator(locale);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -83,7 +88,7 @@ export function CompareEntitySelect({
         )}
       >
         <span className="truncate text-left">
-          {selected?.label ?? 'Selecciona una opción'}
+          {selected?.label ?? t('compare.select.placeholder')}
         </span>
         <span aria-hidden className="text-xs text-[var(--muted)]">
           ▾
@@ -102,10 +107,10 @@ export function CompareEntitySelect({
           onInputValueChange={(nextValue) => setQuery(nextValue)}
           itemToStringLabel={(nextValue) => labelById.get(String(nextValue)) ?? String(nextValue)}
         >
-          <CommandInput placeholder={searchPlaceholder ?? 'Buscar…'} autoFocus />
+          <CommandInput placeholder={searchPlaceholder ?? t('compare.select.search')} autoFocus />
           {!query.trim() && (popularHints?.length ?? 0) > 0 ? (
             <p className="px-3 pt-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--muted)]">
-              Sugerencias populares y favoritas
+              {t('compare.select.suggestions')}
             </p>
           ) : null}
           <CommandList className="mt-2 max-h-72">
@@ -121,7 +126,7 @@ export function CompareEntitySelect({
                 </CommandItem>
               ))}
             </CommandGroup>
-            <CommandEmpty>Sin coincidencias.</CommandEmpty>
+            <CommandEmpty>{t('compare.select.empty')}</CommandEmpty>
           </CommandList>
         </Command>
       </PopoverContent>

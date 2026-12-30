@@ -15,6 +15,7 @@ import { isUncached, uncached } from '@/lib/cache/transient';
 import { isValidMonthKey } from '@/lib/months';
 import { buildDistrictSeoRows } from '@/lib/seo-districts';
 import { getCityName } from '@/lib/site';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import {
   fetchAvailableDataMonths,
   fetchRankingsLite,
@@ -74,7 +75,8 @@ async function withTimeout<T>(
 }
 
 export function buildFallbackComparisonHubData(
-  nowIso = new Date().toISOString()
+  nowIso = new Date().toISOString(),
+  locale: Locale = DEFAULT_LOCALE,
 ): ComparisonHubData {
   return {
     latestMonth: null,
@@ -85,13 +87,19 @@ export function buildFallbackComparisonHubData(
       dimensions: [],
       presets: [],
     },
-    sections: buildFallbackComparisonSections(),
+    sections: buildFallbackComparisonSections(locale),
   };
 }
 
-export async function getComparisonHubData(): Promise<ComparisonHubData> {
+export async function getComparisonHubData(
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<ComparisonHubData> {
+  const cacheKey =
+    locale === DEFAULT_LOCALE
+      ? 'comparison-hub:snapshot'
+      : `comparison-hub:snapshot:${locale}`;
   return withCache(
-    'comparison-hub:snapshot',
+    cacheKey,
     COMPARISON_HUB_CACHE_TTL_SECONDS,
     async () => {
       const nowIso = new Date().toISOString();
@@ -236,7 +244,7 @@ export async function getComparisonHubData(): Promise<ComparisonHubData> {
         recentPayload: recentConclusions?.payload ?? null,
         latestMonthPayload: latestMonthConclusions?.payload ?? null,
         previousMonthPayload: previousMonthConclusions?.payload ?? null,
-      });
+      }, locale);
 
       const result = {
         latestMonth,
@@ -264,15 +272,16 @@ export async function getComparisonHubData(): Promise<ComparisonHubData> {
  * Un tope de pocos segundos devolvía siempre el fallback vacío en producción (p. ej. cold start / DB remota).
  */
 export async function getComparisonHubDataWithTimeout(
-  timeoutMs = 35_000
+  timeoutMs = 35_000,
+  locale: Locale = DEFAULT_LOCALE,
 ): Promise<ComparisonHubData> {
   const nowIso = new Date().toISOString();
 
   return Promise.race([
-    getComparisonHubData(),
+    getComparisonHubData(locale),
     new Promise<ComparisonHubData>((resolve) => {
       setTimeout(() => {
-        resolve(buildFallbackComparisonHubData(nowIso));
+        resolve(buildFallbackComparisonHubData(nowIso, locale));
       }, timeoutMs);
     }),
   ]);

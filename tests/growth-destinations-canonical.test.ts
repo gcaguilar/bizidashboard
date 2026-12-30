@@ -146,7 +146,7 @@ describe('destinations head: canonical, hreflang and OG', () => {
         ...buildLocaleAlternates(path),
       ]);
 
-      const ogImage = `${getSiteUrl()}${growthOgPath('destination', pilar.slug)}`;
+      const ogImage = `${getSiteUrl()}${growthOgPath('destination', pilar.slug, locale)}`;
       expect(head.meta).toContainEqual({ property: 'og:image', content: ogImage });
       expect(head.meta).toContainEqual({ name: 'twitter:image', content: ogImage });
       expect(head.meta).toContainEqual({

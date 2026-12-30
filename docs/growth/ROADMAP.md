@@ -48,9 +48,9 @@ corresponden al árbol de trabajo local, incluidos los cambios de entorno.
 - [x] Sugerencias globales de portada y búsqueda localizada (fichas/portada siguen en español salvo destinos y estación).
 - [x] Conectar `event_impact` con el calendario público y las fichas de evento.
 - [x] Activar destinos en inglés y conectar OG dinámico en páginas compartibles.
-- [x] Traducción inglesa de portada, barrios, eventos, informes, descubrimientos y
-  comparativa de barrios, con `/en/...`, alternates y sitemap. Exportaciones API de
-  informes y texto dibujado en OG permanecen en español como límite documentado.
+- [x] Traducción inglesa de portada, barrios, eventos, informes, descubrimientos,
+  comparativa de barrios, `/comparar` interactivo, `/explorar`, exportaciones API de
+  informes y texto dibujado en tarjetas OG. `feat/growth-residuals` (2026-12-30).
 - [x] Privacidad de analítica verificada en pruebas de consentimiento/rechazo; ampliar a aceptación con PostHog configurado en staging.
 - [x] Archivo de descubrimientos con retirada inmediata y snapshots versionados en Redis; falta respaldo persistente y validación staging.
 
@@ -118,7 +118,13 @@ figura en «Ampliaciones».
 - [x] Evolución, mediana de ciudad e indicadores de fiabilidad en fichas de barrio (con límites documentados de ventana y episodios).
 - [x] Widgets insertables `/embed/*` con orígenes explícitos, CSP estricta y rate limit.
 - [x] Imágenes OG dinámicas conectadas para barrio, informe, descubrimiento, destino y evento.
-- [x] Registro central de métricas y estados documentado; extenderlo a todos los consumidores históricos sigue pendiente.
+- [x] Registro central de métricas extendido con estados `insufficient`/`provisional`,
+  mapeo `DataState`, `DataStateNotice`/`MetricEvidence` y superficies históricas de
+  estación, destinos, eventos, descubrimientos e informes.
+- [x] Descubrimientos históricos sin `copyEn` se reconstruyen en inglés desde campos
+  estructurados; narrativas manuales desconocidas de informes usan aviso inglés neutro.
+- [x] Evolución mensual de barrios ampliada a 12 meses y episodios críticos separados
+  en vacío/lleno con fiabilidad v2 y fórmula explícita.
 - [ ] Validar en staging con Redis persistente, PostgreSQL y dataset realista.
 
 
@@ -134,3 +140,23 @@ figura en «Ampliaciones».
 - Pruebas locales: Vitest completo en verde; nuevos e2e de superficies inglesas;
   pendiente suite Playwright antigua con dataset realista de staging.
 - No se ha hecho push, merge, migración ni despliegue.
+
+
+## Remates 2026-12-30 (rama `feat/growth-residuals`)
+
+- Exportaciones `/api/reports` aceptan `?locale=en` o `X-Report-Locale: en` (default
+  español compatible), incluyendo CSV/JSON/PDF.
+- OG `/api/og/growth` admite `locale=en`; los textos dibujados de barrio, informe,
+  descubrimiento, destino y evento se localizan.
+- `/comparar` y `/explorar` tienen versión inglesa completa y patrones `/en` activos.
+- Descubrimientos antiguos sin `copyEn` generan título/resumen/interpretación/metodología
+  y gráficos en inglés desde datos estructurados. Textos manuales desconocidos de
+  informes no muestran español en inglés; conservan original internamente.
+- Cobertura histórica: estados `insufficient`/`provisional` centralizados y aplicados.
+- Barrios: evolución mensual de hasta 12 meses; fórmula de fiabilidad v2 con episodios
+  vacío/lleno separados:
+  `100 × (0,35 bicis + 0,25 huecos + 0,25 hora punta + 0,075 empty + 0,075 full)`.
+- Validación local: 314 archivos de prueba correctos, 1 omitido; 2072 pruebas correctas,
+  9 omitidas; TypeScript, lint, build y diff-check correctos (build se repite tras los
+  remates). Persisten pendientes de staging, visita física de destinos y persistencia
+  Redis respaldada.

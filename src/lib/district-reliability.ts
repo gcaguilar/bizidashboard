@@ -30,26 +30,39 @@ import type { DistrictSeoRow } from '@/lib/seo-districts';
  * se rellenan con cero ni se inventan periodos.
  */
 
-export const DISTRICT_RELIABILITY_METHODOLOGY_VERSION = 'district-reliability-v1';
+export const DISTRICT_RELIABILITY_METHODOLOGY_VERSION = 'district-reliability-v2';
+/**
+ * Pesos explícitos de la puntuación 0–100. La disponibilidad conserva el
+ * reparto histórico (85%) y el 15% restante de episodios críticos se divide
+ * entre episodios sin bicis (`empty`) y sin anclajes (`full`), sin mezclar
+ * ambos tipos en una media común.
+ */
 export const DISTRICT_RELIABILITY_WEIGHTS = {
   bikes: 0.35,
   anchors: 0.25,
   peakHour: 0.25,
-  episodes: 0.15,
+  episodesEmpty: 0.075,
+  episodesFull: 0.075,
+} as const;
+/** Dentro de cada tipo de episodio, la duración media pesa 70% y la máxima 30%. */
+export const DISTRICT_RELIABILITY_EPISODE_DURATION_WEIGHTS = {
+  average: 0.7,
+  maximum: 0.3,
 } as const;
 export const DISTRICT_RELIABILITY_EPISODE_CAP_MINUTES = 120;
 export const DISTRICT_RELIABILITY_MIN_HOURLY_STATION_SHARE = 0.6;
 export const DISTRICT_RELIABILITY_MIN_SAMPLES_PER_STATION = 24;
-export const DISTRICT_MONTHLY_EVOLUTION_MONTHS = 6;
+/** Ventana mensual máxima solicitable sobre `DailyStationStat`. */
+export const DISTRICT_MONTHLY_EVOLUTION_MONTHS = 12;
 export const DISTRICT_MONTHLY_MIN_COVERAGE_RATIO = 0.5;
 export const DISTRICT_MONTHLY_MIN_MONTHS = 2;
 export const DISTRICT_MONTHLY_MIN_DISTRICTS_FOR_MEDIAN = 1;
 
 export const DISTRICT_RELIABILITY_FORMULA_LABEL =
-  '100 × (0,35 × bicis + 0,25 × huecos + 0,25 × hora punta + 0,15 × episodios)';
+  '100 × (0,35 × bicis + 0,25 × huecos + 0,25 × hora punta + 0,075 × episodios sin bicis + 0,075 × episodios sin anclajes)';
 
 export const DISTRICT_RELIABILITY_EPISODE_FORMULA_LABEL =
-  'episodios = 1 − duración media (min) / 120, acotado entre 0 y 1';
+  'cada tipo de episodio = 1 − (0,7 × duración media + 0,3 × duración máxima) / 120, acotado entre 0 y 1';
 
 export type DistrictIndicatorKey =
   | 'occupancy'
@@ -89,11 +102,33 @@ export type DistrictCriticalEpisodeInput = {
   avgFullEpisodeMinutes: number;
   maxEmptyEpisodeMinutes?: number;
   maxFullEpisodeMinutes?: number;
+  /** Total de episodios de la estación (ambos tipos), por compatibilidad. */
   episodeCount: number;
+  /** Recuento por tipo cuando la fuente los separa; si faltan se usa `episodeCount`. */
+  emptyEpisodeCount?: number;
+  fullEpisodeCount?: number;
 };
 
+/** Agregado mensual por estación leído en una única consulta de `DailyStationStat`. */
+export type DistrictMonthlyDemandInput = {
+  stationId: string;
+  monthKey: string;
+  demandScore: number;
+  avgOccupancy?: number;
+  sampleCount: number;
+  observedDays: number;
+};
+
+export type DistrictMonthlyEvolutionStatus =
+  | 'ok'
+  | 'partial'
+  | 'insufficient'
+  | 'unavailable';
+
+export type DistrictMonthlyEvolutionSource = 'monthly-station-stats' | 'daily-demand';
+
 export type DistrictReliabilityComponent = {
-  key: 'bikes' | 'anchors' | 'peakHour' | 'episodes';
+  key: 'bikes' | 'anchors' | 'peakHour' | 'episodesEmpty' | 'episodesFull';
   label: string;
   weight: number;
   value: number | null;
@@ -113,7 +148,14 @@ export type DistrictReliabilityModel = {
     hourlyCoverageShare: number | null;
     episodeStationCount: number;
     episodeCount: number;
+    /** Media combinada histórica (ambos tipos), solo por compatibilidad. */
     episodeAverageMinutes: number | null;
+    emptyEpisodeCount: number;
+    fullEpisodeCount: number;
+    episodeAverageEmptyMinutes: number | null;
+    episodeAverageFullMinutes: number | null;
+    episodeMaxEmptyMinutes: number | null;
+    episodeMaxFullMinutes: number | null;
   };
   periods: {
     hourlyDays: number;
@@ -161,9 +203,28 @@ export type DistrictMonthlyEvolutionPoint = {
   };
 };
 
+export type DistrictMonthlyEvolutionCoverage = {
+  windowMonths: number;
+  observedMonths: number;
+  sufficientMonths: number;
+  requiredMonths: number;
+  observedStations: number;
+  totalStations: number;
+  stationDays: number;
+  expectedStationDays: number;
+  coverageRatio: number | null;
+};
+
 export type DistrictMonthlyEvolutionModel = {
   hasSufficientEvidence: boolean;
+  status: DistrictMonthlyEvolutionStatus;
+  source: DistrictMonthlyEvolutionSource;
+  fallbackUsed: boolean;
   periodDays: number;
+  /** `null` en la ruta legacy que solo dispone de demanda diaria (90 días). */
+  windowMonths: number | null;
+  availableMonths: number;
+  coverage: DistrictMonthlyEvolutionCoverage;
   points: DistrictMonthlyEvolutionPoint[];
   reasons: string[];
 };
@@ -194,6 +255,11 @@ export type BuildDistrictProfileInput = {
   dailyDemand: readonly DistrictDailyDemandInput[];
   criticalEpisodes: Readonly<Record<string, DistrictCriticalEpisodeInput>>;
   criticalEpisodesAvailable: boolean;
+  /** Serie mensual extendida (12 meses). Si falta, se conserva la ruta de 90 días. */
+  monthlyDemand?: readonly DistrictMonthlyDemandInput[];
+  monthlyDemandAvailable?: boolean;
+  monthlyWindowMonths?: number;
+  monthlyDays?: number;
   rankingPeriod?: DistrictComparisonRankingPeriod | null;
   rankingDataAvailable?: boolean;
   generatedAt?: string | null;
@@ -580,6 +646,11 @@ function parseMonthKeyFromDay(day: string): string | null {
   return /^\d{4}-(?:0[1-9]|1[0-2])/.test(day) ? day.slice(0, 7) : null;
 }
 
+function normalizeMonthKey(value: string): string | null {
+  const trimmed = value.trim();
+  return /^\d{4}-(?:0[1-9]|1[0-2])$/.test(trimmed) ? trimmed : null;
+}
+
 function currentMonthDayCount(monthKey: string, nowIso: string): number {
   const totalDays = monthDayCount(monthKey);
   if (totalDays <= 0) return 0;
@@ -588,6 +659,17 @@ function currentMonthDayCount(monthKey: string, nowIso: string): number {
   if (monthKey > (currentMonth ?? '')) return 0;
   const day = Number(nowIso.slice(8, 10));
   return Number.isFinite(day) && day > 0 ? Math.min(totalDays, day) : totalDays;
+}
+
+function monthlyWindowDays(nowIso: string, months: number): number {
+  const nowMs = Date.parse(nowIso);
+  if (!Number.isFinite(nowMs)) return 365;
+  const now = new Date(nowMs);
+  const start = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months - 1), 1),
+  );
+  const elapsed = Math.ceil((now.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+  return Math.max(1, elapsed);
 }
 
 function buildDistrictMonthAggregate(input: {
@@ -665,6 +747,98 @@ function buildDistrictMonthAggregate(input: {
           coverageRatio,
         } satisfies DistrictMonthlyTargetPoint)
       : null,
+    stationIds: stations,
+  };
+}
+
+function buildDistrictMonthAggregateFromMonthly(input: {
+  monthKey: string;
+  expectedDays: number;
+  stationIds: ReadonlySet<string>;
+  monthlyDemand: readonly DistrictMonthlyDemandInput[];
+}) {
+  const stationMap = new Map<
+    string,
+    {
+      stationId: string;
+      demand: number;
+      samples: number;
+      occupancyWeighted: number;
+      occupancySamples: number;
+      observedDays: number;
+    }
+  >();
+
+  for (const row of input.monthlyDemand) {
+    if (!input.stationIds.has(row.stationId)) continue;
+    const monthKey = normalizeMonthKey(row.monthKey);
+    if (monthKey !== input.monthKey) continue;
+    const samples = toFiniteNumber(row.sampleCount);
+    const demand = toFiniteNumber(row.demandScore);
+    const observedDaysRaw = toFiniteNumber(row.observedDays);
+    if (samples === null || samples <= 0 || demand === null || demand < 0) continue;
+    if (observedDaysRaw === null || observedDaysRaw <= 0) continue;
+    const maxDays = input.expectedDays > 0 ? input.expectedDays : Math.trunc(observedDaysRaw);
+    const observedDays = Math.max(1, Math.min(maxDays, Math.trunc(observedDaysRaw)));
+
+    const current =
+      stationMap.get(row.stationId) ?? {
+        stationId: row.stationId,
+        demand: 0,
+        samples: 0,
+        occupancyWeighted: 0,
+        occupancySamples: 0,
+        observedDays: 0,
+      };
+    current.demand += demand;
+    current.samples += samples;
+    current.observedDays = Math.max(current.observedDays, observedDays);
+    const occupancy = toFiniteNumber(row.avgOccupancy);
+    if (occupancy !== null) {
+      current.occupancyWeighted += clamp01(occupancy) * samples;
+      current.occupancySamples += samples;
+    }
+    stationMap.set(row.stationId, current);
+  }
+
+  const entries = Array.from(stationMap.values());
+  const stations = new Set(entries.map((entry) => entry.stationId));
+  const stationDays = entries.reduce((sum, entry) => sum + entry.observedDays, 0);
+  const distinctDays = entries.reduce((max, entry) => Math.max(max, entry.observedDays), 0);
+  const totalDemand = entries.reduce((sum, entry) => sum + entry.demand, 0);
+  const occupancySamples = entries.reduce((sum, entry) => sum + entry.occupancySamples, 0);
+  const occupancyWeighted = entries.reduce((sum, entry) => sum + entry.occupancyWeighted, 0);
+  const totalStations = input.stationIds.size;
+  const expectedStationDays = totalStations * input.expectedDays;
+  const coverageRatio =
+    expectedStationDays > 0 && stationDays > 0
+      ? clamp01(stationDays / expectedStationDays)
+      : null;
+  const sufficient =
+    stationDays > 0 &&
+    coverageRatio !== null &&
+    coverageRatio >= DISTRICT_MONTHLY_MIN_COVERAGE_RATIO;
+
+  return {
+    coverage: {
+      observedStations: stations.size,
+      totalStations,
+      stationDays,
+      distinctDays,
+      expectedDays: input.expectedDays,
+      coverageRatio,
+      sufficient,
+    } satisfies DistrictMonthlyCoverage,
+    target: sufficient
+      ? ({
+          activityPerStationDay: totalDemand / stationDays,
+          occupancy: occupancySamples > 0 ? occupancyWeighted / occupancySamples : null,
+          stationDays,
+          observedStations: stations.size,
+          coverageRatio,
+        } satisfies DistrictMonthlyTargetPoint)
+      : null,
+    stationIds: stations,
   };
 }
 
@@ -672,50 +846,108 @@ export function buildDistrictMonthlyEvolution(input: {
   targetSlug: string;
   rows: readonly DistrictSeoRow[];
   stationDistricts: readonly DistrictStationAssignment[];
-  dailyDemand: readonly DistrictDailyDemandInput[];
+  dailyDemand?: readonly DistrictDailyDemandInput[];
+  monthlyDemand?: readonly DistrictMonthlyDemandInput[];
+  /** `false` indica que la consulta mensual falló y se degrada a la serie diaria. */
+  monthlyAvailable?: boolean;
+  windowMonths?: number;
   nowIso: string;
   periodDays?: number;
   locale?: Locale;
 }): DistrictMonthlyEvolutionModel {
   const locale = input.locale ?? DEFAULT_LOCALE;
   const t = createDistrictTranslator(locale);
-  const periodDays = input.periodDays ?? DISTRICT_COMPARISON_DAILY_DAYS;
+  const dailyDemand = input.dailyDemand ?? [];
+  const requestedMonthly =
+    input.monthlyDemand !== undefined || input.monthlyAvailable !== undefined;
+  const requestedWindowMonths = Math.max(
+    1,
+    Math.min(
+      DISTRICT_MONTHLY_EVOLUTION_MONTHS,
+      Math.trunc(input.windowMonths ?? DISTRICT_MONTHLY_EVOLUTION_MONTHS),
+    ),
+  );
+  let useMonthly =
+    input.monthlyDemand !== undefined && input.monthlyAvailable !== false;
+  let fallbackUsed = false;
+  if (requestedMonthly) {
+    const monthlyHasRows = (input.monthlyDemand?.length ?? 0) > 0;
+    if (!useMonthly || !monthlyHasRows) {
+      if (dailyDemand.length > 0) {
+        useMonthly = false;
+        fallbackUsed = true;
+      } else if (input.monthlyAvailable === false) {
+        useMonthly = false;
+        fallbackUsed = true;
+      }
+    }
+  }
+  const windowMonths = useMonthly ? requestedWindowMonths : null;
+  const periodDays =
+    input.periodDays ??
+    (useMonthly
+      ? monthlyWindowDays(input.nowIso, requestedWindowMonths)
+      : DISTRICT_COMPARISON_DAILY_DAYS);
   const stationIdsByDistrict = buildStationIdsByDistrict(input.rows, input.stationDistricts);
+  const knownStationIds = new Set<string>();
+  for (const ids of stationIdsByDistrict.values()) {
+    for (const stationId of ids) knownStationIds.add(stationId);
+  }
+
   const monthKeys = Array.from(
     new Set(
-      input.dailyDemand
-        .filter((row) => {
-          const stationId = row.stationId;
-          for (const ids of stationIdsByDistrict.values()) {
-            if (ids.has(stationId)) return true;
-          }
-          return false;
-        })
-        .map((row) => parseMonthKeyFromDay(row.day))
+      (useMonthly ? input.monthlyDemand ?? [] : dailyDemand)
+        .filter((row) => knownStationIds.has(row.stationId))
+        .map((row) =>
+          useMonthly
+            ? normalizeMonthKey((row as DistrictMonthlyDemandInput).monthKey)
+            : parseMonthKeyFromDay((row as DistrictDailyDemandInput).day),
+        )
         .filter((monthKey): monthKey is string => monthKey !== null),
     ),
   )
     .sort((left, right) => left.localeCompare(right))
-    .slice(-DISTRICT_MONTHLY_EVOLUTION_MONTHS);
+    .slice(-(windowMonths ?? DISTRICT_MONTHLY_EVOLUTION_MONTHS));
 
   const currentMonth = /^\d{4}-\d{2}/.test(input.nowIso) ? input.nowIso.slice(0, 7) : '';
+  const targetObservedStations = new Set<string>();
+  let targetStationDays = 0;
+  let targetExpectedStationDays = 0;
   const points: DistrictMonthlyEvolutionPoint[] = monthKeys.map((monthKey) => {
     const expectedDays = currentMonthDayCount(monthKey, input.nowIso);
-    const byDistrict = new Map<string, ReturnType<typeof buildDistrictMonthAggregate>>();
+    const byDistrict = new Map<
+      string,
+      ReturnType<typeof buildDistrictMonthAggregate>
+    >();
 
     for (const row of input.rows) {
       byDistrict.set(
         row.slug,
-        buildDistrictMonthAggregate({
-          monthKey,
-          expectedDays,
-          stationIds: stationIdsByDistrict.get(row.slug) ?? new Set<string>(),
-          dailyDemand: input.dailyDemand,
-        }),
+        useMonthly
+          ? buildDistrictMonthAggregateFromMonthly({
+              monthKey,
+              expectedDays,
+              stationIds: stationIdsByDistrict.get(row.slug) ?? new Set<string>(),
+              monthlyDemand: input.monthlyDemand ?? [],
+            })
+          : buildDistrictMonthAggregate({
+              monthKey,
+              expectedDays,
+              stationIds: stationIdsByDistrict.get(row.slug) ?? new Set<string>(),
+              dailyDemand,
+            }),
       );
     }
 
     const targetEntry = byDistrict.get(input.targetSlug);
+    if (targetEntry) {
+      targetStationDays += targetEntry.coverage.stationDays;
+      targetExpectedStationDays +=
+        targetEntry.coverage.totalStations * targetEntry.coverage.expectedDays;
+      for (const stationId of targetEntry.stationIds) {
+        targetObservedStations.add(stationId);
+      }
+    }
     const eligible = Array.from(byDistrict.values()).filter((entry) => entry.target !== null);
     const activityValues = eligible
       .map((entry) => entry.target?.activityPerStationDay)
@@ -750,11 +982,11 @@ export function buildDistrictMonthlyEvolution(input: {
       point.target !== null &&
       point.cityMedian.districtsCount >= DISTRICT_MONTHLY_MIN_DISTRICTS_FOR_MEDIAN,
   );
-  const reasons: string[] = [];
+  const blockingReasons: string[] = [];
   if (points.length === 0) {
-    reasons.push(t('district.monthly.reason.noDemand'));
+    blockingReasons.push(t('district.monthly.reason.noDemand'));
   } else if (sufficientPoints.length < DISTRICT_MONTHLY_MIN_MONTHS) {
-    reasons.push(
+    blockingReasons.push(
       t(
         sufficientPoints.length === 1
           ? 'district.monthly.reason.insufficientMonths.one'
@@ -766,11 +998,49 @@ export function buildDistrictMonthlyEvolution(input: {
       ),
     );
   }
+  const warningReasons: string[] = [];
+  if (fallbackUsed) {
+    warningReasons.push(t('district.monthly.reason.fallback'));
+  }
+  const reasons = [...blockingReasons, ...warningReasons];
+  const hasSufficientEvidence =
+    sufficientPoints.length >= DISTRICT_MONTHLY_MIN_MONTHS && blockingReasons.length === 0;
+  const status: DistrictMonthlyEvolutionStatus =
+    points.length === 0
+      ? 'unavailable'
+      : !hasSufficientEvidence
+        ? 'insufficient'
+        : fallbackUsed
+          ? 'partial'
+          : 'ok';
+  const observedMonths = points.filter(
+    (point) => point.targetCoverage.stationDays > 0,
+  ).length;
+  const totalStations = stationIdsByDistrict.get(input.targetSlug)?.size ?? 0;
+  const coverageRatio =
+    targetExpectedStationDays > 0 && targetStationDays > 0
+      ? clamp01(targetStationDays / targetExpectedStationDays)
+      : null;
 
   return {
-    hasSufficientEvidence:
-      sufficientPoints.length >= DISTRICT_MONTHLY_MIN_MONTHS && reasons.length === 0,
+    hasSufficientEvidence,
+    status,
+    source: useMonthly ? 'monthly-station-stats' : 'daily-demand',
+    fallbackUsed,
     periodDays,
+    windowMonths,
+    availableMonths: observedMonths,
+    coverage: {
+      windowMonths: windowMonths ?? points.length,
+      observedMonths,
+      sufficientMonths: sufficientPoints.length,
+      requiredMonths: DISTRICT_MONTHLY_MIN_MONTHS,
+      observedStations: targetObservedStations.size,
+      totalStations,
+      stationDays: targetStationDays,
+      expectedStationDays: targetExpectedStationDays,
+      coverageRatio,
+    },
     points,
     reasons,
   };
@@ -815,38 +1085,124 @@ export function buildDistrictReliability(input: {
 
   let episodeStationCount = 0;
   let episodeCount = 0;
-  let durationWeighted = 0;
-  let durationWeight = 0;
+  let emptyEpisodeCount = 0;
+  let fullEpisodeCount = 0;
+  let emptyDurationWeighted = 0;
+  let emptyDurationWeight = 0;
+  let fullDurationWeighted = 0;
+  let fullDurationWeight = 0;
+  let maxEmptyMinutes: number | null = null;
+  let maxFullMinutes: number | null = null;
 
   for (const stationId of stationIds) {
     const episode = criticalEpisodes[stationId];
     if (!episode || !Number.isFinite(episode.episodeCount) || episode.episodeCount <= 0) {
       continue;
     }
+    const totalCount = Math.max(0, Math.trunc(episode.episodeCount));
+    if (totalCount <= 0) continue;
     const empty = toFiniteNumber(episode.avgEmptyEpisodeMinutes);
     const full = toFiniteNumber(episode.avgFullEpisodeMinutes);
-    if (empty === null && full === null) continue;
-    const stationAverage = ((empty ?? 0) + (full ?? 0)) / 2;
+    const stationMaxEmpty = toFiniteNumber(episode.maxEmptyEpisodeMinutes);
+    const stationMaxFull = toFiniteNumber(episode.maxFullEpisodeMinutes);
+    const explicitEmptyCount = toFiniteNumber(episode.emptyEpisodeCount);
+    const explicitFullCount = toFiniteNumber(episode.fullEpisodeCount);
+    if (empty === null && full === null && stationMaxEmpty === null && stationMaxFull === null) {
+      continue;
+    }
+
+    const hasEmpty =
+      explicitEmptyCount !== null
+        ? explicitEmptyCount > 0
+        : (empty ?? 0) > 0 || (stationMaxEmpty ?? 0) > 0;
+    const hasFull =
+      explicitFullCount !== null
+        ? explicitFullCount > 0
+        : (full ?? 0) > 0 || (stationMaxFull ?? 0) > 0;
+    if (!hasEmpty && !hasFull) continue;
+
     episodeStationCount += 1;
-    episodeCount += Math.trunc(episode.episodeCount);
-    durationWeighted += stationAverage * episode.episodeCount;
-    durationWeight += episode.episodeCount;
+    episodeCount += totalCount;
+
+    if (hasEmpty) {
+      const count =
+        explicitEmptyCount !== null
+          ? Math.max(1, Math.trunc(explicitEmptyCount))
+          : totalCount;
+      const avg = empty ?? 0;
+      const max = Math.max(avg, stationMaxEmpty ?? avg);
+      emptyEpisodeCount += count;
+      emptyDurationWeighted += avg * count;
+      emptyDurationWeight += count;
+      maxEmptyMinutes = maxEmptyMinutes === null ? max : Math.max(maxEmptyMinutes, max);
+    }
+    if (hasFull) {
+      const count =
+        explicitFullCount !== null
+          ? Math.max(1, Math.trunc(explicitFullCount))
+          : totalCount;
+      const avg = full ?? 0;
+      const max = Math.max(avg, stationMaxFull ?? avg);
+      fullEpisodeCount += count;
+      fullDurationWeighted += avg * count;
+      fullDurationWeight += count;
+      maxFullMinutes = maxFullMinutes === null ? max : Math.max(maxFullMinutes, max);
+    }
   }
 
-  const episodeAverageMinutes = criticalEpisodesAvailable
-    ? durationWeight > 0
-      ? durationWeighted / durationWeight
+  const episodeAverageEmptyMinutes = criticalEpisodesAvailable
+    ? emptyDurationWeight > 0
+      ? emptyDurationWeighted / emptyDurationWeight
       : 0
     : null;
-  const episodeScore =
-    episodeAverageMinutes === null
-      ? null
-      : clamp01(1 - episodeAverageMinutes / DISTRICT_RELIABILITY_EPISODE_CAP_MINUTES);
+  const episodeAverageFullMinutes = criticalEpisodesAvailable
+    ? fullDurationWeight > 0
+      ? fullDurationWeighted / fullDurationWeight
+      : 0
+    : null;
+  const episodeMaxEmptyMinutes = criticalEpisodesAvailable ? (maxEmptyMinutes ?? 0) : null;
+  const episodeMaxFullMinutes = criticalEpisodesAvailable ? (maxFullMinutes ?? 0) : null;
+  const totalDurationWeight = emptyDurationWeight + fullDurationWeight;
+  const episodeAverageMinutes = criticalEpisodesAvailable
+    ? totalDurationWeight > 0
+      ? (emptyDurationWeighted + fullDurationWeighted) / totalDurationWeight
+      : 0
+    : null;
+
+  const scoreForEpisodeKind = (
+    averageMinutes: number | null,
+    maximumMinutes: number | null,
+  ): number | null => {
+    if (averageMinutes === null || maximumMinutes === null) return null;
+    const effectiveMinutes =
+      averageMinutes * DISTRICT_RELIABILITY_EPISODE_DURATION_WEIGHTS.average +
+      maximumMinutes * DISTRICT_RELIABILITY_EPISODE_DURATION_WEIGHTS.maximum;
+    return clamp01(1 - effectiveMinutes / DISTRICT_RELIABILITY_EPISODE_CAP_MINUTES);
+  };
+  const emptyScore = scoreForEpisodeKind(
+    episodeAverageEmptyMinutes,
+    episodeMaxEmptyMinutes,
+  );
+  const fullScore = scoreForEpisodeKind(
+    episodeAverageFullMinutes,
+    episodeMaxFullMinutes,
+  );
 
   const hourlyCoverageShare =
     indicators.stationCount > 0
       ? indicators.hourlyStationCount / indicators.stationCount
       : null;
+
+  const episodeHint = (kind: 'empty' | 'full') =>
+    t(
+      kind === 'empty'
+        ? 'district.reliability.component.episodesEmpty.hint'
+        : 'district.reliability.component.episodesFull.hint',
+      {
+        days: episodeDays,
+        formula: t('district.reliability.episodeFormula'),
+      },
+    );
 
   const components = [
     buildReliabilityComponent(
@@ -874,14 +1230,18 @@ export function buildDistrictReliability(input: {
       }),
     ),
     buildReliabilityComponent(
-      'episodes',
-      t('district.reliability.component.episodes.label'),
-      DISTRICT_RELIABILITY_WEIGHTS.episodes,
-      episodeScore,
-      t('district.reliability.component.episodes.hint', {
-        days: episodeDays,
-        formula: t('district.reliability.episodeFormula'),
-      }),
+      'episodesEmpty',
+      t('district.reliability.component.episodesEmpty.label'),
+      DISTRICT_RELIABILITY_WEIGHTS.episodesEmpty,
+      emptyScore,
+      episodeHint('empty'),
+    ),
+    buildReliabilityComponent(
+      'episodesFull',
+      t('district.reliability.component.episodesFull.label'),
+      DISTRICT_RELIABILITY_WEIGHTS.episodesFull,
+      fullScore,
+      episodeHint('full'),
     ),
   ];
 
@@ -928,7 +1288,8 @@ export function buildDistrictReliability(input: {
     indicators.bikeServiceShare === null ||
     indicators.anchorServiceShare === null ||
     indicators.peakHourServiceShare === null ||
-    episodeScore === null
+    emptyScore === null ||
+    fullScore === null
   ) {
     if (reasons.length === 0) {
       reasons.push(t('district.reliability.reason.missingComponents'));
@@ -962,6 +1323,12 @@ export function buildDistrictReliability(input: {
       episodeStationCount,
       episodeCount,
       episodeAverageMinutes,
+      emptyEpisodeCount,
+      fullEpisodeCount,
+      episodeAverageEmptyMinutes,
+      episodeAverageFullMinutes,
+      episodeMaxEmptyMinutes,
+      episodeMaxFullMinutes,
     },
     periods: {
       hourlyDays,
@@ -1019,8 +1386,15 @@ export function buildDistrictProfile(input: BuildDistrictProfileInput): District
     rows,
     stationDistricts: input.stationDistricts,
     dailyDemand: input.dailyDemand,
+    monthlyDemand: input.monthlyDemand,
+    monthlyAvailable: input.monthlyDemandAvailable,
+    windowMonths: input.monthlyWindowMonths,
     nowIso: input.nowIso ?? new Date().toISOString(),
-    periodDays: input.dailyDays ?? DISTRICT_COMPARISON_DAILY_DAYS,
+    periodDays:
+      input.monthlyDays ??
+      (input.monthlyDemand !== undefined || input.monthlyDemandAvailable !== undefined
+        ? undefined
+        : (input.dailyDays ?? DISTRICT_COMPARISON_DAILY_DAYS)),
     locale,
   });
   const dataState = input.dataState ?? 'ok';

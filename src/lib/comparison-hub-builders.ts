@@ -1,4 +1,4 @@
-import { activityIndexUnits } from '@/lib/product-copy';
+import { getActivityIndexUnits } from '@/lib/product-copy';
 import type { StationSnapshot } from '@/lib/api-types';
 import { averageOrNull, formatRatioDelta } from '@/lib/format';
 import type { MobilityConclusionsPayload } from '@/lib/mobility-conclusions';
@@ -6,14 +6,43 @@ import { formatMonthLabel } from '@/lib/months';
 import { appRoutes } from '@/lib/routes';
 import { buildMonthlyTemporalComparison, type TemporalComparison } from '@/lib/temporal-comparison';
 import type { DistrictSeoRow } from '@/lib/seo-districts';
+import { localizeGrowthPublicPath } from '@/lib/i18n/compare-routes';
+import { createCompareTranslator } from '@/lib/i18n/compare';
+import {
+  localizeComparisonPeriodLabel,
+  localizeComparisonReason,
+  localizeCoverageLabel,
+} from '@/lib/i18n/reports';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 
-const integerFormatter = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
-const decimalFormatters = new Map<number, Intl.NumberFormat>();
-const NO_COMPARISON_LABEL = 'Sin referencia comparable';
-const percentFormatter = new Intl.NumberFormat('es-ES', {
-  style: 'percent',
-  maximumFractionDigits: 0,
-});
+const integerFormatters = new Map<Locale, Intl.NumberFormat>();
+const decimalFormatters = new Map<string, Intl.NumberFormat>();
+const percentFormatters = new Map<Locale, Intl.NumberFormat>();
+
+function getIntegerFormatter(locale: Locale): Intl.NumberFormat {
+  const existing = integerFormatters.get(locale);
+  if (existing) {
+    return existing;
+  }
+  const formatter = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES', {
+    maximumFractionDigits: 0,
+  });
+  integerFormatters.set(locale, formatter);
+  return formatter;
+}
+
+function getPercentFormatter(locale: Locale): Intl.NumberFormat {
+  const existing = percentFormatters.get(locale);
+  if (existing) {
+    return existing;
+  }
+  const formatter = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES', {
+    style: 'percent',
+    maximumFractionDigits: 0,
+  });
+  percentFormatters.set(locale, formatter);
+  return formatter;
+}
 
 /**
  * Interfaz de la vista del comparador: este modulo la define y la construye; el
@@ -272,6 +301,7 @@ export type ComparisonHubViewModelInput = {
   stationDailyDemand: StationDailyDemandInput[];
   stationDistricts: StationDistrictInput[];
   cityName: string;
+  locale?: Locale;
 };
 
 type DerivedComparisonContext = ComparisonHubViewModelInput & {
@@ -310,55 +340,66 @@ type DerivedComparisonContext = ComparisonHubViewModelInput & {
   dailyByStation: Map<string, StationDailyDemandInput[]>;
   districtByStation: Map<string, StationDistrictInput>;
   stationsByDistrict: Map<string, StationComparisonSnapshot[]>;
+  locale: Locale;
 };
 
-export function buildFallbackComparisonSections(): ComparisonSection[] {
+export function buildFallbackComparisonSections(
+  locale: Locale = DEFAULT_LOCALE,
+): ComparisonSection[] {
+  const t = createCompareTranslator(locale);
   return [
     {
       id: 'current',
-      title: 'Comparativas operativas',
-      description:
-        'Lecturas directas para comparar estaciones, barrios, franjas horarias y comportamiento laboral frente al fin de semana.',
+      title: t('compare.section.current.title'),
+      description: t('compare.section.current.description'),
       cards: [],
     },
     {
       id: 'historical',
-      title: 'Comparativas históricas',
-      description:
-        'Cortes temporales para comparar meses, años, periodos y grandes cambios en la red o en la demanda.',
+      title: t('compare.section.historical.title'),
+      description: t('compare.section.historical.description'),
       cards: [],
     },
     {
       id: 'changes',
-      title: 'Cambios detectados',
-      description:
-        'Deltas recientes de rankings, demanda y balance para entender si el sistema mejora, empeora o gira de lideres.',
+      title: t('compare.section.changes.title'),
+      description: t('compare.section.changes.description'),
       cards: [],
     },
   ];
 }
 
-function getDecimalFormatter(maximumFractionDigits: number): Intl.NumberFormat {
-  const existing = decimalFormatters.get(maximumFractionDigits);
+function getDecimalFormatter(
+  maximumFractionDigits: number,
+  locale: Locale = DEFAULT_LOCALE,
+): Intl.NumberFormat {
+  const key = `${locale}:${maximumFractionDigits}`;
+  const existing = decimalFormatters.get(key);
 
   if (existing) {
     return existing;
   }
 
-  const formatter = new Intl.NumberFormat('es-ES', { maximumFractionDigits });
-  decimalFormatters.set(maximumFractionDigits, formatter);
+  const formatter = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES', {
+    maximumFractionDigits,
+  });
+  decimalFormatters.set(key, formatter);
   return formatter;
 }
 
-function formatRecordedAtSummary(recordedAt: string | Date | null | undefined): string {
+function formatRecordedAtSummary(
+  recordedAt: string | Date | null | undefined,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const t = createCompareTranslator(locale);
   if (!recordedAt) {
-    return 'sin fecha';
+    return t('compare.common.noDate');
   }
 
   const normalized = recordedAt instanceof Date ? recordedAt.toISOString() : recordedAt;
 
   if (typeof normalized !== 'string' || normalized.length === 0) {
-    return 'sin fecha';
+    return t('compare.common.noDate');
   }
 
   return normalized.includes('T')
@@ -366,20 +407,27 @@ function formatRecordedAtSummary(recordedAt: string | Date | null | undefined): 
     : normalized;
 }
 
-function formatInteger(value: number): string {
-  return integerFormatter.format(value);
+function formatInteger(value: number, locale: Locale = DEFAULT_LOCALE): string {
+  return getIntegerFormatter(locale).format(value);
 }
 
-function formatDecimal(value: number, maximumFractionDigits = 1): string {
-  return getDecimalFormatter(maximumFractionDigits).format(value);
+function formatDecimal(
+  value: number,
+  maximumFractionDigits = 1,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return getDecimalFormatter(maximumFractionDigits, locale).format(value);
 }
 
-function formatPercent(value: number | null | undefined): string {
+function formatPercent(
+  value: number | null | undefined,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
-    return 'Sin datos';
+    return createCompareTranslator(locale)('compare.common.noData');
   }
 
-  return percentFormatter.format(value);
+  return getPercentFormatter(locale).format(value);
 }
 
 function buildUnavailableCard(
@@ -387,17 +435,19 @@ function buildUnavailableCard(
   title: string,
   eyebrow: string,
   href: string,
-  note?: string
+  note?: string,
+  locale: Locale = DEFAULT_LOCALE,
 ): ComparisonCard {
+  const t = createCompareTranslator(locale);
   return {
     id,
     title,
     eyebrow,
-    summary: 'Todavía no hay suficiente dato agregado para esta comparativa.',
-    metricA: 'Sin muestra suficiente',
-    metricB: 'Sin referencia previa',
-    delta: 'Pendiente de cobertura',
-    href,
+    summary: t('compare.common.unavailableSummary'),
+    metricA: t('compare.common.unavailableMetricA'),
+    metricB: t('compare.common.unavailableMetricB'),
+    delta: t('compare.common.unavailableDelta'),
+    href: localizeGrowthPublicPath(href, locale),
     note,
   };
 }
@@ -507,6 +557,7 @@ function deriveComparisonContext(input: ComparisonHubViewModelInput): DerivedCom
 
   return {
     ...input,
+    locale: input.locale ?? DEFAULT_LOCALE,
     stationMap,
     turnoverMap,
     availabilityMap,
@@ -532,6 +583,10 @@ function deriveComparisonContext(input: ComparisonHubViewModelInput): DerivedCom
 
 function buildCurrentCards(context: DerivedComparisonContext): ComparisonCard[] {
   const cards: ComparisonCard[] = [];
+  const locale = context.locale;
+  const t = createCompareTranslator(locale);
+  const units = getActivityIndexUnits(locale);
+  const noComparison = t('compare.common.noComparison');
 
   if (context.topStation && context.secondStation) {
     const topStationMeta = context.stationMap.get(context.topStation.stationId);
@@ -544,23 +599,47 @@ function buildCurrentCards(context: DerivedComparisonContext): ComparisonCard[] 
 
     cards.push({
       id: 'station-vs-station',
-      title: 'Estación vs estación',
-      eyebrow: 'Comparativa operativa',
-      summary: `${topStationMeta?.name ?? context.topStation.stationId} lidera el uso relativo frente a ${secondStationMeta?.name ?? context.secondStation.stationId}.`,
-      metricA: `${topStationMeta?.name ?? context.topStation.stationId}: giro ${formatDecimal(Number(context.topStation.turnoverScore))} · ${topStationMeta?.bikesAvailable ?? 0}/${topStationMeta?.capacity ?? 0} bicis`,
-      metricB: `${secondStationMeta?.name ?? context.secondStation.stationId}: giro ${formatDecimal(Number(context.secondStation.turnoverScore))} · ${secondStationMeta?.bikesAvailable ?? 0}/${secondStationMeta?.capacity ?? 0} bicis`,
-      delta: `Brecha de actividad ${formatRatioDelta(demandGap, NO_COMPARISON_LABEL)}`,
-      href: appRoutes.dashboardStations(),
-      note: `Riesgo de disponibilidad: ${formatDecimal(context.availabilityMap.get(context.topStation.stationId) ?? 0)} vs ${formatDecimal(context.availabilityMap.get(context.secondStation.stationId) ?? 0)} horas problema.`,
+      title: t('compare.card.station.title'),
+      eyebrow: t('compare.card.station.eyebrow'),
+      summary: t('compare.card.station.summary', {
+        leader: topStationMeta?.name ?? context.topStation.stationId,
+        trailer: secondStationMeta?.name ?? context.secondStation.stationId,
+      }),
+      metricA: t('compare.card.station.metric', {
+        name: topStationMeta?.name ?? context.topStation.stationId,
+        turnover: formatDecimal(Number(context.topStation.turnoverScore), 1, locale),
+        bikes: topStationMeta?.bikesAvailable ?? 0,
+        capacity: topStationMeta?.capacity ?? 0,
+      }),
+      metricB: t('compare.card.station.metric', {
+        name: secondStationMeta?.name ?? context.secondStation.stationId,
+        turnover: formatDecimal(Number(context.secondStation.turnoverScore), 1, locale),
+        bikes: secondStationMeta?.bikesAvailable ?? 0,
+        capacity: secondStationMeta?.capacity ?? 0,
+      }),
+      delta: t('compare.card.station.delta', {
+        delta: formatRatioDelta(demandGap, noComparison),
+      }),
+      href: localizeGrowthPublicPath(appRoutes.dashboardStations(), locale),
+      note: t('compare.card.station.note', {
+        top: formatDecimal(context.availabilityMap.get(context.topStation.stationId) ?? 0, 1, locale),
+        second: formatDecimal(
+          context.availabilityMap.get(context.secondStation.stationId) ?? 0,
+          1,
+          locale,
+        ),
+      }),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'station-vs-station',
-        'Estación vs estación',
-        'Comparativa operativa',
-        appRoutes.dashboardStations()
-      )
+        t('compare.card.station.title'),
+        t('compare.card.station.eyebrow'),
+        appRoutes.dashboardStations(),
+        undefined,
+        locale,
+      ),
     );
   }
 
@@ -577,51 +656,89 @@ function buildCurrentCards(context: DerivedComparisonContext): ComparisonCard[] 
 
     cards.push({
       id: 'district-vs-district',
-      title: 'Barrio vs barrio',
-      eyebrow: 'Lectura territorial',
-      summary: `${context.topDistrict.name} concentra más índice de actividad, mientras ${context.bottomDistrict.name} es el extremo más tranquilo.`,
-      metricA: `${context.topDistrict.name}: ${formatDecimal(context.topDistrict.avgTurnover)} ${activityIndexUnits.total} · ${context.topDistrict.stationCount} estaciones`,
-      metricB: `${context.bottomDistrict.name}: ${formatDecimal(context.bottomDistrict.avgTurnover)} ${activityIndexUnits.total} · ${context.bottomDistrict.stationCount} estaciones`,
-      delta: `Brecha territorial ${formatRatioDelta(districtGap, NO_COMPARISON_LABEL)}`,
-      href: appRoutes.districtLanding(),
-      note: `${context.topDistrict.bikesAvailable} bicis disponibles ahora mismo frente a ${context.bottomDistrict.bikesAvailable}.`,
+      title: t('compare.card.district.title'),
+      eyebrow: t('compare.card.district.eyebrow'),
+      summary: t('compare.card.district.summary', {
+        top: context.topDistrict.name,
+        bottom: context.bottomDistrict.name,
+      }),
+      metricA: t('compare.card.district.metric', {
+        name: context.topDistrict.name,
+        turnover: formatDecimal(context.topDistrict.avgTurnover, 1, locale),
+        unit: units.total,
+        count: context.topDistrict.stationCount,
+      }),
+      metricB: t('compare.card.district.metric', {
+        name: context.bottomDistrict.name,
+        turnover: formatDecimal(context.bottomDistrict.avgTurnover, 1, locale),
+        unit: units.total,
+        count: context.bottomDistrict.stationCount,
+      }),
+      delta: t('compare.card.district.delta', {
+        delta: formatRatioDelta(districtGap, noComparison),
+      }),
+      href: localizeGrowthPublicPath(appRoutes.districtLanding(), locale),
+      note: t('compare.card.district.note', {
+        top: context.topDistrict.bikesAvailable,
+        bottom: context.bottomDistrict.bikesAvailable,
+      }),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'district-vs-district',
-        'Barrio vs barrio',
-        'Lectura territorial',
-        appRoutes.districtLanding()
-      )
+        t('compare.card.district.title'),
+        t('compare.card.district.eyebrow'),
+        appRoutes.districtLanding(),
+        undefined,
+        locale,
+      ),
     );
   }
 
   if (context.weekdayWeekendProfile) {
     cards.push({
       id: 'weekday-vs-weekend',
-      title: 'Laboral vs fin de semana',
-      eyebrow: 'Patrón de uso',
+      title: t('compare.card.weekday.title'),
+      eyebrow: t('compare.card.weekday.eyebrow'),
       summary:
         context.weekdayWeekendProfile.dominantPeriod === 'weekend'
-          ? 'La red muestra más índice de actividad el fin de semana que entre semana.'
-          : 'La red muestra más índice de actividad entre semana que el fin de semana.',
-      metricA: `Laboral: ${formatDecimal(context.weekdayWeekendProfile.weekday.avgDemand)} ${activityIndexUnits.perDay} · ocupación ${formatPercent(context.weekdayWeekendProfile.weekday.avgOccupancy)}`,
-      metricB: `Fin de semana: ${formatDecimal(context.weekdayWeekendProfile.weekend.avgDemand)} ${activityIndexUnits.perDay} · ocupación ${formatPercent(context.weekdayWeekendProfile.weekend.avgOccupancy)}`,
-      delta: `Diferencia relativa ${formatRatioDelta(context.weekdayWeekendProfile.demandGapRatio, NO_COMPARISON_LABEL)}`,
-      href: context.latestMonth
-        ? appRoutes.reportMonth(context.latestMonth)
-        : appRoutes.dashboardConclusions(),
-      note: `${context.weekdayWeekendProfile.weekday.daysCount} días laborables comparados con ${context.weekdayWeekendProfile.weekend.daysCount} días de fin de semana.`,
+          ? t('compare.card.weekday.summaryWeekend')
+          : t('compare.card.weekday.summaryWeekday'),
+      metricA: t('compare.card.weekday.metricWeekday', {
+        demand: formatDecimal(context.weekdayWeekendProfile.weekday.avgDemand, 1, locale),
+        unit: units.perDay,
+        occupancy: formatPercent(context.weekdayWeekendProfile.weekday.avgOccupancy, locale),
+      }),
+      metricB: t('compare.card.weekday.metricWeekend', {
+        demand: formatDecimal(context.weekdayWeekendProfile.weekend.avgDemand, 1, locale),
+        unit: units.perDay,
+        occupancy: formatPercent(context.weekdayWeekendProfile.weekend.avgOccupancy, locale),
+      }),
+      delta: t('compare.card.weekday.delta', {
+        delta: formatRatioDelta(context.weekdayWeekendProfile.demandGapRatio, noComparison),
+      }),
+      href: localizeGrowthPublicPath(
+        context.latestMonth
+          ? appRoutes.reportMonth(context.latestMonth)
+          : appRoutes.dashboardConclusions(),
+        locale,
+      ),
+      note: t('compare.card.weekday.note', {
+        weekday: context.weekdayWeekendProfile.weekday.daysCount,
+        weekend: context.weekdayWeekendProfile.weekend.daysCount,
+      }),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'weekday-vs-weekend',
-        'Laboral vs fin de semana',
-        'Patrón de uso',
-        appRoutes.dashboardConclusions()
-      )
+        t('compare.card.weekday.title'),
+        t('compare.card.weekday.eyebrow'),
+        appRoutes.dashboardConclusions(),
+        undefined,
+        locale,
+      ),
     );
   }
 
@@ -637,23 +754,37 @@ function buildCurrentCards(context: DerivedComparisonContext): ComparisonCard[] 
 
     cards.push({
       id: 'hour-vs-hour',
-      title: 'Hora vs hora',
-      eyebrow: 'Ritmo intradia',
-      summary: `La hora ${context.peakHour?.hour ?? '--'}:00 concentra más índice de actividad que la franja más tranquila.`,
-      metricA: `${context.peakHour?.hour ?? '--'}:00 · ${formatDecimal(Number(context.peakHour?.avgBikesAvailable ?? 0))} bicis disponibles · ocupación ${formatPercent(Number(context.peakHour?.avgOccupancy ?? 0))}`,
-      metricB: `${context.quietHour?.hour ?? '--'}:00 · ${formatDecimal(Number(context.quietHour?.avgBikesAvailable ?? 0))} bicis disponibles · ocupación ${formatPercent(Number(context.quietHour?.avgOccupancy ?? 0))}`,
-      delta: `Brecha horaria ${formatRatioDelta(hourGap, NO_COMPARISON_LABEL)}`,
-      href: appRoutes.dashboardView('research'),
-      note: `${formatInteger(Number(context.peakHour?.sampleCount ?? 0))} muestras agregadas en la hora pico.`,
+      title: t('compare.card.hour.title'),
+      eyebrow: t('compare.card.hour.eyebrow'),
+      summary: t('compare.card.hour.summary', { hour: context.peakHour?.hour ?? '--' }),
+      metricA: t('compare.card.hour.metric', {
+        hour: context.peakHour?.hour ?? '--',
+        bikes: formatDecimal(Number(context.peakHour?.avgBikesAvailable ?? 0), 1, locale),
+        occupancy: formatPercent(Number(context.peakHour?.avgOccupancy ?? 0), locale),
+      }),
+      metricB: t('compare.card.hour.metric', {
+        hour: context.quietHour?.hour ?? '--',
+        bikes: formatDecimal(Number(context.quietHour?.avgBikesAvailable ?? 0), 1, locale),
+        occupancy: formatPercent(Number(context.quietHour?.avgOccupancy ?? 0), locale),
+      }),
+      delta: t('compare.card.hour.delta', {
+        delta: formatRatioDelta(hourGap, noComparison),
+      }),
+      href: localizeGrowthPublicPath(appRoutes.dashboardView('research'), locale),
+      note: t('compare.card.hour.note', {
+        count: formatInteger(Number(context.peakHour?.sampleCount ?? 0), locale),
+      }),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'hour-vs-hour',
-        'Hora vs hora',
-        'Ritmo intradia',
-        appRoutes.dashboardView('research')
-      )
+        t('compare.card.hour.title'),
+        t('compare.card.hour.eyebrow'),
+        appRoutes.dashboardView('research'),
+        undefined,
+        locale,
+      ),
     );
   }
 
@@ -662,47 +793,110 @@ function buildCurrentCards(context: DerivedComparisonContext): ComparisonCard[] 
 
 function buildHistoricalCards(context: DerivedComparisonContext): ComparisonCard[] {
   const cards: ComparisonCard[] = [];
+  const locale = context.locale;
+  const t = createCompareTranslator(locale);
+  const units = getActivityIndexUnits(locale);
+  const noComparison = t('compare.common.noComparison');
 
   if (context.latestMonthlyRow && context.previousMonthlyRow) {
-    const temporalComparison = buildMonthlyTemporalComparison({
+    const rawTemporalComparison = buildMonthlyTemporalComparison({
       monthKey: context.latestMonthlyRow.monthKey,
       referenceMonthKey: context.previousMonthlyRow.monthKey,
       rows: context.recentDemand,
       nowIso: context.comparisonNow,
     });
-    const coverageLabel = `${temporalComparison.left.coveredDays} de ${temporalComparison.left.expectedDays} días disponibles`;
+    const periodLabel =
+      locale === DEFAULT_LOCALE
+        ? rawTemporalComparison.periodLabel
+        : localizeComparisonPeriodLabel(rawTemporalComparison.periodLabel, locale);
+    const reason =
+      locale === DEFAULT_LOCALE
+        ? rawTemporalComparison.reason
+        : localizeComparisonReason(rawTemporalComparison.reason, locale);
+    const leftCoverageLabel =
+      locale === DEFAULT_LOCALE
+        ? rawTemporalComparison.left.label
+        : localizeCoverageLabel(rawTemporalComparison.left.label, locale);
+    const temporalComparison =
+      locale === DEFAULT_LOCALE
+        ? rawTemporalComparison
+        : ({
+            ...rawTemporalComparison,
+            left: { ...rawTemporalComparison.left, label: leftCoverageLabel },
+            right: rawTemporalComparison.right
+              ? {
+                  ...rawTemporalComparison.right,
+                  label: localizeCoverageLabel(rawTemporalComparison.right.label, locale),
+                }
+              : null,
+            periodLabel,
+            reason,
+          } as TemporalComparison);
+    const coverageLabel = t('compare.card.month.coverage', {
+      covered: temporalComparison.left.coveredDays,
+      expected: temporalComparison.left.expectedDays,
+    });
+    const latestMonthLabel = formatMonthLabel(context.latestMonthlyRow.monthKey, locale);
+    const previousMonthLabel = formatMonthLabel(context.previousMonthlyRow.monthKey, locale);
 
     cards.push({
       id: 'month-vs-month',
-      title: 'Mes vs mes',
-      eyebrow: 'Cambio mensual',
+      title: t('compare.card.month.title'),
+      eyebrow: t('compare.card.month.eyebrow'),
       summary: temporalComparison.isComparable
-        ? `${formatMonthLabel(context.latestMonthlyRow.monthKey)} se compara con ${formatMonthLabel(context.previousMonthlyRow.monthKey)} usando ${temporalComparison.periodLabel}.`
-        : `${formatMonthLabel(context.latestMonthlyRow.monthKey)} no tiene todavía una comparación mensual equivalente.`,
-      metricA: `${formatMonthLabel(context.latestMonthlyRow.monthKey)}: ${formatInteger(Number(context.latestMonthlyRow.demandScore))} ${activityIndexUnits.total} · ocupación ${formatPercent(Number(context.latestMonthlyRow.avgOccupancy))}`,
-      metricB: `${formatMonthLabel(context.previousMonthlyRow.monthKey)}: ${formatInteger(Number(context.previousMonthlyRow.demandScore))} ${activityIndexUnits.total} · ocupación ${formatPercent(Number(context.previousMonthlyRow.avgOccupancy))}`,
+        ? t('compare.card.month.summary', {
+            latest: latestMonthLabel,
+            previous: previousMonthLabel,
+            period: periodLabel,
+          })
+        : t('compare.card.month.summaryNone', { latest: latestMonthLabel }),
+      metricA: t('compare.card.month.metric', {
+        month: latestMonthLabel,
+        score: formatInteger(Number(context.latestMonthlyRow.demandScore), locale),
+        unit: units.total,
+        occupancy: formatPercent(Number(context.latestMonthlyRow.avgOccupancy), locale),
+      }),
+      metricB: t('compare.card.month.metric', {
+        month: previousMonthLabel,
+        score: formatInteger(Number(context.previousMonthlyRow.demandScore), locale),
+        unit: units.total,
+        occupancy: formatPercent(Number(context.previousMonthlyRow.avgOccupancy), locale),
+      }),
       delta: temporalComparison.isComparable
-        ? `Índice de actividad comparable ${formatRatioDelta(temporalComparison.normalizedDemandRatio, NO_COMPARISON_LABEL)}`
-        : 'Comparación no disponible todavía',
-      href: appRoutes.reports(),
-      note: `${temporalComparison.left.label} · ${temporalComparison.periodLabel} · ${coverageLabel}. ${temporalComparison.reason}`,
+        ? t('compare.card.month.deltaComparable', {
+            delta: formatRatioDelta(temporalComparison.normalizedDemandRatio, noComparison),
+          })
+        : t('compare.card.month.deltaUnavailable'),
+      href: localizeGrowthPublicPath(appRoutes.reports(), locale),
+      note: t('compare.card.month.note', {
+        leftLabel: leftCoverageLabel,
+        period: periodLabel,
+        coverage: coverageLabel,
+        reason,
+      }),
       temporalComparison,
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'month-vs-month',
-        'Mes vs mes',
-        'Cambio mensual',
-        appRoutes.reports()
-      )
+        t('compare.card.month.title'),
+        t('compare.card.month.eyebrow'),
+        appRoutes.reports(),
+        undefined,
+        locale,
+      ),
     );
   }
 
   if (context.latestYear && context.previousYear) {
     const currentYear = context.comparisonNow.slice(0, 4);
-    const latestYearMonths = context.monthlySeries.filter((row) => row.monthKey.startsWith(`${context.latestYear?.year}-`));
-    const previousYearMonths = context.monthlySeries.filter((row) => row.monthKey.startsWith(`${context.previousYear?.year}-`));
+    const latestYearMonths = context.monthlySeries.filter((row) =>
+      row.monthKey.startsWith(`${context.latestYear?.year}-`),
+    );
+    const previousYearMonths = context.monthlySeries.filter((row) =>
+      row.monthKey.startsWith(`${context.previousYear?.year}-`),
+    );
     const yearsAreComparable =
       context.latestYear.year < currentYear &&
       context.previousYear.year < currentYear &&
@@ -716,29 +910,62 @@ function buildHistoricalCards(context: DerivedComparisonContext): ComparisonCard
 
     cards.push({
       id: 'year-vs-year',
-      title: 'Año vs año',
-      eyebrow: 'Lectura anual',
+      title: t('compare.card.year.title'),
+      eyebrow: t('compare.card.year.eyebrow'),
       summary: yearsAreComparable
-        ? `${context.latestYear.year} agrega ${formatInteger(context.latestYear.demandScore)} puntos de demanda frente a ${context.previousYear.year}.`
-        : `No hay dos años cerrados con doce meses disponibles para comparar ${context.latestYear.year} y ${context.previousYear.year}.`,
-      metricA: `${context.latestYear.year}: ${formatInteger(context.latestYear.demandScore)} ${activityIndexUnits.total} · ocupación media ${formatPercent(averageOrNull(context.latestYear.occupancyValues))}`,
-      metricB: `${context.previousYear.year}: ${formatInteger(context.previousYear.demandScore)} ${activityIndexUnits.total} · ocupación media ${formatPercent(averageOrNull(context.previousYear.occupancyValues))}`,
+        ? t('compare.card.year.summaryComparable', {
+            year: context.latestYear.year,
+            score: formatInteger(context.latestYear.demandScore, locale),
+            other: context.previousYear.year,
+          })
+        : t('compare.card.year.summaryNone', {
+            year: context.latestYear.year,
+            other: context.previousYear.year,
+          }),
+      metricA: t('compare.card.year.metric', {
+        year: context.latestYear.year,
+        score: formatInteger(context.latestYear.demandScore, locale),
+        unit: units.total,
+        occupancy: formatPercent(averageOrNull(context.latestYear.occupancyValues), locale),
+      }),
+      metricB: t('compare.card.year.metric', {
+        year: context.previousYear.year,
+        score: formatInteger(context.previousYear.demandScore, locale),
+        unit: units.total,
+        occupancy: formatPercent(averageOrNull(context.previousYear.occupancyValues), locale),
+      }),
       delta: yearsAreComparable
-        ? `Variación anual ${formatRatioDelta(yearDelta, NO_COMPARISON_LABEL)}`
-        : 'Comparación no disponible todavía',
-      href: appRoutes.reports(),
+        ? t('compare.card.year.delta', {
+            delta: formatRatioDelta(yearDelta, noComparison),
+          })
+        : t('compare.card.month.deltaUnavailable'),
+      href: localizeGrowthPublicPath(appRoutes.reports(), locale),
       note: yearsAreComparable
-        ? `Red media de ${formatDecimal(averageOrNull(context.latestYear.activeStations) ?? 0)} estaciones activas frente a ${formatDecimal(averageOrNull(context.previousYear.activeStations) ?? 0)}.`
-        : `${latestYearMonths.length} de 12 meses disponibles en ${context.latestYear.year}; ${previousYearMonths.length} de 12 en ${context.previousYear.year}.`,
+        ? t('compare.card.year.noteMean', {
+            latest: formatDecimal(averageOrNull(context.latestYear.activeStations) ?? 0, 1, locale),
+            previous: formatDecimal(
+              averageOrNull(context.previousYear.activeStations) ?? 0,
+              1,
+              locale,
+            ),
+          })
+        : t('compare.card.year.noteMonths', {
+            latest: latestYearMonths.length,
+            latestYear: context.latestYear.year,
+            previous: previousYearMonths.length,
+            previousYear: context.previousYear.year,
+          }),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'year-vs-year',
-        'Año vs año',
-        'Lectura anual',
-        appRoutes.reports()
-      )
+        t('compare.card.year.title'),
+        t('compare.card.year.eyebrow'),
+        appRoutes.reports(),
+        undefined,
+        locale,
+      ),
     );
   }
 
@@ -754,24 +981,41 @@ function buildHistoricalCards(context: DerivedComparisonContext): ComparisonCard
 
     cards.push({
       id: 'periods',
-      title: 'Periodos',
-      eyebrow: 'Ventanas comparables',
-      summary:
-        'La última semana se compara con la base movil previa de treinta días para detectar aceleraciones o frenadas.',
-      metricA: `Últimos 7 días: ${formatDecimal(last7Demand ?? 0)} ${activityIndexUnits.perDay} · ocupación ${formatPercent(averageOrNull(last7.map((row) => Number(row.avgOccupancy))))}`,
-      metricB: `Base previa 30 días: ${formatDecimal(previous30Demand ?? 0)} ${activityIndexUnits.perDay} · ocupación ${formatPercent(averageOrNull(previous30.map((row) => Number(row.avgOccupancy))))}`,
-      delta: `Cambio de periodo ${formatRatioDelta(periodDelta, NO_COMPARISON_LABEL)}`,
-      href: appRoutes.dashboardConclusions(),
-      note: `Cobertura reciente: ${context.datasetCoverageDays} días históricos en total.`,
+      title: t('compare.card.periods.title'),
+      eyebrow: t('compare.card.periods.eyebrow'),
+      summary: t('compare.card.periods.summary'),
+      metricA: t('compare.card.periods.metricLast', {
+        demand: formatDecimal(last7Demand ?? 0, 1, locale),
+        unit: units.perDay,
+        occupancy: formatPercent(
+          averageOrNull(last7.map((row) => Number(row.avgOccupancy))),
+          locale,
+        ),
+      }),
+      metricB: t('compare.card.periods.metricBaseline', {
+        demand: formatDecimal(previous30Demand ?? 0, 1, locale),
+        unit: units.perDay,
+        occupancy: formatPercent(
+          averageOrNull(previous30.map((row) => Number(row.avgOccupancy))),
+          locale,
+        ),
+      }),
+      delta: t('compare.card.periods.delta', {
+        delta: formatRatioDelta(periodDelta, noComparison),
+      }),
+      href: localizeGrowthPublicPath(appRoutes.dashboardConclusions(), locale),
+      note: t('compare.card.periods.note', { days: context.datasetCoverageDays }),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'periods',
-        'Periodos',
-        'Ventanas comparables',
-        appRoutes.dashboardConclusions()
-      )
+        t('compare.card.periods.title'),
+        t('compare.card.periods.eyebrow'),
+        appRoutes.dashboardConclusions(),
+        undefined,
+        locale,
+      ),
     );
   }
 
@@ -791,7 +1035,7 @@ function buildHistoricalCards(context: DerivedComparisonContext): ComparisonCard
     })
     .filter(
       (candidate): candidate is { index: number; monthKey: string; stationDelta: number } =>
-        Boolean(candidate)
+        Boolean(candidate),
     )
     .sort((left, right) => right.stationDelta - left.stationDelta);
   const expansionCandidate = expansionCandidates[0] ?? null;
@@ -799,11 +1043,11 @@ function buildHistoricalCards(context: DerivedComparisonContext): ComparisonCard
   if (expansionCandidate && expansionCandidate.stationDelta > 0) {
     const beforeSlice = context.monthlySeries.slice(
       Math.max(0, expansionCandidate.index - 2),
-      expansionCandidate.index
+      expansionCandidate.index,
     );
     const afterSlice = context.monthlySeries.slice(
       expansionCandidate.index,
-      Math.min(context.monthlySeries.length, expansionCandidate.index + 2)
+      Math.min(context.monthlySeries.length, expansionCandidate.index + 2),
     );
     const beforeDemand = averageOrNull(beforeSlice.map((row) => Number(row.demandScore)));
     const afterDemand = averageOrNull(afterSlice.map((row) => Number(row.demandScore)));
@@ -814,30 +1058,52 @@ function buildHistoricalCards(context: DerivedComparisonContext): ComparisonCard
 
     cards.push({
       id: 'before-after-expansion',
-      title: 'Antes vs después ampliación',
-      eyebrow: 'Hito detectado',
-      summary: `Se detecta la mayor ampliación proxy en ${formatMonthLabel(expansionCandidate.monthKey)} por un salto de ${formatInteger(expansionCandidate.stationDelta)} estaciones activas.`,
-      metricA: `Antes: ${formatDecimal(beforeDemand ?? 0)} ${activityIndexUnits.perMonth} · ${formatDecimal(averageOrNull(beforeSlice.map((row) => Number(row.activeStations))) ?? 0)} estaciones medias`,
-      metricB: `Después: ${formatDecimal(afterDemand ?? 0)} ${activityIndexUnits.perMonth} · ${formatDecimal(averageOrNull(afterSlice.map((row) => Number(row.activeStations))) ?? 0)} estaciones medias`,
-      delta: `Cambio tras ampliación ${formatRatioDelta(expansionDelta, NO_COMPARISON_LABEL)}`,
-      href: appRoutes.reports(),
-      note: 'La fecha se infiere por el mayor salto en estaciones activas, no por un calendario externo de hitos.',
+      title: t('compare.card.expansion.title'),
+      eyebrow: t('compare.card.expansion.eyebrow'),
+      summary: t('compare.card.expansion.summary', {
+        month: formatMonthLabel(expansionCandidate.monthKey, locale),
+        count: formatInteger(expansionCandidate.stationDelta, locale),
+      }),
+      metricA: t('compare.card.expansion.metricBefore', {
+        demand: formatDecimal(beforeDemand ?? 0, 1, locale),
+        unit: units.perMonth,
+        stations: formatDecimal(
+          averageOrNull(beforeSlice.map((row) => Number(row.activeStations))) ?? 0,
+          1,
+          locale,
+        ),
+      }),
+      metricB: t('compare.card.expansion.metricAfter', {
+        demand: formatDecimal(afterDemand ?? 0, 1, locale),
+        unit: units.perMonth,
+        stations: formatDecimal(
+          averageOrNull(afterSlice.map((row) => Number(row.activeStations))) ?? 0,
+          1,
+          locale,
+        ),
+      }),
+      delta: t('compare.card.expansion.delta', {
+        delta: formatRatioDelta(expansionDelta, noComparison),
+      }),
+      href: localizeGrowthPublicPath(appRoutes.reports(), locale),
+      note: t('compare.card.expansion.note'),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'before-after-expansion',
-        'Antes vs después ampliación',
-        'Hito detectado',
+        t('compare.card.expansion.title'),
+        t('compare.card.expansion.eyebrow'),
         appRoutes.reports(),
-        'Hace falta un salto claro en estaciones activas o un calendario de hitos para fijar el corte.'
-      )
+        t('compare.card.expansion.noteUnavailable'),
+        locale,
+      ),
     );
   }
 
   if (context.recentDemand.length >= 10) {
     const peakDay = [...context.recentDemand].sort(
-      (left, right) => Number(right.demandScore) - Number(left.demandScore)
+      (left, right) => Number(right.demandScore) - Number(left.demandScore),
     )[0];
     const normalDays = context.recentDemand.filter((row) => row.day !== peakDay?.day);
     const normalDemand = averageOrNull(normalDays.map((row) => Number(row.demandScore)));
@@ -848,23 +1114,40 @@ function buildHistoricalCards(context: DerivedComparisonContext): ComparisonCard
 
     cards.push({
       id: 'events-vs-normal',
-      title: 'Eventos vs normal',
-      eyebrow: 'Pico anomalo',
-      summary: `El día ${peakDay?.day ?? 'sin fecha'} marca el mayor pico reciente y se compara con un día normal medio del mismo tramo.`,
-      metricA: `Pico anomalo: ${formatInteger(Number(peakDay?.demandScore ?? 0))} ${activityIndexUnits.total} · ocupación ${formatPercent(Number(peakDay?.avgOccupancy ?? 0))}`,
-      metricB: `Día normal: ${formatDecimal(normalDemand ?? 0)} ${activityIndexUnits.total} · ocupación ${formatPercent(averageOrNull(normalDays.map((row) => Number(row.avgOccupancy))))}`,
-      delta: `Exceso sobre normal ${formatRatioDelta(eventDelta, NO_COMPARISON_LABEL)}`,
-      href: appRoutes.dashboardConclusions(),
-      note: 'Esta lectura usa un pico estadistico reciente como proxy de evento; no consume un calendario oficial de eventos.',
+      title: t('compare.card.events.title'),
+      eyebrow: t('compare.card.events.eyebrow'),
+      summary: t('compare.card.events.summary', {
+        day: peakDay?.day ?? t('compare.common.noDate'),
+      }),
+      metricA: t('compare.card.events.metricPeak', {
+        score: formatInteger(Number(peakDay?.demandScore ?? 0), locale),
+        unit: units.total,
+        occupancy: formatPercent(Number(peakDay?.avgOccupancy ?? 0), locale),
+      }),
+      metricB: t('compare.card.events.metricNormal', {
+        score: formatDecimal(normalDemand ?? 0, 1, locale),
+        unit: units.total,
+        occupancy: formatPercent(
+          averageOrNull(normalDays.map((row) => Number(row.avgOccupancy))),
+          locale,
+        ),
+      }),
+      delta: t('compare.card.events.delta', {
+        delta: formatRatioDelta(eventDelta, noComparison),
+      }),
+      href: localizeGrowthPublicPath(appRoutes.dashboardConclusions(), locale),
+      note: t('compare.card.events.note'),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'events-vs-normal',
-        'Eventos vs normal',
-        'Pico anomalo',
-        appRoutes.dashboardConclusions()
-      )
+        t('compare.card.events.title'),
+        t('compare.card.events.eyebrow'),
+        appRoutes.dashboardConclusions(),
+        undefined,
+        locale,
+      ),
     );
   }
 
@@ -873,6 +1156,10 @@ function buildHistoricalCards(context: DerivedComparisonContext): ComparisonCard
 
 function buildChangeCards(context: DerivedComparisonContext): ComparisonCard[] {
   const cards: ComparisonCard[] = [];
+  const locale = context.locale;
+  const t = createCompareTranslator(locale);
+  const units = getActivityIndexUnits(locale);
+  const noComparison = t('compare.common.noComparison');
 
   if (context.latestMonthPayload && context.previousMonthPayload) {
     const latestTop = context.latestMonthPayload.topStationsByDemand;
@@ -880,63 +1167,98 @@ function buildChangeCards(context: DerivedComparisonContext): ComparisonCard[] {
     const latestLeader = latestTop[0] ?? null;
     const previousLeader = previousTop[0] ?? null;
     const overlap = latestTop.filter((row) =>
-      previousTop.some((candidate) => candidate.stationId === row.stationId)
+      previousTop.some((candidate) => candidate.stationId === row.stationId),
     ).length;
 
     cards.push({
       id: 'ranking-changes',
-      title: 'Ranking cambios',
-      eyebrow: 'Movimiento de lideres',
+      title: t('compare.card.ranking.title'),
+      eyebrow: t('compare.card.ranking.eyebrow'),
       summary:
         latestLeader && previousLeader
           ? latestLeader.stationId === previousLeader.stationId
-            ? `${latestLeader.stationName} mantiene el liderato mensual por demanda media.`
-            : `El lider cambia de ${previousLeader.stationName} a ${latestLeader.stationName}.`
-          : 'No hay suficiente ranking mensual para medir cambios.',
+            ? t('compare.card.ranking.summaryKeep', { name: latestLeader.stationName })
+            : t('compare.card.ranking.summaryChange', {
+                previous: previousLeader.stationName,
+                latest: latestLeader.stationName,
+              })
+          : t('compare.card.ranking.summaryNone'),
       metricA: latestLeader
-        ? `${formatMonthLabel(context.latestMonthPayload.selectedMonth ?? context.latestMonth ?? '')}: ${latestLeader.stationName} · ${formatDecimal(latestLeader.avgDemand)} ${activityIndexUnits.total}`
-        : 'Sin lider mensual reciente',
+        ? t('compare.card.ranking.metricLeader', {
+            month: formatMonthLabel(
+              context.latestMonthPayload.selectedMonth ?? context.latestMonth ?? '',
+              locale,
+            ),
+            name: latestLeader.stationName,
+            value: formatDecimal(latestLeader.avgDemand, 1, locale),
+            unit: units.total,
+          })
+        : t('compare.card.ranking.noLeaderRecent'),
       metricB: previousLeader
-        ? `${formatMonthLabel(context.previousMonthPayload.selectedMonth ?? context.previousMonth ?? '')}: ${previousLeader.stationName} · ${formatDecimal(previousLeader.avgDemand)} ${activityIndexUnits.total}`
-        : 'Sin lider mensual previo',
-      delta: `${overlap}/5 estaciones coinciden entre ambos top 5`,
-      href: context.latestMonthPayload.selectedMonth
-        ? appRoutes.reportMonth(context.latestMonthPayload.selectedMonth)
-        : appRoutes.reports(),
-      note: 'La comparativa usa el top de estaciones por demanda media entre meses consecutivos.',
+        ? t('compare.card.ranking.metricLeader', {
+            month: formatMonthLabel(
+              context.previousMonthPayload.selectedMonth ?? context.previousMonth ?? '',
+              locale,
+            ),
+            name: previousLeader.stationName,
+            value: formatDecimal(previousLeader.avgDemand, 1, locale),
+            unit: units.total,
+          })
+        : t('compare.card.ranking.noLeaderPrevious'),
+      delta: t('compare.card.ranking.delta', { overlap }),
+      href: localizeGrowthPublicPath(
+        context.latestMonthPayload.selectedMonth
+          ? appRoutes.reportMonth(context.latestMonthPayload.selectedMonth)
+          : appRoutes.reports(),
+        locale,
+      ),
+      note: t('compare.card.ranking.note'),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'ranking-changes',
-        'Ranking cambios',
-        'Movimiento de lideres',
-        appRoutes.reports()
-      )
+        t('compare.card.ranking.title'),
+        t('compare.card.ranking.eyebrow'),
+        appRoutes.reports(),
+        undefined,
+        locale,
+      ),
     );
   }
 
   if (context.recentPayload) {
     cards.push({
       id: 'demand-changes',
-      title: 'Demanda cambios',
-      eyebrow: 'Pulso reciente',
-      summary:
-        'Cambio de demanda comparando la última ventana de siete días frente a la anterior.',
-      metricA: `Últimos 7 días: ${formatInteger(context.recentPayload.metrics.demandLast7Days)} ${activityIndexUnits.total}`,
-      metricB: `7 días previos: ${formatInteger(context.recentPayload.metrics.demandPrevious7Days)} ${activityIndexUnits.total}`,
-      delta: `Cambio de demanda ${formatRatioDelta(context.recentPayload.metrics.demandDeltaRatio, NO_COMPARISON_LABEL)}`,
-      href: appRoutes.dashboardConclusions(),
-      note: `Última cobertura útil ${context.recentPayload.sourceLastDay ?? 'sin fecha'}.`,
+      title: t('compare.card.demand.title'),
+      eyebrow: t('compare.card.demand.eyebrow'),
+      summary: t('compare.card.demand.summary'),
+      metricA: t('compare.card.demand.metricLast', {
+        value: formatInteger(context.recentPayload.metrics.demandLast7Days, locale),
+        unit: units.total,
+      }),
+      metricB: t('compare.card.demand.metricPrevious', {
+        value: formatInteger(context.recentPayload.metrics.demandPrevious7Days, locale),
+        unit: units.total,
+      }),
+      delta: t('compare.card.demand.delta', {
+        delta: formatRatioDelta(context.recentPayload.metrics.demandDeltaRatio, noComparison),
+      }),
+      href: localizeGrowthPublicPath(appRoutes.dashboardConclusions(), locale),
+      note: t('compare.card.demand.note', {
+        date: context.recentPayload.sourceLastDay ?? t('compare.common.noDate'),
+      }),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'demand-changes',
-        'Demanda cambios',
-        'Pulso reciente',
-        appRoutes.dashboardConclusions()
-      )
+        t('compare.card.demand.title'),
+        t('compare.card.demand.eyebrow'),
+        appRoutes.dashboardConclusions(),
+        undefined,
+        locale,
+      ),
     );
   }
 
@@ -952,23 +1274,36 @@ function buildChangeCards(context: DerivedComparisonContext): ComparisonCard[] {
 
     cards.push({
       id: 'balance-changes',
-      title: 'Balance cambios',
-      eyebrow: 'Equilibrio del sistema',
-      summary: 'Evolución del índice de equilibrio comparando la última semana con la anterior.',
-      metricA: `Últimos 7 días: ${formatDecimal(last7Balance ?? 0, 2)} índice medio`,
-      metricB: `Semana previa: ${formatDecimal(previous7Balance ?? 0, 2)} índice medio`,
-      delta: `Cambio de balance ${formatRatioDelta(balanceDelta, NO_COMPARISON_LABEL)}`,
-      href: appRoutes.dashboardView('data'),
-      note: `Series con ${formatInteger(last7.reduce((sum, row) => sum + Number(row.sampleCount), 0))} muestras recientes.`,
+      title: t('compare.card.balance.title'),
+      eyebrow: t('compare.card.balance.eyebrow'),
+      summary: t('compare.card.balance.summary'),
+      metricA: t('compare.card.balance.metricLast', {
+        value: formatDecimal(last7Balance ?? 0, 2, locale),
+      }),
+      metricB: t('compare.card.balance.metricPrevious', {
+        value: formatDecimal(previous7Balance ?? 0, 2, locale),
+      }),
+      delta: t('compare.card.balance.delta', {
+        delta: formatRatioDelta(balanceDelta, noComparison),
+      }),
+      href: localizeGrowthPublicPath(appRoutes.dashboardView('data'), locale),
+      note: t('compare.card.balance.note', {
+        count: formatInteger(
+          last7.reduce((sum, row) => sum + Number(row.sampleCount), 0),
+          locale,
+        ),
+      }),
     });
   } else {
     cards.push(
       buildUnavailableCard(
         'balance-changes',
-        'Balance cambios',
-        'Equilibrio del sistema',
-        appRoutes.dashboardView('data')
-      )
+        t('compare.card.balance.title'),
+        t('compare.card.balance.eyebrow'),
+        appRoutes.dashboardView('data'),
+        undefined,
+        locale,
+      ),
     );
   }
 
@@ -977,19 +1312,28 @@ function buildChangeCards(context: DerivedComparisonContext): ComparisonCard[] {
 
 const CITY_AVERAGE_ID = 'city-average';
 
-const BAND_DEFINITIONS: Array<{
+function getBandDefinitions(locale: Locale): Array<{
   id: ComparisonBandId;
   label: string;
   rangeLabel: string;
   hours: readonly number[];
-}> = [
-  { id: 'dawn', label: 'Madrugada', rangeLabel: '00–03 h', hours: [0, 1, 2, 3] },
-  { id: 'early-morning', label: 'Primera mañana', rangeLabel: '04–07 h', hours: [4, 5, 6, 7] },
-  { id: 'morning', label: 'Mañana', rangeLabel: '08–11 h', hours: [8, 9, 10, 11] },
-  { id: 'midday', label: 'Mediodía', rangeLabel: '12–15 h', hours: [12, 13, 14, 15] },
-  { id: 'afternoon', label: 'Tarde', rangeLabel: '16–19 h', hours: [16, 17, 18, 19] },
-  { id: 'night', label: 'Noche', rangeLabel: '20–23 h', hours: [20, 21, 22, 23] },
-];
+}> {
+  const t = createCompareTranslator(locale);
+  const hoursById: Record<ComparisonBandId, readonly number[]> = {
+    dawn: [0, 1, 2, 3],
+    'early-morning': [4, 5, 6, 7],
+    morning: [8, 9, 10, 11],
+    midday: [12, 13, 14, 15],
+    afternoon: [16, 17, 18, 19],
+    night: [20, 21, 22, 23],
+  };
+  return (Object.keys(hoursById) as ComparisonBandId[]).map((id) => ({
+    id,
+    label: t(`compare.band.${id}.label` as const),
+    rangeLabel: t(`compare.band.${id}.range` as const),
+    hours: hoursById[id],
+  }));
+}
 
 type BandAggregate = {
   avgBikes: number;
@@ -1069,9 +1413,10 @@ function resolveBandStatus(input: {
  */
 function buildBands(
   stationRowSets: StationHourlyProfileInput[][],
-  totalCapacity: number
+  totalCapacity: number,
+  locale: Locale = DEFAULT_LOCALE,
 ): ComparisonBand[] {
-  return BAND_DEFINITIONS.map((definition) => {
+  return getBandDefinitions(locale).map((definition) => {
     let avgBikes = 0;
     let avgAnchors = 0;
     let emptyWeighted = 0;
@@ -1215,12 +1560,16 @@ function buildStationMetrics({
   turnoverScore,
   availabilityHours,
   bands,
+  locale,
 }: {
   station: StationComparisonSnapshot;
   turnoverScore: number | null;
   availabilityHours: number | null;
   bands: ComparisonBand[];
+  locale: Locale;
 }): ComparisonMetric[] {
+  const t = createCompareTranslator(locale);
+  const units = getActivityIndexUnits(locale);
   const capacity = Math.max(0, Number(station.capacity) || 0);
   const avgBikes = averageBandValue(bands, (band) => band.avgBikes);
   const avgAnchors = averageBandValue(bands, (band) => band.avgAnchors);
@@ -1230,113 +1579,167 @@ function buildStationMetrics({
   return [
     {
       key: 'bikes',
-      label: 'Bicis disponibles (media)',
-      value: avgBikes !== null ? `${formatDecimal(avgBikes)} bicis` : 'Sin datos',
-      hint: capacity > 0 ? `Capacidad ${formatInteger(capacity)} anclajes` : undefined,
+      label: t('compare.metric.bikesAvg.label'),
+      value:
+        avgBikes !== null
+          ? t('compare.metric.valueBikes', {
+              value: formatDecimal(avgBikes, 1, locale),
+            })
+          : t('compare.common.noData'),
+      hint:
+        capacity > 0
+          ? t('compare.metric.capacityHint', {
+              capacity: formatInteger(capacity, locale),
+            })
+          : undefined,
     },
     {
       key: 'anchors',
-      label: 'Huecos libres (media)',
-      value: avgAnchors !== null ? `${formatDecimal(avgAnchors)} huecos` : 'Sin datos',
+      label: t('compare.metric.anchorsAvg.label'),
+      value:
+        avgAnchors !== null
+          ? t('compare.metric.valueAnchors', {
+              value: formatDecimal(avgAnchors, 1, locale),
+            })
+          : t('compare.common.noData'),
     },
     {
       key: 'availability',
-      label: 'Horas sin servicio',
-      value: availabilityHours !== null ? `${formatDecimal(availabilityHours)} h` : 'Sin datos',
-      hint: 'Vacía o llena en el periodo',
+      label: t('compare.metric.availability.label'),
+      value:
+        availabilityHours !== null
+          ? `${formatDecimal(availabilityHours, 1, locale)} h`
+          : t('compare.common.noData'),
+      hint: t('compare.metric.availability.hint'),
     },
     {
       key: 'tension',
-      label: 'Tensión por anclaje',
-      value: tension !== null ? `${formatDecimal(tension, 2)} ${activityIndexUnits.total} por anclaje` : 'Sin datos',
-      hint: rotation !== null ? `${formatDecimal(rotation)} ${activityIndexUnits.total}` : undefined,
+      label: t('compare.metric.tension.label'),
+      value:
+        tension !== null
+          ? t('compare.metric.tension.value', {
+              value: formatDecimal(tension, 2, locale),
+              unit: units.total,
+            })
+          : t('compare.common.noData'),
+      hint:
+        rotation !== null
+          ? `${formatDecimal(rotation, 1, locale)} ${units.total}`
+          : undefined,
     },
   ];
 }
 
-function buildDistrictMetrics(district: DistrictSeoRow): ComparisonMetric[] {
+function buildDistrictMetrics(
+  district: DistrictSeoRow,
+  locale: Locale,
+): ComparisonMetric[] {
+  const t = createCompareTranslator(locale);
+  const units = getActivityIndexUnits(locale);
   return [
     {
       key: 'bikes',
-      label: 'Bicis disponibles ahora',
-      value: `${formatInteger(district.bikesAvailable)} bicis`,
-      hint: `${formatInteger(district.stationCount)} estaciones`,
+      label: t('compare.metric.bikesNow.label'),
+      value: t('compare.metric.valueBikes', {
+        value: formatInteger(district.bikesAvailable, locale),
+      }),
+      hint: t('compare.metric.stationsHint', {
+        count: formatInteger(district.stationCount, locale),
+      }),
     },
     {
       key: 'anchors',
-      label: 'Huecos libres ahora',
-      value: `${formatInteger(district.anchorsFree)} huecos`,
+      label: t('compare.metric.anchorsNow.label'),
+      value: t('compare.metric.valueAnchors', {
+        value: formatInteger(district.anchorsFree, locale),
+      }),
     },
     {
       key: 'availability',
-      label: 'Riesgo medio de disponibilidad',
-      value: `${formatDecimal(district.avgAvailabilityRisk)} h`,
-      hint: 'Media de horas sin servicio por estación',
+      label: t('compare.metric.availabilityRisk.label'),
+      value: `${formatDecimal(district.avgAvailabilityRisk, 1, locale)} h`,
+      hint: t('compare.metric.availabilityRisk.hint'),
     },
     {
       key: 'tension',
-      label: 'Giro medio por estación',
-      value: `${formatDecimal(district.avgTurnover)} ${activityIndexUnits.total}`,
+      label: t('compare.metric.avgTurnover.label'),
+      value: `${formatDecimal(district.avgTurnover, 1, locale)} ${units.total}`,
     },
   ];
 }
 
 function buildCityAverageOption(context: DerivedComparisonContext): InteractiveComparisonOption {
+  const locale = context.locale;
+  const t = createCompareTranslator(locale);
+  const units = getActivityIndexUnits(locale);
   const stationRowSets = context.stations.map(
-    (station) => context.hourlyByStation.get(station.id) ?? []
+    (station) => context.hourlyByStation.get(station.id) ?? [],
   );
   const totalCapacity = context.stations.reduce(
     (sum, station) => sum + (Number(station.capacity) || 0),
-    0
+    0,
   );
   const totalBikes = context.stations.reduce(
     (sum, station) => sum + (Number(station.bikesAvailable) || 0),
-    0
+    0,
   );
   const totalAnchors = context.stations.reduce(
     (sum, station) => sum + (Number(station.anchorsFree) || 0),
-    0
+    0,
   );
-  const bands = buildBands(stationRowSets, totalCapacity);
+  const bands = buildBands(stationRowSets, totalCapacity, locale);
   const avgTurnover = averageOrNull(context.districtRows.map((district) => district.avgTurnover));
   const avgRisk = averageOrNull(
-    context.districtRows.map((district) => district.avgAvailabilityRisk)
+    context.districtRows.map((district) => district.avgAvailabilityRisk),
   );
 
   return {
     id: CITY_AVERAGE_ID,
     kind: 'city-average',
-    label: `Media de ${context.cityName}`,
-    href: appRoutes.districtLanding(),
-    primaryLabel: 'Giro medio',
+    label: t('compare.option.cityAverageLabel', { city: context.cityName }),
+    href: localizeGrowthPublicPath(appRoutes.districtLanding(), locale),
+    primaryLabel: t('compare.option.primaryTurnover'),
     primaryValue: avgTurnover,
-    primaryDisplay: `${formatDecimal(avgTurnover ?? 0)} ${activityIndexUnits.total}`,
-    secondaryLabel: 'Estaciones',
-    secondaryDisplay: `${formatInteger(context.stations.length)} estaciones`,
-    tertiaryLabel: 'Bicis disponibles',
-    tertiaryDisplay: `${formatInteger(totalBikes)} bicis`,
-    note: `Referencia agregada de toda la red de ${context.cityName}`,
+    primaryDisplay: `${formatDecimal(avgTurnover ?? 0, 1, locale)} ${units.total}`,
+    secondaryLabel: t('compare.option.secondaryStations'),
+    secondaryDisplay: t('compare.option.stationsValue', {
+      count: formatInteger(context.stations.length, locale),
+    }),
+    tertiaryLabel: t('compare.option.tertiaryBikes'),
+    tertiaryDisplay: t('compare.option.bikesValue', {
+      count: formatInteger(totalBikes, locale),
+    }),
+    note: t('compare.option.noteCityAverage', { city: context.cityName }),
     metrics: [
       {
         key: 'bikes',
-        label: 'Bicis disponibles ahora',
-        value: `${formatInteger(totalBikes)} bicis`,
-        hint: `${formatInteger(context.stations.length)} estaciones`,
+        label: t('compare.metric.bikesNow.label'),
+        value: t('compare.metric.valueBikes', {
+          value: formatInteger(totalBikes, locale),
+        }),
+        hint: t('compare.metric.stationsHint', {
+          count: formatInteger(context.stations.length, locale),
+        }),
       },
       {
         key: 'anchors',
-        label: 'Huecos libres ahora',
-        value: `${formatInteger(totalAnchors)} huecos`,
+        label: t('compare.metric.anchorsNow.label'),
+        value: t('compare.metric.valueAnchors', {
+          value: formatInteger(totalAnchors, locale),
+        }),
       },
       {
         key: 'availability',
-        label: 'Riesgo medio de disponibilidad',
-        value: avgRisk !== null ? `${formatDecimal(avgRisk)} h` : 'Sin datos',
+        label: t('compare.metric.availabilityRisk.label'),
+        value:
+          avgRisk !== null
+            ? `${formatDecimal(avgRisk, 1, locale)} h`
+            : t('compare.common.noData'),
       },
       {
         key: 'tension',
-        label: 'Giro medio por estación',
-        value: `${formatDecimal(avgTurnover ?? 0)} ${activityIndexUnits.total}`,
+        label: t('compare.metric.avgTurnover.label'),
+        value: `${formatDecimal(avgTurnover ?? 0, 1, locale)} ${units.total}`,
       },
     ],
     bands,
@@ -1436,12 +1839,15 @@ function buildPeriodOption(
   label: string,
   rows: ScopeDailyAggregate[],
   notePrefix: string,
-  href: string
+  href: string,
+  locale: Locale,
 ): InteractiveComparisonOption | null {
   if (rows.length === 0) {
     return null;
   }
 
+  const t = createCompareTranslator(locale);
+  const units = getActivityIndexUnits(locale);
   const withSamples = rows.filter((row) => row.sampleCount > 0);
   const demandAverage = averageOrNull(withSamples.map((row) => row.demandScore));
   const occupancyAverage = averageOrNull(withSamples.map((row) => row.occupancy));
@@ -1454,14 +1860,16 @@ function buildPeriodOption(
   return {
     id,
     label,
-    href,
-    primaryLabel: 'Demanda media',
+    href: localizeGrowthPublicPath(href, locale),
+    primaryLabel: t('compare.option.primaryDemandAverage'),
     primaryValue: demandAverage,
-    primaryDisplay: `${formatDecimal(demandAverage ?? 0)} ${activityIndexUnits.perDay}`,
-    secondaryLabel: 'Ocupación media',
-    secondaryDisplay: formatPercent(occupancyAverage),
-    tertiaryLabel: 'Cobertura',
-    tertiaryDisplay: `${formatInteger(totalSamples)} muestras`,
+    primaryDisplay: `${formatDecimal(demandAverage ?? 0, 1, locale)} ${units.perDay}`,
+    secondaryLabel: t('compare.option.secondaryOccupancy'),
+    secondaryDisplay: formatPercent(occupancyAverage, locale),
+    tertiaryLabel: t('compare.option.secondaryCoverage'),
+    tertiaryDisplay: t('compare.option.samplesValue', {
+      count: formatInteger(totalSamples, locale),
+    }),
     note: `${notePrefix}: ${rangeLabel}`,
   };
 }
@@ -1473,6 +1881,8 @@ function buildPeriodOption(
  */
 function buildPeriodScopes(context: DerivedComparisonContext): InteractiveComparisonScope[] {
   const scopes: InteractiveComparisonScope[] = [];
+  const locale = context.locale;
+  const t = createCompareTranslator(locale);
 
   const addScope = (id: string, label: string, stationIds: Set<string> | null) => {
     const daily = aggregateScopeDaily(context, stationIds);
@@ -1491,30 +1901,61 @@ function buildPeriodScopes(context: DerivedComparisonContext): InteractiveCompar
 
     const href = id === 'city' ? appRoutes.dashboardConclusions() : appRoutes.districtDetail(id);
     const options = [
-      buildPeriodOption('today', 'Hoy', single(latest), 'Día más reciente con datos', href),
+      buildPeriodOption(
+        'today',
+        t('compare.period.today'),
+        single(latest),
+        t('compare.period.noteLatestDay'),
+        href,
+        locale,
+      ),
       buildPeriodOption(
         'same-weekday-last-week',
-        'Mismo día de la semana anterior',
+        t('compare.period.sameWeekdayLastWeek'),
         single(shiftDay(latest, -7)),
-        'Misma jornada, hace una semana',
-        href
+        t('compare.period.noteSameWeek'),
+        href,
+        locale,
       ),
-      buildPeriodOption('yesterday', 'Ayer', single(shiftDay(latest, -1)), 'Jornada anterior', href),
-      buildPeriodOption('last-7d', 'Últimos 7 días', range(shiftDay(latest, -6), latest), 'Ventana reciente', href),
+      buildPeriodOption(
+        'yesterday',
+        t('compare.period.yesterday'),
+        single(shiftDay(latest, -1)),
+        t('compare.period.notePreviousDay'),
+        href,
+        locale,
+      ),
+      buildPeriodOption(
+        'last-7d',
+        t('compare.period.last7d'),
+        range(shiftDay(latest, -6), latest),
+        t('compare.period.noteRecentWindow'),
+        href,
+        locale,
+      ),
       buildPeriodOption(
         'previous-7d',
-        '7 días previos',
+        t('compare.period.previous7d'),
         range(shiftDay(latest, -13), shiftDay(latest, -7)),
-        'Ventana previa',
-        href
+        t('compare.period.notePreviousWindow'),
+        href,
+        locale,
       ),
-      buildPeriodOption('last-30d', 'Últimos 30 días', range(shiftDay(latest, -29), latest), 'Ventana reciente', href),
+      buildPeriodOption(
+        'last-30d',
+        t('compare.period.last30d'),
+        range(shiftDay(latest, -29), latest),
+        t('compare.period.noteRecentWindow'),
+        href,
+        locale,
+      ),
       buildPeriodOption(
         'previous-30d',
-        '30 días previos',
+        t('compare.period.previous30d'),
         range(shiftDay(latest, -59), shiftDay(latest, -30)),
-        'Ventana previa',
-        href
+        t('compare.period.notePreviousWindow'),
+        href,
+        locale,
       ),
     ].filter((option): option is InteractiveComparisonOption => Boolean(option));
 
@@ -1534,7 +1975,7 @@ function buildPeriodScopes(context: DerivedComparisonContext): InteractiveCompar
     });
   };
 
-  addScope('city', 'Toda la red', null);
+  addScope('city', t('compare.period.scopeAllNetwork'), null);
 
   for (const district of context.districtRows) {
     const stations = context.stationsByDistrict.get(district.slug) ?? [];
@@ -1549,9 +1990,11 @@ function buildPeriodScopes(context: DerivedComparisonContext): InteractiveCompar
 
 function buildComparisonPresets(
   context: DerivedComparisonContext,
-  dimensions: InteractiveComparisonDimension[]
+  dimensions: InteractiveComparisonDimension[],
 ): ComparisonPreset[] {
   const presets: ComparisonPreset[] = [];
+  const locale = context.locale;
+  const t = createCompareTranslator(locale);
   const stationsDimension = dimensions.find((dimension) => dimension.id === 'stations');
   const districtsDimension = dimensions.find((dimension) => dimension.id === 'districts');
   const periodsDimension = dimensions.find((dimension) => dimension.id === 'periods');
@@ -1564,8 +2007,8 @@ function buildComparisonPresets(
       presets.push({
         id: 'nearest-alternative',
         emoji: '🔄',
-        label: 'Estación A vs. su alternativa más cercana',
-        description: 'Disponibilidad y fiabilidad frente a la estación más próxima.',
+        label: t('compare.preset.nearest.label'),
+        description: t('compare.preset.nearest.description'),
         dimensionId: 'stations',
         leftId: topStationId,
         rightId: nearestId,
@@ -1578,8 +2021,8 @@ function buildComparisonPresets(
     presets.push({
       id: 'district-vs-city',
       emoji: '🏙️',
-      label: `Un barrio vs. media de ${context.cityName}`,
-      description: 'Contextualiza un distrito frente al conjunto de la red.',
+      label: t('compare.preset.districtVsCity.label', { city: context.cityName }),
+      description: t('compare.preset.districtVsCity.description'),
       dimensionId: 'districts',
       leftId: context.topDistrict?.slug ?? null,
       rightId: CITY_AVERAGE_ID,
@@ -1591,8 +2034,8 @@ function buildComparisonPresets(
     presets.push({
       id: 'today-vs-last-week',
       emoji: '📅',
-      label: 'Hoy vs. mismo día de la semana anterior',
-      description: 'Comprueba si la saturación de hoy es un hecho aislado o un patrón semanal.',
+      label: t('compare.preset.todayVsLastWeek.label'),
+      description: t('compare.preset.todayVsLastWeek.description'),
       dimensionId: 'periods',
       leftId: scope?.defaultLeftId ?? 'today',
       rightId: scope?.defaultRightId ?? 'same-weekday-last-week',
@@ -1603,8 +2046,8 @@ function buildComparisonPresets(
     presets.push({
       id: 'saved-stations',
       emoji: '⭐',
-      label: 'Estaciones guardadas en este dispositivo',
-      description: 'Vuelve a tus comparaciones frecuentes guardadas con la estrella.',
+      label: t('compare.preset.saved.label'),
+      description: t('compare.preset.saved.description'),
       dimensionId: 'stations',
       leftId: null,
       rightId: null,
@@ -1616,15 +2059,18 @@ function buildComparisonPresets(
 }
 
 function buildPeriodOptions(
-  sortedRecentDemand: DailyDemandInput[]
+  sortedRecentDemand: DailyDemandInput[],
+  locale: Locale,
 ): InteractiveComparisonOption[] {
   const options: InteractiveComparisonOption[] = [];
+  const t = createCompareTranslator(locale);
+  const units = getActivityIndexUnits(locale);
 
   const appendPeriodOption = (
     id: string,
     label: string,
     rows: DailyDemandInput[],
-    notePrefix: string
+    notePrefix: string,
   ) => {
     if (rows.length === 0) {
       return;
@@ -1641,75 +2087,93 @@ function buildPeriodOptions(
     options.push({
       id,
       label,
-      href: appRoutes.dashboardConclusions(),
-      primaryLabel: 'Demanda media',
+      href: localizeGrowthPublicPath(appRoutes.dashboardConclusions(), locale),
+      primaryLabel: t('compare.option.primaryDemandAverage'),
       primaryValue: demandAverage,
-      primaryDisplay: `${formatDecimal(demandAverage ?? 0)} ${activityIndexUnits.perDay}`,
-      secondaryLabel: 'Ocupación media',
-      secondaryDisplay: formatPercent(occupancyAverage),
-      tertiaryLabel: 'Cobertura',
-      tertiaryDisplay: `${formatInteger(totalSamples)} muestras`,
+      primaryDisplay: `${formatDecimal(demandAverage ?? 0, 1, locale)} ${units.perDay}`,
+      secondaryLabel: t('compare.option.secondaryOccupancy'),
+      secondaryDisplay: formatPercent(occupancyAverage, locale),
+      tertiaryLabel: t('compare.option.secondaryCoverage'),
+      tertiaryDisplay: t('compare.option.samplesValue', {
+        count: formatInteger(totalSamples, locale),
+      }),
       note: `${notePrefix}: ${rangeLabel}`,
     });
   };
 
-  appendPeriodOption('last-7d', 'Últimos 7 días', sortedRecentDemand.slice(-7), 'Ventana reciente');
+  appendPeriodOption(
+    'last-7d',
+    t('compare.period.last7d'),
+    sortedRecentDemand.slice(-7),
+    t('compare.period.noteRecentWindow'),
+  );
   appendPeriodOption(
     'previous-7d',
-    '7 días previos',
+    t('compare.period.previous7d'),
     sortedRecentDemand.slice(-14, -7),
-    'Ventana previa'
+    t('compare.period.notePreviousWindow'),
   );
   appendPeriodOption(
     'last-30d',
-    'Últimos 30 días',
+    t('compare.period.last30d'),
     sortedRecentDemand.slice(-30),
-    'Ventana reciente'
+    t('compare.period.noteRecentWindow'),
   );
   appendPeriodOption(
     'previous-30d',
-    '30 días previos',
+    t('compare.period.previous30d'),
     sortedRecentDemand.slice(-60, -30),
-    'Ventana previa'
+    t('compare.period.notePreviousWindow'),
   );
 
   return options;
 }
 
 function buildInteractiveComparisonData(
-  context: DerivedComparisonContext
+  context: DerivedComparisonContext,
 ): InteractiveComparisonData {
-  const periodOptions = buildPeriodOptions(context.sortedRecentDemand);
+  const locale = context.locale;
+  const t = createCompareTranslator(locale);
+  const units = getActivityIndexUnits(locale);
+  const textLocale = locale === 'en' ? 'en' : 'es';
+  const periodOptions = buildPeriodOptions(context.sortedRecentDemand, locale);
   const periodScopes = buildPeriodScopes(context);
 
   const dimensions = [
     buildInteractiveDimension({
       id: 'stations',
-      label: 'Estaciones',
-      description:
-        'Compara dos estaciones concretas por giro, fiabilidad y disponibilidad franja a franja.',
+      label: t('compare.dimension.stations.label'),
+      description: t('compare.dimension.stations.description'),
       primary: true,
       options: [...context.stations]
-        .sort((left, right) => left.name.localeCompare(right.name, 'es'))
+        .sort((left, right) => left.name.localeCompare(right.name, textLocale))
         .map((station) => {
           const turnoverScore = context.turnoverMap.get(station.id) ?? null;
           const availabilityHours = context.availabilityMap.get(station.id) ?? null;
           const hourly = context.hourlyByStation.get(station.id) ?? [];
-          const bands = buildBands([hourly], Number(station.capacity) || 0);
+          const bands = buildBands([hourly], Number(station.capacity) || 0, locale);
 
           return {
             id: station.id,
             label: `${station.name} (${station.id})`,
-            href: appRoutes.dashboardStation(station.id),
-            primaryLabel: 'Giro',
+            href: localizeGrowthPublicPath(appRoutes.dashboardStation(station.id), locale),
+            primaryLabel: t('compare.option.primaryTurnoverShort'),
             primaryValue: turnoverScore,
-            primaryDisplay: `${formatDecimal(turnoverScore ?? 0)} ${activityIndexUnits.total}`,
-            secondaryLabel: 'Snapshot',
-            secondaryDisplay: `${station.bikesAvailable}/${station.capacity} bicis`,
-            tertiaryLabel: 'Horas sin servicio',
-            tertiaryDisplay: `${formatDecimal(availabilityHours ?? 0)} h`,
-            note: `Última muestra ${formatRecordedAtSummary(station.recordedAt)}`,
-            metrics: buildStationMetrics({ station, turnoverScore, availabilityHours, bands }),
+            primaryDisplay: `${formatDecimal(turnoverScore ?? 0, 1, locale)} ${units.total}`,
+            secondaryLabel: t('compare.option.secondarySnapshot'),
+            secondaryDisplay: `${station.bikesAvailable}/${station.capacity} ${locale === 'en' ? 'bikes' : 'bicis'}`,
+            tertiaryLabel: t('compare.option.tertiaryOfflineHours'),
+            tertiaryDisplay: `${formatDecimal(availabilityHours ?? 0, 1, locale)} h`,
+            note: t('compare.option.noteLastSample', {
+              date: formatRecordedAtSummary(station.recordedAt, locale),
+            }),
+            metrics: buildStationMetrics({
+              station,
+              turnoverScore,
+              availabilityHours,
+              bands,
+              locale,
+            }),
             bands,
             reliabilityScore: computeReliability([hourly]),
             lat: station.lat,
@@ -1722,33 +2186,38 @@ function buildInteractiveComparisonData(
     }),
     buildInteractiveDimension({
       id: 'districts',
-      label: 'Barrios',
-      description:
-        'Enfrenta dos barrios (o un barrio con la media de la ciudad) con estaciones, disponibilidad y giro medio.',
+      label: t('compare.dimension.districts.label'),
+      description: t('compare.dimension.districts.description'),
       primary: true,
       options: [
         ...(context.districtRows.length > 1 ? [buildCityAverageOption(context)] : []),
         ...[...context.districtRows]
-          .sort((left, right) => left.name.localeCompare(right.name, 'es'))
+          .sort((left, right) => left.name.localeCompare(right.name, textLocale))
           .map((district) => {
             const stationRowSets = (context.stationsByDistrict.get(district.slug) ?? []).map(
-              (station) => context.hourlyByStation.get(station.id) ?? []
+              (station) => context.hourlyByStation.get(station.id) ?? [],
             );
-            const bands = buildBands(stationRowSets, Number(district.capacity) || 0);
+            const bands = buildBands(stationRowSets, Number(district.capacity) || 0, locale);
 
             return {
               id: district.slug,
               label: district.name,
-              href: appRoutes.districtDetail(district.slug),
-              primaryLabel: 'Giro medio',
+              href: localizeGrowthPublicPath(appRoutes.districtDetail(district.slug), locale),
+              primaryLabel: t('compare.option.primaryTurnover'),
               primaryValue: district.avgTurnover,
-              primaryDisplay: `${formatDecimal(district.avgTurnover)} ${activityIndexUnits.total}`,
-              secondaryLabel: 'Estaciones',
-              secondaryDisplay: `${formatInteger(district.stationCount)} estaciones`,
-              tertiaryLabel: 'Bicis disponibles',
-              tertiaryDisplay: `${formatInteger(district.bikesAvailable)} bicis`,
-              note: `Riesgo medio ${formatDecimal(district.avgAvailabilityRisk)} h sin servicio`,
-              metrics: buildDistrictMetrics(district),
+              primaryDisplay: `${formatDecimal(district.avgTurnover, 1, locale)} ${units.total}`,
+              secondaryLabel: t('compare.option.secondaryStations'),
+              secondaryDisplay: t('compare.option.stationsValue', {
+                count: formatInteger(district.stationCount, locale),
+              }),
+              tertiaryLabel: t('compare.option.tertiaryBikes'),
+              tertiaryDisplay: t('compare.option.bikesValue', {
+                count: formatInteger(district.bikesAvailable, locale),
+              }),
+              note: t('compare.option.noteDistrictRisk', {
+                value: formatDecimal(district.avgAvailabilityRisk, 1, locale),
+              }),
+              metrics: buildDistrictMetrics(district, locale),
               bands,
               reliabilityScore: computeReliability(stationRowSets),
               kind: 'entity' as const,
@@ -1760,77 +2229,81 @@ function buildInteractiveComparisonData(
     }),
     buildInteractiveDimension({
       id: 'months',
-      label: 'Meses',
-      description:
-        'Permite elegir dos meses concretos del histórico publicado y comparar demanda, ocupación y red activa.',
+      label: t('compare.dimension.months.label'),
+      description: t('compare.dimension.months.description'),
       options: [...context.monthlySeries]
-        .sort((left, right) => right.monthKey.localeCompare(left.monthKey, 'es'))
+        .sort((left, right) => right.monthKey.localeCompare(left.monthKey, textLocale))
         .map((row) => ({
           id: row.monthKey,
-          label: formatMonthLabel(row.monthKey),
-          href: appRoutes.reportMonth(row.monthKey),
-          primaryLabel: 'Demanda mensual',
+          label: formatMonthLabel(row.monthKey, locale),
+          href: localizeGrowthPublicPath(appRoutes.reportMonth(row.monthKey), locale),
+          primaryLabel: t('compare.option.primaryMonthlyDemand'),
           primaryValue: Number(row.demandScore),
-          primaryDisplay: `${formatInteger(Number(row.demandScore))} ${activityIndexUnits.total}`,
-          secondaryLabel: 'Ocupación media',
-          secondaryDisplay: formatPercent(Number(row.avgOccupancy)),
-          tertiaryLabel: 'Estaciones activas',
-          tertiaryDisplay: `${formatInteger(Number(row.activeStations))} estaciones`,
-          note: `${formatInteger(Number(row.sampleCount))} muestras agregadas`,
+          primaryDisplay: `${formatInteger(Number(row.demandScore), locale)} ${units.total}`,
+          secondaryLabel: t('compare.option.secondaryOccupancy'),
+          secondaryDisplay: formatPercent(Number(row.avgOccupancy), locale),
+          tertiaryLabel: t('compare.option.tertiaryActiveStations'),
+          tertiaryDisplay: t('compare.option.stationsValue', {
+            count: formatInteger(Number(row.activeStations), locale),
+          }),
+          note: t('compare.option.noteAggregatedSamples', {
+            count: formatInteger(Number(row.sampleCount), locale),
+          }),
         })),
       defaultLeftId: context.latestMonthlyRow?.monthKey ?? null,
       defaultRightId: context.previousMonthlyRow?.monthKey ?? null,
     }),
     buildInteractiveDimension({
       id: 'years',
-      label: 'Años',
-      description:
-        'Compara dos años completos agregando los meses disponibles para cada periodo.',
+      label: t('compare.dimension.years.label'),
+      description: t('compare.dimension.years.description'),
       options: [...context.yearlyRows]
-        .sort((left, right) => right.year.localeCompare(left.year, 'es'))
+        .sort((left, right) => right.year.localeCompare(left.year, textLocale))
         .map((row) => ({
           id: row.year,
           label: row.year,
-          href: appRoutes.reports(),
-          primaryLabel: 'Demanda anual',
+          href: localizeGrowthPublicPath(appRoutes.reports(), locale),
+          primaryLabel: t('compare.option.primaryYearlyDemand'),
           primaryValue: row.demandScore,
-          primaryDisplay: `${formatInteger(row.demandScore)} ${activityIndexUnits.total}`,
-          secondaryLabel: 'Ocupación media',
-          secondaryDisplay: formatPercent(averageOrNull(row.occupancyValues)),
-          tertiaryLabel: 'Estaciones activas medias',
-          tertiaryDisplay: `${formatDecimal(averageOrNull(row.activeStations) ?? 0)} estaciones`,
-          note: `${row.activeStations.length} meses con datos`,
+          primaryDisplay: `${formatInteger(row.demandScore, locale)} ${units.total}`,
+          secondaryLabel: t('compare.option.secondaryOccupancy'),
+          secondaryDisplay: formatPercent(averageOrNull(row.occupancyValues), locale),
+          tertiaryLabel: t('compare.option.tertiaryAvgActiveStations'),
+          tertiaryDisplay: `${formatDecimal(averageOrNull(row.activeStations) ?? 0, 1, locale)} ${locale === 'en' ? 'stations' : 'estaciones'}`,
+          note: t('compare.option.noteMonthsWithData', { count: row.activeStations.length }),
         })),
       defaultLeftId: context.latestYear?.year ?? null,
       defaultRightId: context.previousYear?.year ?? null,
     }),
     buildInteractiveDimension({
       id: 'hours',
-      label: 'Horas',
-      description:
-        'Selecciona dos horas del día para comparar ritmo medio, ocupación y muestras acumuladas.',
+      label: t('compare.dimension.hours.label'),
+      description: t('compare.dimension.hours.description'),
       options: [...context.hourlyProfile]
         .sort((left, right) => Number(left.hour) - Number(right.hour))
         .map((row) => ({
           id: String(row.hour),
           label: `${row.hour}:00`,
-          href: appRoutes.dashboardView('research'),
-          primaryLabel: 'Bicis disponibles',
+          href: localizeGrowthPublicPath(appRoutes.dashboardView('research'), locale),
+          primaryLabel: t('compare.option.primaryBikes'),
           primaryValue: Number(row.avgBikesAvailable),
-          primaryDisplay: `${formatDecimal(Number(row.avgBikesAvailable))} bicis`,
-          secondaryLabel: 'Ocupación media',
-          secondaryDisplay: formatPercent(Number(row.avgOccupancy)),
-          tertiaryLabel: 'Muestras',
-          tertiaryDisplay: `${formatInteger(Number(row.sampleCount))} muestras`,
+          primaryDisplay: t('compare.metric.valueBikes', {
+            value: formatDecimal(Number(row.avgBikesAvailable), 1, locale),
+          }),
+          secondaryLabel: t('compare.option.secondaryOccupancy'),
+          secondaryDisplay: formatPercent(Number(row.avgOccupancy), locale),
+          tertiaryLabel: t('compare.option.tertiarySamples'),
+          tertiaryDisplay: t('compare.option.samplesValue', {
+            count: formatInteger(Number(row.sampleCount), locale),
+          }),
         })),
       defaultLeftId: context.peakHour ? String(context.peakHour.hour) : null,
       defaultRightId: context.quietHour ? String(context.quietHour.hour) : null,
     }),
     buildInteractiveDimension({
       id: 'periods',
-      label: 'Periodos',
-      description:
-        'Compara dos periodos del mismo ámbito: hoy, el mismo día de la semana anterior o ventanas móviles.',
+      label: t('compare.dimension.periods.label'),
+      description: t('compare.dimension.periods.description'),
       primary: true,
       options: periodScopes[0]?.options ?? periodOptions,
       defaultLeftId:
@@ -1853,35 +2326,35 @@ function buildInteractiveComparisonData(
 }
 
 export function buildComparisonHubViewModel(
-  input: ComparisonHubViewModelInput
+  input: ComparisonHubViewModelInput,
+  locale?: Locale,
 ): {
   interactive: InteractiveComparisonData;
   sections: ComparisonSection[];
 } {
-  const context = deriveComparisonContext(input);
+  const resolvedLocale = locale ?? input.locale ?? DEFAULT_LOCALE;
+  const context = deriveComparisonContext({ ...input, locale: resolvedLocale });
+  const t = createCompareTranslator(resolvedLocale);
 
   return {
     interactive: buildInteractiveComparisonData(context),
     sections: [
       {
         id: 'current',
-        title: 'Comparativas operativas',
-        description:
-          'Lecturas directas para comparar estaciones, barrios, franjas horarias y comportamiento laboral frente al fin de semana.',
+        title: t('compare.section.current.title'),
+        description: t('compare.section.current.description'),
         cards: buildCurrentCards(context),
       },
       {
         id: 'historical',
-        title: 'Comparativas históricas',
-        description:
-          'Cortes temporales para comparar meses, años, periodos y grandes cambios en la red o en la demanda.',
+        title: t('compare.section.historical.title'),
+        description: t('compare.section.historical.description'),
         cards: buildHistoricalCards(context),
       },
       {
         id: 'changes',
-        title: 'Cambios detectados',
-        description:
-          'Deltas recientes de rankings, demanda y balance para entender si el sistema mejora, empeora o gira de lideres.',
+        title: t('compare.section.changes.title'),
+        description: t('compare.section.changes.description'),
         cards: buildChangeCards(context),
       },
     ],

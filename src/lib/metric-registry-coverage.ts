@@ -5,12 +5,11 @@ import { DEFAULT_INSIGHT_QUALITY } from '@/lib/insights/config';
 /**
  * Estados de cobertura para las superficies nuevas y el registro de métricas.
  *
- * Complementan a `DataState` (`loading`, `empty`, `no_coverage`, `partial`,
- * `stale`, `error`, `ok`) sin cambiar su contrato: `resolveLegacyDataState` y
- * `mapDataStateToCoverageState` traducen la semántica existente a los estados
- * visibles en español (`completo`, `parcial`, `insuficiente`, `provisional`,
- * `sin datos`). Una ausencia de muestras nunca se interpreta como actividad
- * cero.
+ * Complementan a `DataState` (`loading`, `empty`, `no_coverage`, `insufficient`,
+ * `partial`, `provisional`, `stale`, `error`, `ok`): `mapDataStateToCoverageState`
+ * y `mapCoverageStateToDataState` traducen entre ambos la semántica visible en
+ * español (`completo`, `parcial`, `insuficiente`, `provisional`, `sin datos`).
+ * Una ausencia de muestras nunca se interpreta como actividad cero.
  */
 export type CoverageState =
   | 'complete'
@@ -236,7 +235,8 @@ export function getCoverageStateLegend(locale: Locale = DEFAULT_LOCALE) {
  * resuelven un `DataState`:
  * - `ok` -> `complete`
  * - `partial` -> `partial`
- * - `stale` / `loading` -> `provisional`
+ * - `insufficient` -> `insufficient`
+ * - `provisional` / `stale` / `loading` -> `provisional`
  * - `empty` / `no_coverage` / `error` -> `no_data`
  */
 export function mapDataStateToCoverageState(state: DataState): CoverageState {
@@ -245,6 +245,9 @@ export function mapDataStateToCoverageState(state: DataState): CoverageState {
       return 'complete';
     case 'partial':
       return 'partial';
+    case 'insufficient':
+      return 'insufficient';
+    case 'provisional':
     case 'stale':
     case 'loading':
       return 'provisional';
@@ -254,6 +257,41 @@ export function mapDataStateToCoverageState(state: DataState): CoverageState {
     default:
       return 'no_data';
   }
+}
+
+/**
+ * Equivalencia inversa para consumidores que reciben un `CoverageState` y
+ * quieren pintarlo con `DataStateNotice`. `no_data` se traduce a `no_coverage`;
+ * cuando se conserva la evaluación completa, `coverageEvaluationToDataState`
+ * respeta la distinción original entre `empty` y `no_coverage`.
+ */
+export function mapCoverageStateToDataState(state: CoverageState): DataState {
+  switch (state) {
+    case 'complete':
+      return 'ok';
+    case 'partial':
+      return 'partial';
+    case 'insufficient':
+      return 'insufficient';
+    case 'provisional':
+      return 'provisional';
+    case 'no_data':
+    default:
+      return 'no_coverage';
+  }
+}
+
+/** Traduce una evaluación de cobertura completa a un `DataState` visible. */
+export function coverageEvaluationToDataState(
+  evaluation: CoverageEvaluation
+): DataState {
+  if (evaluation.state === 'no_data') {
+    if (evaluation.legacyState === 'error') return 'error';
+    if (evaluation.legacyState === 'loading') return 'loading';
+    if (evaluation.legacyState === 'empty') return 'empty';
+    return 'no_coverage';
+  }
+  return mapCoverageStateToDataState(evaluation.state);
 }
 
 function observedIntervalMinutes(cadence?: CoverageCadence): number | null {
@@ -441,10 +479,14 @@ export function evaluateCoverage(
     if (coveredDays <= 0) reasons.push('no_covered_days');
     if (sampleCount <= 0) reasons.push('no_samples');
     if (reasons.length === 0) reasons.push('insufficient_coverage');
-  } else if (insufficientReasons.length > 0) {
+  } else if (insufficientReasons.length > 0 || legacyState === 'insufficient') {
     state = 'insufficient';
-    reasons.push(...insufficientReasons);
-  } else if (stale || legacyState === 'stale') {
+    if (insufficientReasons.length > 0) {
+      reasons.push(...insufficientReasons);
+    } else {
+      reasons.push('insufficient_coverage');
+    }
+  } else if (stale || legacyState === 'stale' || legacyState === 'provisional') {
     state = 'provisional';
     reasons.push('stale_data');
   } else if (input.isClosed === false) {

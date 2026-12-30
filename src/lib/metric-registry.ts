@@ -1,12 +1,15 @@
 import { ANALYTICS_WINDOWS } from '@/analytics/types';
+import type { DataState } from '@/lib/data-state';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { DEFAULT_INSIGHT_QUALITY } from '@/lib/insights/config';
 import {
   DEFAULT_COVERAGE_THRESHOLDS,
+  coverageEvaluationToDataState,
   evaluateCoverage,
   formatCoverageThresholds,
   resolveCoverageThresholds,
   type CoverageCadence,
+  type CoverageEvaluation,
   type CoverageInput,
   type CoverageOptions,
   type CoverageThresholds,
@@ -825,6 +828,25 @@ export function getMetricCoverageThresholds(
     throw new Error(`Unknown metric: ${id}`);
   }
   return resolveCoverageThresholds(metric.coverage.thresholds, cadence);
+}
+
+/**
+ * Evalúa cobertura con los umbrales de la métrica y devuelve tanto el estado
+ * de cobertura como su `DataState` equivalente (`ok`, `partial`, `insufficient`,
+ * `provisional`, `empty`, `no_coverage`, `error` o `loading`).
+ */
+export function evaluateMetricDataState(
+  id: MetricId,
+  input: CoverageInput,
+  options: Omit<CoverageOptions, 'thresholds'> & {
+    thresholds?: Partial<CoverageThresholds>;
+  } = {}
+): { state: DataState; evaluation: CoverageEvaluation } {
+  const evaluation = evaluateMetricCoverage(id, input, options);
+  return {
+    state: coverageEvaluationToDataState(evaluation),
+    evaluation,
+  };
 }
 
 export type { CoverageInput, CoverageOptions };

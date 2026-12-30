@@ -88,7 +88,7 @@ describe('reports archive and month route heads', () => {
     });
     expect(en.meta).toContainEqual({
       property: 'og:image',
-      content: `${siteUrl}/api/og/growth?kind=report&key=2026-03`,
+      content: `${siteUrl}/api/og/growth?kind=report&key=2026-03&locale=en`,
     });
     expect(en.meta).toContainEqual({
       property: 'article:published_time',

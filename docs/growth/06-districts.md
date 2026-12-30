@@ -39,22 +39,25 @@ tres bloques calculados con los mismos agregados cacheados que la comparativa:
   los barrios con dato en el mismo periodo, la diferencia y el tamaño de muestra. Las
   series sin cobertura o con rankings incompletos se muestran como «Sin datos»; nunca se
   rellenan con cero.
-- **Evolución mensual:** actividad media por estación-día y ocupación media por mes desde
-  la demanda diaria agregada de los últimos 90 días. Cada mes incluye su cobertura
+- **Evolución mensual:** actividad media por estación-día y ocupación media por mes con
+  una ventana de hasta 12 meses (`DailyStationStat`, consulta agregada única y caché
+  Redis versionada por rollups; fallback a la serie de 90 días con estado partial).
+  Cada mes incluye su cobertura
   (estaciones observadas, días y ratio) y la mediana de ciudad de los barrios con
   cobertura suficiente. El mes en curso se marca como provisional. Solo se muestra la
   evolución completa si hay al menos dos meses con evidencia suficiente (ratio de
   estación-día ≥ 50 %); si no, se explican los motivos y la cobertura observada.
 - **Fiabilidad experimental 0–100:** se calcula únicamente cuando hay evidencia
   suficiente y se publica con fórmula, periodo y cobertura:
-  - `puntuación = 100 × (0,35 × bicis + 0,25 × huecos + 0,25 × hora punta + 0,15 × episodios)`
+  - `puntuación = 100 × (0,35 × bicis + 0,25 × huecos + 0,25 × hora punta + 0,075 × episodiosEmpty + 0,075 × episodiosFull)`
   - `bicis`: proporción ponderada de horas-estación sin quedarse vacía (`1 − emptyShare`).
   - `huecos`: proporción ponderada de horas-estación sin quedarse llena (`1 − fullShare`).
   - `hora punta`: proporción de horas-estación con servicio en las franjas punta.
-  - `episodios`: `1 − duración media (min) / 120`, acotado entre 0 y 1; la duración media
-    de cada estación combina sus medias de episodio vacío y lleno y se pondera por número
-    de episodios. Si no hay episodios registrados y la fuente está disponible, la
-    componente vale 1; si la fuente falla, la puntuación no se publica.
+  - `episodiosEmpty`/`episodiosFull`: cada tipo se calcula como
+    `1 − (0,7 × media + 0,3 × máxima) / 120` (minutos), acotado 0–1 y ponderado por
+    número de episodios. Fuente: `StationCriticalEpisode` agrupado por `kind` en una
+    consulta cacheada; sin fuente no se publica puntuación.
+  - Metodología `district-reliability-v2`; sin valores 0 inventados si falta la fuente.
   - Evidencia mínima: al menos 60 % de las estaciones del barrio con perfil horario,
     24 muestras horarias por estación con perfil, muestras en hora punta y agregado de
     episodios críticos disponible.
@@ -74,12 +77,11 @@ tres bloques calculados con los mismos agregados cacheados que la comparativa:
 - El loader `getPublicDistrictPageData` sigue devolviendo 404 para barrios desconocidos y
   degrada a datos básicos si falla el cargador ampliado. Los enlaces compartibles a
   `/comparar/barrios/:a/:b` se conservan sin cambios.
-- Límites: la evolución mensual usa la ventana de 90 días del agregado diario reutilizado
-  (normalmente 3–4 meses, no una serie histórica larga) y no incluye el porcentaje de
-  problemas; la duración media de episodios aproxima la media de episodios vacíos y
-  llenos por estación porque el agregado no separa el conteo por tipo; la asignación de
-  estaciones depende del GeoJSON de distritos y excluye las que quedan fuera de sus
-  límites. La puntuación de fiabilidad no se publica con cobertura parcial.
+- Límites: la evolución mensual cubre como máximo 12 meses y exige 50 % de
+  estación-día por mes y al menos 2 meses suficientes; no incluye el porcentaje de
+  problemas mensual. La asignación de estaciones depende del GeoJSON de distritos y
+  excluye las que quedan fuera de sus límites; los episodios tienen ventana acotada a
+  90 días y la puntuación no se publica con cobertura parcial o sin fuente de episodios.
 - Componentes: `src/app/estadisticas/barrios/_components/DistrictInsightsSections.tsx`.
 - Pruebas específicas: `tests/district-reliability.test.ts`,
   `tests/district-reliability-server.test.ts` y
@@ -92,8 +94,8 @@ tres bloques calculados con los mismos agregados cacheados que la comparativa:
 - La indexación selectiva de comparativas requiere validar cobertura y contenido diferencial por pareja; hoy son `noindex`.
 - Estaciones con mejora/empeoramiento relevantes dentro de la ficha de barrio (hoy la
   comparativa enlaza al detalle y el motor de descubrimientos cubre el cambio de barrio).
-- Ampliar la evolución mensual a una serie histórica más larga y desglosar la duración de
-  episodios por tipo si se añade un agregado reutilizable; no requiere migración para la
-  ventana actual.
+- Ampliar la evolución mensual más allá de 12 meses o añadir porcentaje mensual de
+  problemas requeriría nuevos agregados; actualmente se cubre con `DailyStationStat` sin
+  migración.
 
 La indexación selectiva requiere validar cobertura y contenido diferencial por pareja.

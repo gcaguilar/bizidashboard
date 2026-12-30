@@ -8,7 +8,7 @@ const {
   fetchDistrictCollectionMock,
   fetchRankingsLiteMock,
   fetchStationsMock,
-  getCriticalEpisodesMock,
+  queryRawMock,
   withCacheMock,
 } = vi.hoisted(() => ({
   buildStationDistrictMapMock: vi.fn(),
@@ -17,12 +17,12 @@ const {
   fetchDistrictCollectionMock: vi.fn(),
   fetchRankingsLiteMock: vi.fn(),
   fetchStationsMock: vi.fn(),
-  getCriticalEpisodesMock: vi.fn(),
+  queryRawMock: vi.fn(),
   withCacheMock: vi.fn(),
 }));
 
-vi.mock('@/analytics/queries/rebalancing', () => ({
-  getCriticalEpisodes: getCriticalEpisodesMock,
+vi.mock('@/lib/db', () => ({
+  prisma: { $queryRaw: queryRawMock },
 }));
 
 vi.mock('@/lib/analytics-series', () => ({
@@ -77,11 +77,53 @@ const rows: DistrictSeoRow[] = [
   },
 ];
 
+function sqlOf(call: unknown[]): string {
+  const parts = call[0] as TemplateStringsArray;
+  return parts
+    .map((part, index) => {
+      const value = call[index + 1] as { sql?: string } | undefined;
+      return part + (value?.sql ?? String(value ?? ''));
+    })
+    .join('');
+}
+
+const episodeRows = [
+  {
+    stationId: 's1',
+    kind: 'empty',
+    episodeCount: 1,
+    avgDurationMinutes: 20,
+    maxDurationMinutes: 40,
+  },
+  {
+    stationId: 's1',
+    kind: 'full',
+    episodeCount: 1,
+    avgDurationMinutes: 10,
+    maxDurationMinutes: 20,
+  },
+];
+
+const monthlyRows = [
+  { stationId: 's1', monthKey: '2026-11', demandScore: 20, avgOccupancy: 0.3, sampleCount: 30, observedDays: 30 },
+  { stationId: 's2', monthKey: '2026-11', demandScore: 20, avgOccupancy: 0.3, sampleCount: 30, observedDays: 30 },
+  { stationId: 's3', monthKey: '2026-11', demandScore: 10, avgOccupancy: 0.3, sampleCount: 30, observedDays: 30 },
+  { stationId: 's1', monthKey: '2026-12', demandScore: 30, avgOccupancy: 0.4, sampleCount: 30, observedDays: 30 },
+  { stationId: 's2', monthKey: '2026-12', demandScore: 30, avgOccupancy: 0.4, sampleCount: 30, observedDays: 30 },
+  { stationId: 's3', monthKey: '2026-12', demandScore: 15, avgOccupancy: 0.4, sampleCount: 30, observedDays: 30 },
+];
+
 beforeEach(() => {
   vi.clearAllMocks();
-  withCacheMock.mockImplementation(async (_key: string, _ttl: number, fetcher: () => Promise<unknown>) =>
-    fetcher(),
+  withCacheMock.mockImplementation(
+    async (_key: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
   );
+  queryRawMock.mockImplementation(async (...args: unknown[]) => {
+    const sql = sqlOf(args);
+    if (sql.includes('"StationCriticalEpisode"')) return episodeRows;
+    if (sql.includes('"DailyStationStat"')) return monthlyRows;
+    return [];
+  });
   fetchStationsMock.mockResolvedValue({
     stations: [
       { id: 's1', name: 'Uno', lat: 41.65, lon: -0.88, capacity: 20, bikesAvailable: 5, anchorsFree: 10, recordedAt: '2026-12-30T10:00:00.000Z' },
@@ -127,16 +169,6 @@ beforeEach(() => {
     { stationId: 's2', day: '2026-12-01', demandScore: 20, avgOccupancy: 0.3, sampleCount: 2 },
     { stationId: 's3', day: '2026-12-01', demandScore: 12, avgOccupancy: 0.3, sampleCount: 2 },
   ]);
-  getCriticalEpisodesMock.mockResolvedValue({
-    s1: {
-      stationId: 's1',
-      avgEmptyEpisodeMinutes: 20,
-      avgFullEpisodeMinutes: 10,
-      maxEmptyEpisodeMinutes: 40,
-      maxFullEpisodeMinutes: 20,
-      episodeCount: 2,
-    },
-  });
 });
 
 describe('loadDistrictProfileAnalytics', () => {
@@ -155,6 +187,18 @@ describe('loadDistrictProfileAnalytics', () => {
     expect(profile.indicators.dailyActivityPerStation).toBeCloseTo(15);
     expect(profile.reliability.hasSufficientEvidence).toBe(true);
     expect(profile.reliability.score).not.toBeNull();
+    expect(profile.reliability.coverage.episodeAverageEmptyMinutes).toBeCloseTo(20);
+    expect(profile.reliability.coverage.episodeMaxEmptyMinutes).toBeCloseTo(40);
+    expect(profile.reliability.coverage.episodeAverageFullMinutes).toBeCloseTo(10);
+    expect(profile.reliability.coverage.episodeMaxFullMinutes).toBeCloseTo(20);
+    expect(profile.monthly.windowMonths).toBe(12);
+    expect(profile.monthly.source).toBe('monthly-station-stats');
+    expect(profile.monthly.status).toBe('ok');
+    expect(profile.monthly.fallbackUsed).toBe(false);
+    expect(profile.monthly.points.map((point) => point.monthKey)).toEqual([
+      '2026-11',
+      '2026-12',
+    ]);
     expect(profile.dataState).toBe('ok');
     expect(profile.generatedAt).toBe('2026-12-30T10:00:00.000Z');
     expect(profile.recordedAt).toBe('2026-12-30T10:00:00.000Z');
@@ -171,14 +215,31 @@ describe('loadDistrictProfileAnalytics', () => {
     expect(fetchCachedStationDailyDemandMock).toHaveBeenCalledTimes(1);
     expect(fetchCachedStationDailyDemandMock).toHaveBeenCalledWith(90);
     expect(fetchRankingsLiteMock).toHaveBeenCalledTimes(1);
-    expect(getCriticalEpisodesMock).toHaveBeenCalledTimes(1);
-    expect(getCriticalEpisodesMock).toHaveBeenCalledWith(30);
-    expect(withCacheMock).toHaveBeenCalledTimes(1);
-    expect(withCacheMock.mock.calls[0]?.[0]).toContain('district-reliability:critical-episodes');
+
+    // Una consulta agregada para episodios y otra para el histórico mensual.
+    expect(queryRawMock).toHaveBeenCalledTimes(2);
+    const sqlQueries = queryRawMock.mock.calls.map((call) => sqlOf(call));
+    const episodeSql = sqlQueries.find((sql) => sql.includes('"StationCriticalEpisode"')) ?? '';
+    const monthlySql = sqlQueries.find((sql) => sql.includes('"DailyStationStat"')) ?? '';
+    expect(episodeSql).toContain('GROUP BY "stationId", "kind"');
+    expect(episodeSql).not.toContain('"StationStatus"');
+    expect(monthlySql).toContain('GROUP BY "stationId", TO_CHAR("bucketDate", \'YYYY-MM\')');
+    expect(monthlySql).toContain("INTERVAL '1 month'");
+    expect(monthlySql).not.toContain('"StationStatus"');
+
+    expect(withCacheMock).toHaveBeenCalledTimes(2);
+    const cacheKeys = withCacheMock.mock.calls.map((call) => String(call[0]));
+    expect(cacheKeys.some((key) => key.includes('district-reliability:critical-episodes'))).toBe(true);
+    expect(cacheKeys.some((key) => key.includes('district-reliability:monthly-demand'))).toBe(true);
+    expect(cacheKeys.every((key) => key.includes('rollup=rollup-2026-12-30'))).toBe(true);
   });
 
   it('degrades to an insufficient reliability score when critical episodes are unavailable', async () => {
-    getCriticalEpisodesMock.mockRejectedValue(new Error('episodes unavailable'));
+    queryRawMock.mockImplementation(async (...args: unknown[]) => {
+      const sql = sqlOf(args);
+      if (sql.includes('"StationCriticalEpisode"')) throw new Error('episodes unavailable');
+      return monthlyRows;
+    });
     const { loadDistrictProfileAnalytics } = await import('@/lib/district-reliability-server');
     const profile = await loadDistrictProfileAnalytics({
       rows,
@@ -191,6 +252,29 @@ describe('loadDistrictProfileAnalytics', () => {
     expect(profile?.reliability.score).toBeNull();
     expect(profile?.reliability.reasons.join(' ')).toContain('episodios críticos');
     expect(profile?.indicators.hourlyStationCount).toBe(2);
+    expect(profile?.dataState).toBe('partial');
+  });
+
+  it('falls back honestly to the daily series when the monthly history query fails', async () => {
+    queryRawMock.mockImplementation(async (...args: unknown[]) => {
+      const sql = sqlOf(args);
+      if (sql.includes('"StationCriticalEpisode"')) return episodeRows;
+      throw new Error('monthly unavailable');
+    });
+    const { loadDistrictProfileAnalytics } = await import('@/lib/district-reliability-server');
+    const profile = await loadDistrictProfileAnalytics({
+      rows,
+      districtSlug: 'centro',
+      nowIso: '2026-12-30T10:00:00.000Z',
+    });
+
+    expect(profile).not.toBeNull();
+    expect(profile?.monthly.source).toBe('daily-demand');
+    expect(profile?.monthly.fallbackUsed).toBe(true);
+    expect(profile?.monthly.status).toBe('insufficient');
+    expect(profile?.monthly.reasons.join(' ')).toContain('histórico mensual');
+    expect(profile?.monthly.points.map((point) => point.monthKey)).toEqual(['2026-12']);
+    expect(profile?.dataState).toBe('partial');
   });
 
   it('marks the profile stale when the station snapshot is older than the freshness threshold', async () => {

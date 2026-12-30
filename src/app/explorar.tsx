@@ -18,60 +18,101 @@ import {
   resolveRouteKeyFromPathname,
   trackEvent,
 } from '@/lib/analytics';
+import { createExploreTranslator } from '@/lib/i18n/explore';
+import { localizeExploreSeoHead } from '@/lib/i18n/explore-routes';
+import { localizeGrowthPublicPath } from '@/lib/i18n/compare-routes';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { formatMonthLabel } from '@/lib/months';
+import { useLocale } from '@/lib/i18n/use-locale';
+
+function resolveRouteLocale(match: unknown): Locale {
+  return (
+    (match as { context?: { locale?: Locale } } | undefined)?.context?.locale ??
+    DEFAULT_LOCALE
+  );
+}
 
 export const Route = createFileRoute('/explorar')({
   ssr: 'data-only',
   validateSearch: z.object({
     q: z.string().trim().max(200).optional(),
   }),
-  head: () =>
-    buildSeoHead({
-      title: `Explorar datos de ${getSystemName()} ${getCityName()} - ${getBrandName()}`,
-      description:
-        `Hub de herramientas para analizar datos de ${getSystemName()} ${getCityName()}: mapas, alertas, comparativas, histórico y movilidad.`,
-      path: appRoutes.explore(),
-      robots: 'noindex, follow',
-    }),
-  loaderDeps: ({ search }) => ({ q: search.q }),
-  loader: ({ deps, context }) =>
+  head: ({ match }) => {
+    const locale = resolveRouteLocale(match);
+    const t = createExploreTranslator(locale);
+    const system = getSystemName();
+    const city = getCityName();
+    const brand = getBrandName();
+    return localizeExploreSeoHead(
+      buildSeoHead({
+        title: t('explore.seo.title', { system, city, brand }),
+        description: t('explore.seo.description', { system, city }),
+        path: appRoutes.explore(),
+        locale,
+        robots: 'noindex, follow',
+      }),
+      appRoutes.explore(),
+      locale,
+    );
+  },
+  loaderDeps: ({ search }: { search: { q?: string } }) => ({ q: search.q }),
+  loader: ({
+    deps,
+    context,
+  }: {
+    deps: { q?: string };
+    context?: { locale?: Locale };
+  }) =>
     getExploreLoaderData({
       data: {
         q: deps.q,
-        locale: (context as { locale?: 'es' | 'en' } | undefined)?.locale ?? 'es',
+        locale: context?.locale ?? DEFAULT_LOCALE,
       },
     }),
   errorComponent: ExploreErrorPage,
   component: ExplorePage,
 });
 
-function ExploreErrorPage({ error }: { error: unknown }) {
+export function ExploreErrorPage({ error }: { error: unknown }) {
+  const locale = useLocale();
+  const t = createExploreTranslator(locale);
+  const localize = (path: string) => localizeGrowthPublicPath(path, locale);
   return (
     <PageShell>
       <RouteErrorReporter error={error} area="route.explore" />
       <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Hub no disponible</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+          {t('explore.error.eyebrow')}
+        </p>
         <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          No se pudo cargar Explorar
+          {t('explore.error.title')}
         </h1>
         <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          Intenta recargar en unos minutos o revisa el estado de datos del sistema.
+          {t('explore.error.body')}
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <TrackedLink href={appRoutes.status()} className="ui-primary-button">Ver estado</TrackedLink>
-          <TrackedLink href={appRoutes.statsHub()} className="ui-inline-action">Ir a estadísticas</TrackedLink>
+          <TrackedLink href={localize(appRoutes.status())} className="ui-primary-button">
+            {t('explore.error.status')}
+          </TrackedLink>
+          <TrackedLink href={localize(appRoutes.statsHub())} className="ui-inline-action">
+            {t('explore.error.stats')}
+          </TrackedLink>
         </div>
       </header>
     </PageShell>
   );
 }
 
-function ExploreSearchResults({
+export function ExploreSearchResults({
   searchQuery,
   searchResults,
+  locale = DEFAULT_LOCALE,
 }: {
   searchQuery: string;
   searchResults: GlobalSearchResponse;
+  locale?: Locale;
 }) {
+  const t = createExploreTranslator(locale);
   const pathname = useLocation().pathname;
   const routeKey = resolveRouteKeyFromPathname(pathname);
   const surface = pathname?.startsWith('/dashboard') ? ('dashboard' as const) : ('public' as const);
@@ -103,11 +144,11 @@ function ExploreSearchResults({
   return (
     <section className="ui-section-card">
       <h2 className="text-xl font-black text-[var(--foreground)]">
-        Resultados para &ldquo;{searchQuery}&rdquo;
+        {t('explore.search.resultsTitle', { query: searchQuery })}
       </h2>
       {!hasMatches && (
         <p className="mt-2 text-sm text-[var(--muted)]">
-          No hay resultados para esta búsqueda. Prueba con el nombre de una estación, un barrio, un destino, un acontecimiento o una herramienta.
+          {t('explore.search.noResults')}
         </p>
       )}
       {searchResults.groups
@@ -119,7 +160,7 @@ function ExploreSearchResults({
               {group.results.map((result) => (
                 <TrackedLink
                   key={result.id}
-                  href={result.href}
+                  href={localizeGrowthPublicPath(result.href, locale)}
                   trackingEvent={buildSearchResultSelectEvent({
                     surface: 'public',
                     routeKey: 'explore',
@@ -144,8 +185,49 @@ function ExploreSearchResults({
   );
 }
 
-function ExplorePage() {
-  const { sections, breadcrumbs, latestMonth, searchQuery, searchResults } = Route.useLoaderData();
+type ExploreSectionItem = {
+  id: string;
+  title: string;
+  eyebrow: string;
+  description: string;
+  href: string;
+  destinationLabel: string;
+};
+
+type ExploreSection = {
+  id: string;
+  title: string;
+  description: string;
+  items: ExploreSectionItem[];
+};
+
+export function ExplorePageContent({
+  sections,
+  breadcrumbs,
+  latestMonth,
+  searchQuery,
+  searchResults,
+  locale,
+}: {
+  sections: ExploreSection[];
+  breadcrumbs: Array<{ label: string; href: string | null }>;
+  latestMonth: string | null;
+  searchQuery: string;
+  searchResults: GlobalSearchResponse | null;
+  locale: Locale;
+}) {
+  const t = createExploreTranslator(locale);
+  const system = getSystemName();
+  const city = getCityName();
+  const latestMonthLabel = latestMonth
+    ? locale === DEFAULT_LOCALE
+      ? latestMonth
+      : formatMonthLabel(latestMonth, locale)
+    : '';
+  const latestMonthText = latestMonth
+    ? t('explore.hero.latestMonth', { month: latestMonthLabel })
+    : '';
+  const localize = (path: string) => localizeGrowthPublicPath(path, locale);
 
   return (
     <PageShell>
@@ -153,16 +235,24 @@ function ExplorePage() {
       <SiteBreadcrumbs items={breadcrumbs} />
 
       <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Hub de herramientas</p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">Explorar datos de {getSystemName()} {getCityName()}</h1>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+          {t('explore.hero.eyebrow')}
+        </p>
+        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
+          {t('explore.hero.title', { system, city })}
+        </h1>
         <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          Elige cómo quieres entender {getSystemName()}: mapa, alertas, comparativas, histórico o movimiento entre zonas.
-          {latestMonth ? ` Último informe mensual disponible: ${latestMonth}.` : ''}
+          {t('explore.hero.intro', { system })}
+          {latestMonthText}
         </p>
       </header>
 
       {searchQuery && searchResults && (
-        <ExploreSearchResults searchQuery={searchQuery} searchResults={searchResults} />
+        <ExploreSearchResults
+          searchQuery={searchQuery}
+          searchResults={searchResults}
+          locale={locale}
+        />
       )}
 
       {sections.map((section) => (
@@ -173,7 +263,7 @@ function ExplorePage() {
             {section.items.map((item) => (
               <TrackedLink
                 key={item.id}
-                href={item.href}
+                href={localize(item.href)}
                 navigationEvent={{
                   source: 'explore_hub',
                   destination: item.id,
@@ -195,5 +285,32 @@ function ExplorePage() {
         </section>
       ))}
     </PageShell>
+  );
+}
+
+type ExploreLoaderData = {
+  locale: Locale;
+  searchQuery: string;
+  searchResults: GlobalSearchResponse | null;
+  latestMonth: string | null;
+  sections: ExploreSection[];
+  totalTools: number;
+  breadcrumbs: Array<{ label: string; href: string | null }>;
+};
+
+export function ExplorePage() {
+  const { sections, breadcrumbs, latestMonth, searchQuery, searchResults } =
+    Route.useLoaderData() as ExploreLoaderData;
+  const locale = useLocale();
+
+  return (
+    <ExplorePageContent
+      sections={sections}
+      breadcrumbs={breadcrumbs}
+      latestMonth={latestMonth}
+      searchQuery={searchQuery}
+      searchResults={searchResults}
+      locale={locale}
+    />
   );
 }

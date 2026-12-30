@@ -3,6 +3,10 @@ import { TrackedLink } from '@/app/_components/TrackedLink';
 import { buildObservatoryEvent } from '@/lib/analytics';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { createReportTranslator, localizeCoverageLabel } from '@/lib/i18n/reports';
+import {
+  evaluateCoverage,
+  type CoverageEvaluation,
+} from '@/lib/metric-registry-coverage';
 import { formatMonthLabel } from '@/lib/months';
 import type { MonthlyReport } from '@/lib/monthly-report';
 import { appRoutes } from '@/lib/routes';
@@ -10,6 +14,7 @@ import { appRoutes } from '@/lib/routes';
 type ReportSummaryProps = {
   report: MonthlyReport;
   locale?: Locale;
+  coverageState?: Pick<CoverageEvaluation, 'state' | 'label' | 'description'>;
 };
 
 const TONE_CLASSES: Record<MonthlyReport['balance']['tone'], string> = {
@@ -19,10 +24,26 @@ const TONE_CLASSES: Record<MonthlyReport['balance']['tone'], string> = {
   unknown: 'border-[var(--border)] bg-[var(--secondary)]',
 };
 
-export function ReportSummary({ report, locale = DEFAULT_LOCALE }: ReportSummaryProps) {
+export function ReportSummary({
+  report,
+  locale = DEFAULT_LOCALE,
+  coverageState,
+}: ReportSummaryProps) {
   const t = createReportTranslator(locale);
   const monthLabel = formatMonthLabel(report.monthKey, locale);
-  const { balance, comparison, coverage } = report;
+  const { balance, comparison, coverage, headline } = report;
+  const resolvedCoverageState =
+    coverageState ??
+    evaluateCoverage(
+      {
+        coveredDays: coverage.coveredDays,
+        expectedDays: coverage.expectedDays,
+        sampleCount: headline.sampleCount,
+        activeStations: headline.activeStations,
+        isClosed: coverage.isClosed,
+      },
+      { locale },
+    );
   const coverageNote =
     coverage.expectedDays > 0
       ? t('report.summary.coverage', {
@@ -53,6 +74,24 @@ export function ReportSummary({ report, locale = DEFAULT_LOCALE }: ReportSummary
           ? t('report.summary.comparison', { period: comparison.periodLabel })
           : ''}
       </p>
+
+      {resolvedCoverageState.state === 'insufficient' ||
+      resolvedCoverageState.state === 'provisional' ? (
+        <div
+          role="status"
+          className="mt-4 rounded-lg border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-4 py-3"
+        >
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+            {t('report.coverageState.title')}
+          </p>
+          <p className="mt-1 text-sm font-semibold text-[var(--foreground)]">
+            {resolvedCoverageState.label}
+          </p>
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            {resolvedCoverageState.description}
+          </p>
+        </div>
+      ) : null}
 
       {locale === DEFAULT_LOCALE ? (
         <MetricEvidence

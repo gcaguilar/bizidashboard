@@ -252,6 +252,17 @@ export const reportMessages = defineArea({
     'report.export.section.hallazgos': 'Hallazgos',
     'report.export.section.recomendaciones': 'Recomendaciones',
 
+    'report.coverageState.title': 'Estado de cobertura',
+    'report.fallback.untranslatedSummary': 'Resumen original no traducido al inglés.',
+    'report.fallback.untranslatedHighlightTitle': 'Hallazgo sin traducir',
+    'report.fallback.untranslatedHighlightDetail': 'Hallazgo original no traducido al inglés.',
+    'report.fallback.untranslatedRecommendation': 'Recomendación original no traducida al inglés.',
+    'report.fallback.untranslatedConclusion': 'Conclusión original no traducida al inglés.',
+    'report.fallback.untranslatedSeasonality': 'Nota de estacionalidad original no traducida al inglés.',
+    'report.fallback.untranslatedNote': 'Nota original no traducida al inglés.',
+    'report.fallback.untranslatedComparisonReason':
+      'Nota de comparación original no traducida al inglés.',
+
     'report.demandFlow.title': 'Flujo diario de demanda',
     'report.demandFlow.intro':
       'Índice de actividad por día para comparar intensidad, no viajes cerrados exactos.',
@@ -654,6 +665,21 @@ export const reportMessages = defineArea({
     'report.export.section.hallazgos': 'Findings',
     'report.export.section.recomendaciones': 'Recommendations',
 
+    'report.coverageState.title': 'Coverage status',
+    'report.fallback.untranslatedSummary': 'Original summary not translated into English.',
+    'report.fallback.untranslatedHighlightTitle': 'Untranslated finding',
+    'report.fallback.untranslatedHighlightDetail':
+      'Original finding not translated into English.',
+    'report.fallback.untranslatedRecommendation':
+      'Original recommendation not translated into English.',
+    'report.fallback.untranslatedConclusion':
+      'Original conclusion not translated into English.',
+    'report.fallback.untranslatedSeasonality':
+      'Original seasonality note not translated into English.',
+    'report.fallback.untranslatedNote': 'Original note not translated into English.',
+    'report.fallback.untranslatedComparisonReason':
+      'Original comparison note not translated into English.',
+
     'report.demandFlow.title': 'Daily demand flow',
     'report.demandFlow.intro':
       'Activity index per day to compare intensity, not exact closed trips.',
@@ -1012,7 +1038,12 @@ export function localizeComparisonReason(reason: string, locale: Locale): string
     return reason;
   }
   const key = COMPARISON_REASON_KEYS[reason];
-  return key ? translateReport(locale, key) : reason;
+  if (key) {
+    return translateReport(locale, key);
+  }
+  return reason.trim().length > 0
+    ? translateReport(locale, 'report.fallback.untranslatedComparisonReason')
+    : reason;
 }
 
 export function localizeServiceCauseKind(kind: string, locale: Locale): string {
@@ -1240,9 +1271,14 @@ function localizeSummary(
     });
   }
 
-  // Unknown stored narrative (for example a hand-written legacy snapshot) is
-  // returned verbatim: translating it with guessed figures would be dishonest.
-  return summary;
+  // Unknown stored narrative (for example a hand-written legacy snapshot)
+  // must not leak Spanish into English pages nor invent a translation or
+  // figures. The original snapshot stays untouched; the English view shows a
+  // neutral notice instead.
+  if (!summary.trim()) {
+    return summary;
+  }
+  return t('report.fallback.untranslatedSummary');
 }
 
 function localizeHighlight(
@@ -1251,14 +1287,20 @@ function localizeHighlight(
   locale: Locale,
   t: ReportTranslator,
 ): MonthlyReport['highlights'][number] {
+  const fallback = (title?: string) => ({
+    title: title ?? t('report.fallback.untranslatedHighlightTitle'),
+    detail: t('report.fallback.untranslatedHighlightDetail'),
+  });
+
   if (item.title === 'Demanda del mes' || item.title === 'Demanda semanal') {
+    const translatedTitle =
+      item.title === 'Demanda del mes'
+        ? t('report.highlight.demandMonth.title')
+        : t('report.highlight.demandWeek.title');
     const match = /^(\d+) puntos (.+?) \((.+?) (vs (?:mes previo|semana previa))\)\.$/u.exec(item.detail);
     if (match) {
       return {
-        title:
-          item.title === 'Demanda del mes'
-            ? t('report.highlight.demandMonth.title')
-            : t('report.highlight.demandWeek.title'),
+        title: translatedTitle,
         detail: t('report.highlight.demand.detail', {
           points: match[1] ?? '',
           scope: localizeSummaryScope(match[2] ?? '', report.monthKey, locale, t),
@@ -1267,16 +1309,18 @@ function localizeHighlight(
         }),
       };
     }
+    return fallback(translatedTitle);
   }
 
   if (item.title === 'Ocupación media del mes' || item.title === 'Ocupación media') {
+    const translatedTitle =
+      item.title === 'Ocupación media del mes'
+        ? t('report.highlight.occupancyMonth.title')
+        : t('report.highlight.occupancy.title');
     const match = /^(\d+)% (.+?) \((.+?)\)\.$/u.exec(item.detail);
     if (match) {
       return {
-        title:
-          item.title === 'Ocupación media del mes'
-            ? t('report.highlight.occupancyMonth.title')
-            : t('report.highlight.occupancy.title'),
+        title: translatedTitle,
         detail: t('report.highlight.occupancy.detail', {
           percent: match[1] ?? '',
           scope: localizeSummaryScope(match[2] ?? '', report.monthKey, locale, t),
@@ -1284,6 +1328,7 @@ function localizeHighlight(
         }),
       };
     }
+    return fallback(translatedTitle);
   }
 
   if (item.title === 'Cobertura histórica') {
@@ -1297,6 +1342,7 @@ function localizeHighlight(
         }),
       };
     }
+    return fallback(t('report.highlight.coverage.title'));
   }
 
   if (item.title === 'Estación con mayor presion' || item.title === 'Estación con mayor presión') {
@@ -1310,6 +1356,7 @@ function localizeHighlight(
         }),
       };
     }
+    return fallback(t('report.highlight.topStation.title'));
   }
 
   if (item.title === 'Patrón semanal') {
@@ -1337,10 +1384,11 @@ function localizeHighlight(
         }),
       };
     }
+    return fallback(t('report.highlight.weekPattern.title'));
   }
 
-  // Unknown stored highlight: keep the original text rather than inventing figures.
-  return item;
+  // Unknown stored highlight: never leak the Spanish text or invent figures.
+  return fallback();
 }
 
 function localizeRecommendation(recommendation: string, t: ReportTranslator): string {
@@ -1411,7 +1459,10 @@ function localizeRecommendation(recommendation: string, t: ReportTranslator): st
     return t('report.recommendation.weekend');
   }
 
-  return recommendation;
+  if (!recommendation.trim()) {
+    return recommendation;
+  }
+  return t('report.fallback.untranslatedRecommendation');
 }
 
 function localizePracticalConclusion(
@@ -1475,7 +1526,10 @@ function localizePracticalConclusion(
     });
   }
 
-  return conclusion;
+  if (!conclusion.trim()) {
+    return conclusion;
+  }
+  return t('report.fallback.untranslatedConclusion');
 }
 
 function localizeSeasonalityLabel(
@@ -1519,15 +1573,22 @@ function localizeSeasonalityLabel(
     return t('report.seasonality.empty');
   }
 
-  // Unknown stored label (e.g. a custom legacy snapshot): keep it.
-  return seasonality.label;
+  // Unknown stored label (e.g. a custom legacy snapshot): English view gets a
+  // neutral notice; the original snapshot remains untouched.
+  if (!seasonality.label.trim()) {
+    return seasonality.label;
+  }
+  return t('report.fallback.untranslatedSeasonality');
 }
 
 function localizeRedistributionNote(note: string, t: ReportTranslator): string {
   if (note === reportMessages.es['report.redistribution.note']) {
     return t('report.redistribution.note');
   }
-  return note;
+  if (!note.trim()) {
+    return note;
+  }
+  return t('report.fallback.untranslatedNote');
 }
 
 export function buildLocalizedReportBalance(
@@ -1582,11 +1643,30 @@ export function buildLocalizedReportBalance(
   };
 }
 
+const LOCALIZED_REPORT_LOCALE = Symbol('localizedReportLocale');
+type MarkedMonthlyReport = MonthlyReport & { [LOCALIZED_REPORT_LOCALE]?: Locale };
+
+function markLocalizedReport(report: MonthlyReport, locale: Locale): MonthlyReport {
+  Object.defineProperty(report, LOCALIZED_REPORT_LOCALE, {
+    value: locale,
+    enumerable: false,
+    configurable: true,
+  });
+  return report;
+}
+
+function isReportLocalizedTo(report: MonthlyReport, locale: Locale): boolean {
+  return (report as MarkedMonthlyReport)[LOCALIZED_REPORT_LOCALE] === locale;
+}
+
 export function localizeMonthlyReport(
   report: MonthlyReport,
   locale: Locale = DEFAULT_LOCALE,
 ): MonthlyReport {
   if (locale === DEFAULT_LOCALE) {
+    return report;
+  }
+  if (isReportLocalizedTo(report, locale)) {
     return report;
   }
 
@@ -1599,31 +1679,59 @@ export function localizeMonthlyReport(
   };
 
   const balance = buildLocalizedReportBalance(
-    { comparison, previousMonthKey: report.comparison.previousMonthKey },
+    { comparison: report.comparison, previousMonthKey: report.comparison.previousMonthKey },
     locale,
   );
 
-  return {
-    ...report,
-    comparison,
-    balance,
-    summary: localizeSummary(report, locale, t),
-    highlights: report.highlights.map((item) => localizeHighlight(item, report, locale, t)),
-    recommendations: report.recommendations.map((item) =>
-      localizeRecommendation(item, t),
-    ),
-    monthlyConclusions: report.monthlyConclusions.map((item) =>
-      localizePracticalConclusion(item, locale, t),
-    ),
-    seasonality: {
-      ...report.seasonality,
-      label: localizeSeasonalityLabel(report, locale, t),
+  return markLocalizedReport(
+    {
+      ...report,
+      comparison,
+      balance,
+      summary: localizeSummary(report, locale, t),
+      highlights: report.highlights.map((item) => localizeHighlight(item, report, locale, t)),
+      recommendations: report.recommendations.map((item) =>
+        localizeRecommendation(item, t),
+      ),
+      monthlyConclusions: report.monthlyConclusions.map((item) =>
+        localizePracticalConclusion(item, locale, t),
+      ),
+      seasonality: {
+        ...report.seasonality,
+        label: localizeSeasonalityLabel(report, locale, t),
+      },
+      redistribution: {
+        ...report.redistribution,
+        note: localizeRedistributionNote(report.redistribution.note, t),
+      },
     },
-    redistribution: {
-      ...report.redistribution,
-      note: localizeRedistributionNote(report.redistribution.note, t),
-    },
+    locale,
+  );
+}
+
+/**
+ * Localized payload for direct exports (JSON): unlike the page loader payload,
+ * the exported coverage label is already in the requested language because
+ * there is no presentation layer to translate it later.
+ */
+export function localizeMonthlyReportForExport(
+  report: MonthlyReport,
+  locale: Locale = DEFAULT_LOCALE,
+): MonthlyReport {
+  if (locale === DEFAULT_LOCALE) {
+    return report;
+  }
+  const localized = localizeMonthlyReport(report, locale);
+  const coverage = {
+    ...localized.coverage,
+    // Exported payloads have no presentation layer, so the label is emitted in
+    // the requested language even though the stored schema union is Spanish.
+    label: localizeCoverageLabel(
+      localized.coverage.label,
+      locale,
+    ) as MonthlyReport['coverage']['label'],
   };
+  return markLocalizedReport({ ...localized, coverage }, locale);
 }
 
 /** Labels of the report export sections, localised by section id. */

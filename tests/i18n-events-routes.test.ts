@@ -246,7 +246,7 @@ describe('events route head metadata in English', () => {
     expect(completedHead.meta).toContainEqual({ property: 'og:locale', content: 'en_US' });
     expect(completedHead.meta).toContainEqual({
       property: 'og:image',
-      content: `${getSiteUrl()}${growthOgPath('event', '2026/cincomarzada')}`,
+      content: `${getSiteUrl()}${growthOgPath('event', '2026/cincomarzada', 'en')}`,
     });
     expect(canonicalOf(completedHead)).toBe(
       localizedUrl('/eventos/2026/cincomarzada', 'en'),
