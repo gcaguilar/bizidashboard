@@ -8,13 +8,21 @@ import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/brea
 import { toJsonLdScript } from '@/lib/structured-data'
 import { getSiteUrl } from '@/lib/site'
 import { getInstanceConfig } from '@/lib/instance-config'
+import { PressHistory } from '@/components/PressHistory'
 
 export const Route = createFileRoute('/prensa')({
+  validateSearch: (search): { fecha?: string } => {
+    const fecha = search.fecha
+    if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return {}
+    if (fecha < '1900-01-01' || fecha > new Date().toISOString().slice(0, 10)) return {}
+    return Number.isFinite(Date.parse(fecha)) && new Date(fecha).toISOString().startsWith(fecha)
+      ? { fecha } : {}
+  },
   head: () => {
     const instance = getInstanceConfig()
     return buildSeoHead({
       title: `Prensa y datos de ${instance.systemName} ${instance.cityName} | ${instance.brandName}`,
-      description: `Cifras clave, metodología, imágenes y contacto de prensa de ${instance.brandName}, el observatorio independiente de ${instance.systemName} ${instance.cityName}.`,
+      description: `Compara fechas, consulta rankings e informes especiales de ${instance.systemName} ${instance.cityName} y descarga gráficos SVG y datos CSV con su metodología.`,
       path: appRoutes.prensa(),
     })
   },
@@ -22,6 +30,8 @@ export const Route = createFileRoute('/prensa')({
 })
 
 function PrensaPage() {
+  const { fecha } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const instance = getInstanceConfig()
   const siteUrl = getSiteUrl()
   const breadcrumbs = createRootBreadcrumbs({ label: 'Prensa', href: appRoutes.prensa() })
@@ -55,6 +65,10 @@ function PrensaPage() {
           Las cifras son una foto fechada: indica la fecha y hora de consulta porque la disponibilidad cambia cada pocos minutos.
         </p>
       </header>
+
+      <PressHistory picked={fecha ?? ''} setPicked={(date) => {
+        void navigate({ search: date ? { fecha: date } : {}, resetScroll: false, replace: true })
+      }} />
 
       <section className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">Cómo citar</h2>

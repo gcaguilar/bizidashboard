@@ -25,6 +25,7 @@ import { buildObservatoryEvent } from '@/lib/analytics'
 import { toJsonLdScript } from '@/lib/structured-data';
 import { DemandFlowCard } from '@/app/dashboard/_components/DemandFlowCard';
 import { ReportSummary } from '@/app/informes/_components/ReportSummary';
+import { EventSource } from '@/components/EventSource';
 import { ReportDistricts } from '@/app/informes/_components/ReportDistricts';
 import { ReportProblems } from '@/app/informes/_components/ReportProblems';
 import { ReportAnomalies } from '@/app/informes/_components/ReportAnomalies';
@@ -145,7 +146,7 @@ function ReportChartsFallback() {
 }
 
 function InformesMonthPage() {
-  const { month, monthRow, report, nearbyMonths, dataState } = Route.useLoaderData()
+  const { month, monthRow, report, nearbyMonths, dataState, events, unavailable } = Route.useLoaderData()
   const monthLabel = formatMonthLabel(month)
   const breadcrumbs = createReportBreadcrumb(monthLabel, appRoutes.reportMonth(month))
 
@@ -249,6 +250,30 @@ function InformesMonthPage() {
       {monthRow ? (
         <>
           <ReportSummary report={report} />
+
+          {(events.length > 0 || unavailable.length > 0) && (
+            <details className="ui-section-card space-y-3">
+              <summary className="cursor-pointer text-xl font-black">Acontecimientos del mes ({events.length})</summary>
+              {unavailable.length > 0 && <p role="status">Calendario parcial. Fuentes sin actualizar: {unavailable.join(' · ')}.</p>}
+              <p className="text-sm text-[var(--muted)]">
+                Media de la ocupación diaria de la red en las fechas con muestras de este mes.
+                La coincidencia con un acontecimiento no demuestra causalidad. Pulsa una fecha para comparar incidencias.
+              </p>
+              <ul className="divide-y divide-[var(--border)] text-sm">
+                {events.map((event, i) => (
+                  <li key={i} className="flex flex-wrap justify-between gap-2 py-3">
+                    <div>
+                      <a className="font-bold underline" href={`${appRoutes.prensa()}?fecha=${event.from}`}>
+                        {event.from}{event.to !== event.from && ` → ${event.to}`} · {event.category} · {event.label}
+                      </a>
+                      <div className="text-[var(--muted)]"><EventSource event={event} /></div>
+                    </div>
+                    <span>{event.occupancy === null ? 'Sin muestras' : `${formatPercent(event.occupancy)} de ocupación · ${event.days} ${event.days === 1 ? 'día' : 'días'}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
 
           <ReportExportBar
             month={month}

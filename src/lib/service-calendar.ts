@@ -59,7 +59,7 @@ function toDateKey(date: Date): string {
 }
 
 /** Domingo de Pascua (algoritmo de Gauss/Meeus) en UTC. */
-function getEasterSunday(year: number): Date {
+export function getEasterSunday(year: number): Date {
   const a = year % 19;
   const b = Math.floor(year / 100);
   const c = year % 100;

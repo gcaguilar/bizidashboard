@@ -147,6 +147,19 @@ function ReportsIndexPage() {
         </div>
       </header>
 
+      <section className="ui-section-card flex flex-wrap items-center justify-between gap-4">
+        <div className="max-w-2xl">
+          <h2 className="text-xl font-black">¿Qué cambió en una fecha concreta?</h2>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            Compara la disponibilidad con días similares, consulta los especiales y los rankings
+            anuales por estación y barrio, y descarga gráficos y datos para citar.
+          </p>
+        </div>
+        <TrackedLink className="ui-primary-button" href={appRoutes.prensa()}>
+          Explorar el archivo de prensa
+        </TrackedLink>
+      </section>
+
       {shouldShowDataStateNotice(reportsDataState) ? (
         <DataStateNotice
           state={reportsDataState}
