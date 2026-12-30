@@ -26,6 +26,7 @@ import type {
   InteractiveComparisonOption,
 } from '@/lib/comparison-hub';
 import { buildComparisonVerdict } from '@/lib/comparison-verdict';
+import { resolveDistrictComparisonPair } from '@/lib/district-comparison';
 import {
   buildCopyActionEvent,
   buildEntityFavoriteEvent,
@@ -33,6 +34,8 @@ import {
   trackEvent,
 } from '@/lib/analytics';
 import { appRoutes } from '@/lib/routes';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { createDistrictTranslator } from '@/lib/i18n/districts';
 import { useSavedComparisons, type SavedComparison } from '@/lib/use-saved-comparisons';
 
 type InteractiveComparePanelProps = {
@@ -43,6 +46,7 @@ type InteractiveComparePanelProps = {
     rightId?: string | null;
     scopeId?: string | null;
   };
+  locale?: Locale;
 };
 
 type SelectionState = Record<
@@ -162,8 +166,10 @@ function findNearestOption(
 export function InteractiveComparePanel({
   data,
   initialQuery,
+  locale = DEFAULT_LOCALE,
 }: InteractiveComparePanelProps) {
   const navigate = useNavigate();
+  const t = createDistrictTranslator(locale);
   const [activeDimensionId, setActiveDimensionId] = useState(() =>
     resolveDimension(data, initialQuery?.dimensionId)?.id ??
     data.defaultDimensionId ??
@@ -245,6 +251,17 @@ export function InteractiveComparePanel({
       scope: activeScope?.id ?? null,
     });
   }, [activeDimension, leftOption, rightOption, activeScope]);
+
+  const permanentDistrictComparisonHref = useMemo(() => {
+    if (activeDimension?.id !== 'districts' || !leftOption || !rightOption) {
+      return null;
+    }
+    if (leftOption.kind === 'city-average' || rightOption.kind === 'city-average') {
+      return null;
+    }
+    const pair = resolveDistrictComparisonPair(leftOption.id, rightOption.id);
+    return pair ? appRoutes.districtCompare(pair.left, pair.right) : null;
+  }, [activeDimension, leftOption, rightOption]);
 
   const labelLookup = useMemo(() => {
     const map = new Map<string, string>();
@@ -811,6 +828,37 @@ export function InteractiveComparePanel({
       </div>
 
       <CompareVerdictHero verdict={verdict} />
+
+      {permanentDistrictComparisonHref ? (
+        <article className="rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-3">
+          <p className="text-sm font-semibold text-[var(--foreground)]">
+            {t('district.compare.panel.title')}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+            {t('district.compare.panel.body', {
+              left: leftOption.label,
+              right: rightOption.label,
+            })}
+          </p>
+          <TrackedLink
+            href={permanentDistrictComparisonHref}
+            className="ui-inline-action mt-2"
+            ctaEvent={{
+              source: 'compare_panel',
+              ctaId: 'open_district_comparison',
+              destination: 'district_comparison',
+              sourceRole: 'hub',
+              destinationRole: 'hub',
+              transitionKind: 'within_public',
+            }}
+          >
+            {t('district.compare.panel.link', {
+              left: leftOption.label,
+              right: rightOption.label,
+            })}
+          </TrackedLink>
+        </article>
+      ) : null}
 
       <CompareMetricColumns left={leftOption} right={rightOption} />
 

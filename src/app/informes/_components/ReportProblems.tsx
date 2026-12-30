@@ -1,10 +1,13 @@
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { formatInteger, formatPercent } from '@/lib/format';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { createReportTranslator } from '@/lib/i18n/reports';
 import { appRoutes } from '@/lib/routes';
 import type { MonthlyReport } from '@/lib/monthly-report';
 
 type ReportProblemsProps = {
   report: MonthlyReport;
+  locale?: Locale;
 };
 
 function minutesLabel(minutes: number): string {
@@ -16,18 +19,19 @@ function minutesLabel(minutes: number): string {
   return `${hours.toFixed(1)} h`;
 }
 
-export function ReportProblems({ report }: ReportProblemsProps) {
+export function ReportProblems({ report, locale = DEFAULT_LOCALE }: ReportProblemsProps) {
   const { worstFriction, worstMorning, longestEpisodes } = report.problemSpots;
+  const t = createReportTranslator(locale);
 
   return (
     <section className="grid gap-4 xl:grid-cols-3">
       <article className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Estaciones que más fallan</h2>
+        <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.problems.friction.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Más horas acumuladas con estaciones vacías (sin bicis) o llenas (sin huecos) durante el mes.
+          {t('report.problems.friction.intro')}
         </p>
         {worstFriction.length === 0 ? (
-          <p className="mt-4 text-sm text-[var(--muted)]">Sin episodios de fricción destacables este mes.</p>
+          <p className="mt-4 text-sm text-[var(--muted)]">{t('report.problems.friction.empty')}</p>
         ) : (
           <ul className="mt-4 space-y-2">
             {worstFriction.map((spot, index) => (
@@ -45,12 +49,16 @@ export function ReportProblems({ report }: ReportProblemsProps) {
                     </TrackedLink>
                   </div>
                   <span className="shrink-0 text-xs font-bold text-[var(--foreground)]">
-                    {formatInteger(spot.frictionHours)} h
+                    {formatInteger(spot.frictionHours, locale)} h
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--muted)]">
                   {spot.district ? `${spot.district} · ` : ''}
-                  {spot.emptyHours} h vacía (sin bicis) · {spot.fullHours} h llena (sin huecos) · {formatPercent(spot.frictionRate)} del tiempo
+                  {t('report.problems.friction.item', {
+                    empty: spot.emptyHours,
+                    full: spot.fullHours,
+                    rate: formatPercent(spot.frictionRate),
+                  })}
                 </p>
               </li>
             ))}
@@ -59,12 +67,12 @@ export function ReportProblems({ report }: ReportProblemsProps) {
       </article>
 
       <article className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Dónde cuesta más encontrar bici o hueco por la mañana</h2>
+        <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.problems.morning.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Estaciones con más horas vacías (sin bicis) o llenas (sin huecos) entre las 07:00 y las 10:00.
+          {t('report.problems.morning.intro')}
         </p>
         {worstMorning.length === 0 ? (
-          <p className="mt-4 text-sm text-[var(--muted)]">Sin problemas matinales destacables este mes.</p>
+          <p className="mt-4 text-sm text-[var(--muted)]">{t('report.problems.morning.empty')}</p>
         ) : (
           <ul className="mt-4 space-y-2">
             {worstMorning.map((spot, index) => (
@@ -87,8 +95,11 @@ export function ReportProblems({ report }: ReportProblemsProps) {
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--muted)]">
                   {spot.district ? `${spot.district} · ` : ''}
-                  {formatPercent(spot.morningEmptyRate)} sin bicis · {formatPercent(spot.morningFullRate)} sin
-                  huecos · {spot.morningHours} h de mañana
+                  {t('report.problems.morning.item', {
+                    empty: formatPercent(spot.morningEmptyRate),
+                    full: formatPercent(spot.morningFullRate),
+                    hours: spot.morningHours,
+                  })}
                 </p>
               </li>
             ))}
@@ -97,12 +108,12 @@ export function ReportProblems({ report }: ReportProblemsProps) {
       </article>
 
       <article className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Rachas más largas sin servicio</h2>
+        <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.problems.episodes.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Duración de los periodos continuos más largos sin bicis (vacías) o sin huecos (llenas).
+          {t('report.problems.episodes.intro')}
         </p>
         {longestEpisodes.length === 0 ? (
-          <p className="mt-4 text-sm text-[var(--muted)]">Sin rachas críticas registradas este mes.</p>
+          <p className="mt-4 text-sm text-[var(--muted)]">{t('report.problems.episodes.empty')}</p>
         ) : (
           <ul className="mt-4 space-y-2">
             {longestEpisodes.map((spot, index) => (
@@ -125,7 +136,11 @@ export function ReportProblems({ report }: ReportProblemsProps) {
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--muted)]">
                   {spot.district ? `${spot.district} · ` : ''}
-                  racha más larga vacía (sin bicis) {minutesLabel(spot.maxEmptyEpisodeMinutes)} · llena (sin huecos) {minutesLabel(spot.maxFullEpisodeMinutes)} · {spot.episodeCount} episodios
+                  {t('report.problems.episodes.item', {
+                    empty: minutesLabel(spot.maxEmptyEpisodeMinutes),
+                    full: minutesLabel(spot.maxFullEpisodeMinutes),
+                    count: spot.episodeCount,
+                  })}
                 </p>
               </li>
             ))}

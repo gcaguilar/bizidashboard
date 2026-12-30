@@ -198,6 +198,7 @@ export function HomeLiveSection({
       <PublicSearchForm
         stations={searchStations}
         districts={districts}
+        globalSuggestions
         placeholder={t('home.live.search.placeholder')}
         label={t('home.live.search.label')}
         eventSource="home_search"

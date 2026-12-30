@@ -1,4 +1,12 @@
+vi.mock('@/lib/insights/catalog', () => ({
+  getCachedPublicInsights: async () => ({
+    targetMonthKey: '2026-03',
+    insights: [{ slug: 'ejemplo', indexable: true, updatedAt: '2026-03-20T12:00:00Z' }],
+  }),
+}));
+
 import { serverHandlers } from '@tests/helpers/route-handlers';
+import { isTranslatedPath, stripLocalePrefix } from '@/lib/i18n/locales';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SITE_URL = 'https://datosbizi.com';
@@ -144,6 +152,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.resetModules();
 });
@@ -218,6 +227,7 @@ describe('sitemap contract', () => {
       expect(pathnames).toContain(entry.href);
     }
 
+    expect(pathnames).toContain('/descubre/2026/03/ejemplo');
     expect(pathnames).toContain('/estadisticas/estaciones/101');
     expect(pathnames).toContain('/estadisticas/estaciones/102');
     expect(pathnames).toContain('/informes/2026-03');
@@ -230,12 +240,28 @@ describe('sitemap contract', () => {
     expect(pathnames).toContain('/en/estadisticas/estaciones/101');
     expect(pathnames).toContain('/');
     expect(pathnames).toContain('/metodologia');
-    expect(pathnames.filter((pathname) => pathname.startsWith('/en')).sort()).toEqual([
+    const englishPathnames = pathnames.filter((pathname) => pathname.startsWith('/en'));
+    for (const expected of [
       '/en',
-      '/en/estadisticas/estaciones/101',
-      '/en/estadisticas/estaciones/102',
       '/en/metodologia',
-    ]);
+      '/en/destinos',
+      '/en/destinos/plaza-del-pilar',
+      '/en/estadisticas/barrios',
+      '/en/estadisticas/barrios/centro',
+      '/en/estadisticas/estaciones/101',
+      '/en/eventos',
+      '/en/eventos/2026',
+      '/en/eventos/2026/cincomarzada',
+      '/en/informes',
+      '/en/informes/2026-03',
+      '/en/descubre',
+      '/en/descubre/2026/03/ejemplo',
+    ]) {
+      expect(englishPathnames, expected).toContain(expected);
+    }
+    for (const englishPath of englishPathnames) {
+      expect(isTranslatedPath(stripLocalePrefix(englishPath)), englishPath).toBe(true);
+    }
     // hreflang annotations: declared namespace, reciprocal sets, absolute URLs, none on Spanish-only routes.
     expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
     const blocks = xml.split('<url>').slice(1);
@@ -249,7 +275,7 @@ describe('sitemap contract', () => {
     }
     const sets = [...alternatesByLoc.entries()].filter(([, links]) => links.length > 0);
     expect(sets.map(([loc]) => new URL(loc).pathname).sort()).toEqual(
-      pathnames.filter((pathname) => pathname === '/' || pathname === '/metodologia' || pathname.startsWith('/en') || pathname.startsWith('/estadisticas/estaciones/')).sort(),
+      pathnames.filter((pathname) => pathname.startsWith('/en') || isTranslatedPath(pathname)).sort(),
     );
     for (const [loc, links] of sets) {
       expect(links.map((link) => link.hreflang)).toEqual(['es', 'en', 'x-default']);
@@ -269,6 +295,85 @@ describe('sitemap contract', () => {
     expect(pathnames).not.toContain('/dashboard/estaciones/101');
     expect(pathnames).not.toContain('/comparar');
     expect(pathnames).not.toContain('/explorar');
+  });
+
+  it('aligns growth sitemap entries with editorial indexability and excludes future events', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-30T12:00:00.000Z'));
+    vi.resetModules();
+    fetchStationsMock.mockResolvedValue({ stations: [] });
+    fetchAvailableDataMonthsMock.mockResolvedValue({ months: [] });
+    getDistrictSeoRowsMock.mockResolvedValue([]);
+    getStationSeoRowsMock.mockResolvedValue([]);
+
+    const { Route } = await import('@/app/sitemap[.]xml');
+    const handler = serverHandlers(Route).GET!;
+    const response = await handler({ request: new Request('http://localhost/sitemap.xml') });
+    const xml = await response.text();
+    const pathnames = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (match) => new URL(match[1]!).pathname,
+    );
+
+    const {
+      getIndexableCityEventYears,
+      getIndexableCityEvents,
+      getIndexableDestinations,
+      isCityEventPubliclyIndexable,
+      isCityEventsHubIndexable,
+    } = await import('@/lib/growth-indexability');
+    const { getCityEvents } = await import('@/lib/city-events');
+    const events = getCityEvents();
+    const destinations = getIndexableDestinations();
+
+    expect(pathnames).toContain('/destinos');
+    expect(pathnames).toContain('/eventos');
+    expect(pathnames).toContain('/eventos/2026');
+    expect(pathnames).not.toContain('/eventos/2027');
+
+    for (const destination of destinations) {
+      expect(pathnames).toContain(`/destinos/${destination.slug}`);
+    }
+    for (const year of getIndexableCityEventYears(events)) {
+      expect(pathnames).toContain(`/eventos/${year}`);
+    }
+    for (const event of getIndexableCityEvents(events)) {
+      expect(pathnames).toContain(`/eventos/${event.year}/${event.slug}`);
+    }
+
+    expect(pathnames).toContain('/eventos/2026/cincomarzada');
+    expect(pathnames).toContain('/eventos/2026/fiestas-del-pilar');
+    expect(pathnames).toContain('/eventos/2026/inicio-curso-escolar');
+    expect(pathnames).toContain('/eventos/2026/final-four-baloncesto');
+    expect(pathnames).not.toContain('/eventos/2027/ano-nuevo');
+    expect(isCityEventsHubIndexable(events)).toBe(true);
+    expect(
+      events
+        .filter((event) => event.year === 2027)
+        .some((event) => isCityEventPubliclyIndexable(event)),
+    ).toBe(false);
+  });
+
+  it('omits Zaragoza growth destinations and events from the sitemap in other cities', async () => {
+    vi.stubEnv('CITY', 'madrid');
+    vi.resetModules();
+    fetchStationsMock.mockResolvedValue({ stations: [] });
+    fetchAvailableDataMonthsMock.mockResolvedValue({ months: [] });
+    getDistrictSeoRowsMock.mockResolvedValue([]);
+    getStationSeoRowsMock.mockResolvedValue([]);
+
+    const { Route } = await import('@/app/sitemap[.]xml');
+    const handler = serverHandlers(Route).GET!;
+    const response = await handler({ request: new Request('http://localhost/sitemap.xml') });
+    const xml = await response.text();
+    const pathnames = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (match) => new URL(match[1]!).pathname,
+    );
+
+    expect(pathnames).toContain('/');
+    expect(pathnames).not.toContain('/destinos');
+    expect(pathnames.some((pathname) => pathname.startsWith('/destinos/'))).toBe(false);
+    expect(pathnames).not.toContain('/eventos');
+    expect(pathnames.some((pathname) => pathname.startsWith('/eventos/'))).toBe(false);
   });
 
   it('excludes disabled feature routes from the sitemap', async () => {

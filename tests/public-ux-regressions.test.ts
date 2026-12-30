@@ -397,10 +397,14 @@ describe('public UX regressions', () => {
     const source = readSource('src/app/_components/PublicSearchForm.tsx');
     expect(source).toContain("t('home.search.label')");
     expect(source).toContain("t('home.search.placeholder')");
-    expect(MESSAGE_CATALOGS.es['home.search.label']).toBe('Buscar estación');
-    expect(MESSAGE_CATALOGS.es['home.search.placeholder']).toBe('Busca una estación por nombre o ID');
+    expect(MESSAGE_CATALOGS.es['home.search.label']).toBe('Buscar estación o barrio');
+    expect(MESSAGE_CATALOGS.es['home.search.placeholder']).toBe('Busca una estación o barrio por nombre o ID');
     expect(source).not.toContain('Buscador global');
     expect(source).not.toContain('barrios, informes o endpoints API');
+    expect(MESSAGE_CATALOGS.en['home.search.label']).toBe('Search station or district');
+    expect(MESSAGE_CATALOGS.en['home.search.placeholder']).toBe(
+      'Search a station or district by name or ID',
+    );
   });
 
   it('public copy avoids stale dashboard wording in key visible strings', () => {

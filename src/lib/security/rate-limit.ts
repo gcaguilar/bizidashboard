@@ -37,6 +37,13 @@ function normalizeKeyPart(value: string | number | null | undefined): string {
 function normalizeIdentifierPart(value: string | number | null | undefined): string {
   if (typeof value === 'string') {
     const candidate = value.trim();
+    const lower = candidate.toLowerCase();
+    if (lower.startsWith('::ffff:')) {
+      const mapped = lower.slice(7);
+      if (isIP(mapped) === 4) {
+        return normalizeKeyPart(mapped);
+      }
+    }
     if (isIP(candidate) === 6 && !candidate.includes('.')) {
       const [head, tail] = candidate.split('::');
       const headGroups = head ? head.split(':') : [];
@@ -56,6 +63,15 @@ function normalizeIdentifierPart(value: string | number | null | undefined): str
   }
 
   return normalizeKeyPart(value);
+}
+
+function buildRateLimitKey(options: ConsumeRateLimitOptions): string {
+  return [
+    'ratelimit',
+    getCity(),
+    normalizeKeyPart(options.namespace),
+    ...options.identifierParts.map((part) => normalizeIdentifierPart(part)),
+  ].join(':');
 }
 
 export function getRateLimitHeaders(decision: RateLimitDecision): Record<string, string> {
@@ -106,12 +122,7 @@ export async function consumeRateLimit(
 ): Promise<RateLimitDecision> {
   const now = Date.now();
   const resetAt = now + options.windowMs;
-  const key = [
-    'ratelimit',
-    getCity(),
-    normalizeKeyPart(options.namespace),
-    ...options.identifierParts.map((part) => normalizeIdentifierPart(part)),
-  ].join(':');
+  const key = buildRateLimitKey(options);
   const client = await getRedisClient();
 
   if (!client) {
@@ -174,3 +185,32 @@ export async function consumeRateLimit(
   return decision;
 }
 
+
+/**
+ * Devuelve una unidad consumida de forma provisional (por ejemplo, cuando una
+ * ruta con clave opcional limita por IP antes de validar una credencial valida
+ * que pasa a tener su propio cupo). Es best-effort: nunca lanza.
+ */
+export async function releaseRateLimit(options: ConsumeRateLimitOptions): Promise<void> {
+  const key = buildRateLimitKey(options);
+  let client = null;
+  try {
+    client = await getRedisClient();
+  } catch {
+    client = null;
+  }
+
+  if (!client) {
+    const bucket = localBuckets.get(key);
+    if (bucket && bucket.count > 0) {
+      bucket.count -= 1;
+    }
+    return;
+  }
+
+  try {
+    await client.decr(key);
+  } catch {
+    // Best-effort: un fallo al devolver el cupo no debe romper la peticion.
+  }
+}

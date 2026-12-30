@@ -20,6 +20,18 @@ export const TRANSLATED_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/$/,
   /^\/metodologia$/,
   /^\/estadisticas\/estaciones\/[^/]+$/,
+  /^\/destinos$/,
+  /^\/destinos\/[^/]+$/,
+  /^\/estadisticas\/barrios$/,
+  /^\/estadisticas\/barrios\/[^/]+$/,
+  /^\/comparar\/barrios\/[^/]+\/[^/]+$/,
+  /^\/eventos$/,
+  /^\/eventos\/\d{4}$/,
+  /^\/eventos\/\d{4}\/[^/]+$/,
+  /^\/informes$/,
+  /^\/informes\/[^/]+$/,
+  /^\/descubre$/,
+  /^\/descubre\/\d{4}\/(?:0[1-9]|1[0-2])\/[^/]+$/,
 ];
 
 function normalizePathname(pathname: string): string {

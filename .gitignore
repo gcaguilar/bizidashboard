@@ -87,6 +87,8 @@ docs/*
 # Guía local de la integración con PostHog (no versionar)
 docs/POSTHOG.md
 PLAN.md
+!docs/growth/
+!docs/growth/*.md
 untitled.pen
 dist/
 .output/
@@ -101,3 +103,6 @@ public/google5948ddc3aa9e019f.html
 
 # Runbook operativo del agente social (solo local)
 ops/SOCIAL.md
+
+# Local growth lab measurements
+ops/growth-web-vitals-lab.json

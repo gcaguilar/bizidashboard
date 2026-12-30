@@ -10,6 +10,7 @@ import {
 } from '@/lib/seo-pages';
 import { resetInstanceConfig } from '@/lib/instance-config';
 import { buildSeoHead } from '@/lib/seo-head';
+import { Route as HomeRoute } from '@/app/index';
 
 const SEO_DESTINATION_ROLE_MAP = {
   dashboard_conclusions: 'dashboard',
@@ -86,7 +87,8 @@ describe('seo navigation contract', () => {
     );
 
     expect(source).toContain('buildBreadcrumbStructuredData(breadcrumbs)');
-    expect(source).toContain("'@graph': [buildBreadcrumbStructuredData(breadcrumbs)");
+    expect(source).toContain("...districtStructuredData['@graph']");
+    expect(source).toContain('toJsonLdScript(structuredData)');
   });
 
   it('includes breadcrumb structured data on public station and district hubs', () => {
@@ -281,11 +283,13 @@ describe('seo navigation contract', () => {
   });
 
   it('keeps the homepage social metadata complete', () => {
-    const source = readFileSync(path.join(process.cwd(), 'src/app/index.tsx'), 'utf8');
-
-    expect(source).toContain("property: 'og:image'");
-    expect(source).toContain("name: 'twitter:image'");
-    expect(source).toContain("property: 'og:image:alt'");
+    const head = (HomeRoute.options as unknown as {
+      head: (ctx: unknown) => { meta: Array<Record<string, string>> };
+    }).head({ match: { context: { locale: 'es' } } });
+    const meta = head.meta;
+    expect(meta.find((entry) => entry.property === 'og:image')?.content).toContain('/og-image.png');
+    expect(meta.find((entry) => entry.name === 'twitter:image')?.content).toContain('/og-image.png');
+    expect(meta.find((entry) => entry.property === 'og:image:alt')?.content).toContain('Zaragoza');
   });
 
   it('keeps homepage FAQ structured data visible in the page', () => {

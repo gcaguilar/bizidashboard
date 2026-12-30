@@ -3,6 +3,7 @@ import { openApiDocument } from '@/lib/openapi-document'
 import { appRoutes } from '@/lib/routes'
 import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site'
 import { getInstanceConfig } from '@/lib/instance-config'
+import { isGrowthCity } from '@/lib/growth-city'
 
 function buildEndpointLines(siteUrl: string): string[] {
   return Object.entries(openApiDocument.paths)
@@ -55,6 +56,13 @@ function buildLlmsFullTxt(): string {
     `- ${siteUrl}${appRoutes.statsViajes()} - Actividad estimada y evolución`,
     `- ${siteUrl}${appRoutes.statsRedistribucion()} - Equilibrio y redistribución`,
     `- ${siteUrl}${appRoutes.reports()} - Archivo de informes mensuales`,
+    ...(isGrowthCity()
+      ? [
+          `- ${siteUrl}${appRoutes.destinations()} - Destinos de la ciudad con estaciones cercanas y mejores horarios`,
+          `- ${siteUrl}${appRoutes.events()} - Calendario de festivos y acontecimientos con fuentes verificables`,
+        ]
+      : []),
+    `- ${siteUrl}${appRoutes.insights()} - Descubrimientos automáticos con cobertura y metodología`,
     `- ${siteUrl}${appRoutes.status()} - Frescura, cobertura y salud del pipeline`,
     `- ${siteUrl}${appRoutes.developers()} - API, OpenAPI y descargas CSV`,
     `- ${siteUrl}${appRoutes.methodology()} - Metodología, límites y definiciones`,

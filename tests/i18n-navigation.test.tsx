@@ -21,7 +21,15 @@ vi.mock('@tanstack/react-router', async () => {
 import Footer from '@/components/Footer';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { translateNavLabel } from '@/lib/i18n/nav-labels';
-import { PUBLIC_MAIN_NAV_ITEMS } from '@/lib/public-navigation';
+import { MESSAGE_CATALOGS } from '@/lib/i18n/messages';
+import {
+  FOOTER_LEGAL_ITEMS,
+  PUBLIC_FOOTER_ONLY_NAV_ITEMS,
+  PUBLIC_MAIN_NAV_ITEMS,
+  PUBLIC_MORE_NAV_ITEMS,
+  PUBLIC_SEARCHABLE_PAGE_ITEMS,
+  PUBLIC_STATS_NAV_ITEMS,
+} from '@/lib/public-navigation';
 
 beforeEach(() => {
   locationMock.mockReset();
@@ -36,6 +44,35 @@ describe('navigation i18n', () => {
 
   it('falls back to the Spanish label for unknown items', () => {
     expect(translateNavLabel('en', { id: 'nuevo', label: 'Nuevo' })).toBe('Nuevo');
+  });
+
+  it('defines Spanish and English labels for every navigation item and new ids', () => {
+    const items = [
+      ...PUBLIC_MAIN_NAV_ITEMS,
+      ...PUBLIC_MORE_NAV_ITEMS,
+      ...PUBLIC_FOOTER_ONLY_NAV_ITEMS,
+      ...PUBLIC_STATS_NAV_ITEMS,
+      ...FOOTER_LEGAL_ITEMS,
+      ...PUBLIC_SEARCHABLE_PAGE_ITEMS,
+    ];
+    const spanishCatalog = MESSAGE_CATALOGS.es as Record<string, string>;
+    const englishCatalog = MESSAGE_CATALOGS.en as Record<string, string>;
+    const byId = new Map(items.map((item) => [item.id, item]));
+    for (const item of byId.values()) {
+      const key = `nav.item.${item.id}`;
+      const spanish = spanishCatalog[key];
+      const english = englishCatalog[key];
+      expect(spanish, item.id).toBe(item.label);
+      expect(english, item.id).toBeTruthy();
+      expect(translateNavLabel('es', item)).toBe(item.label);
+      expect(translateNavLabel('en', item)).toBe(english);
+    }
+    for (const id of ['stats-evolucion', 'destinations', 'insights', 'events']) {
+      const key = `nav.item.${id}`;
+      expect(spanishCatalog[key], id).toBeTruthy();
+      expect(englishCatalog[key], id).toBeTruthy();
+      expect(englishCatalog[key], id).not.toBe(spanishCatalog[key]);
+    }
   });
 
   it('renders the footer in Spanish by default and in English under /en', () => {

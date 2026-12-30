@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 // Native Request/Response replace Request/Response
 import { getCity } from '@/lib/db';
 import { logger } from '@/lib/logger';
@@ -24,10 +25,32 @@ function readHeader(
 }
 
 const IPV4_PATTERN = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-const IPV6_PATTERN = /^[0-9a-fA-F:]+$/;
+
+/**
+ * Normaliza una IP textual. Las IPv4 mapeadas en IPv6 (`::ffff:203.0.113.7`)
+ * se devuelven como IPv4 para que la confianza por CIDR y las claves de rate
+ * limit no dependan de la representacion concreta del socket.
+ */
+function normalizeIp(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  let candidate = value.trim();
+  if (!candidate) return null;
+  if (candidate.startsWith('[') && candidate.endsWith(']')) {
+    candidate = candidate.slice(1, -1);
+  }
+  const lower = candidate.toLowerCase();
+  if (lower.startsWith('::ffff:')) {
+    const mapped = lower.slice(7);
+    return IPV4_PATTERN.test(mapped) && isIP(mapped) === 4 ? mapped : null;
+  }
+  const version = isIP(candidate);
+  if (version === 4) return candidate;
+  if (version === 6) return candidate;
+  return null;
+}
 
 export function isValidIp(value: string): boolean {
-  return IPV4_PATTERN.test(value) || (value.includes(':') && IPV6_PATTERN.test(value));
+  return normalizeIp(value) !== null;
 }
 
 /** Cabecera interna sellada por ops/start-server.mjs con la IP TCP del peer. El servidor la sobrescribe siempre, asi el codigo de aplicacion puede fiarse de ella. */
@@ -130,18 +153,20 @@ export function cidrContains(cidr: string, ip: string): boolean {
   if (separator === -1) {
     return false;
   }
-  const base = cidr.slice(0, separator).trim();
+  const rawBase = cidr.slice(0, separator).trim();
+  const base = normalizeIp(rawBase) ?? rawBase;
+  const normalizedIp = normalizeIp(ip) ?? ip;
   const prefix = Number(cidr.slice(separator + 1).trim());
   if (!Number.isInteger(prefix)) {
     return false;
   }
 
-  if (base.includes('.') && !base.includes(':') && !ip.includes(':')) {
+  if (base.includes('.') && !base.includes(':') && !normalizedIp.includes(':')) {
     if (prefix < 0 || prefix > 32) {
       return false;
     }
     const baseInt = ipv4ToInt(base);
-    const ipInt = ipv4ToInt(ip);
+    const ipInt = ipv4ToInt(normalizedIp);
     if (baseInt === null || ipInt === null) {
       return false;
     }
@@ -149,12 +174,12 @@ export function cidrContains(cidr: string, ip: string): boolean {
     return (baseInt & mask) === (ipInt & mask);
   }
 
-  if (base.includes(':') && ip.includes(':')) {
+  if (base.includes(':') && normalizedIp.includes(':')) {
     if (prefix < 0 || prefix > 128) {
       return false;
     }
     const baseInt = ipv6ToBigInt(base);
-    const ipInt = ipv6ToBigInt(ip);
+    const ipInt = ipv6ToBigInt(normalizedIp);
     if (baseInt === null || ipInt === null) {
       return false;
     }
@@ -175,8 +200,9 @@ function lastValidXffIp(forwardedFor: string | null): string | null {
   }
   const entries = forwardedFor.split(',').map((entry) => entry.trim()).filter(Boolean);
   for (let index = entries.length - 1; index >= 0; index -= 1) {
-    if (isValidIp(entries[index])) {
-      return entries[index];
+    const candidate = normalizeIp(entries[index]);
+    if (candidate) {
+      return candidate;
     }
   }
   return null;
@@ -195,32 +221,22 @@ function lastValidXffIp(forwardedFor: string | null): string | null {
  *   si tampoco hay, el propio peer.
  * - Peer no fiable (conexion directa: healthchecks, cron interno o bypass de
  *   Cloudflare): se usa el peer, imposible de falsificar.
- * - Sin sello del servidor (dev/tests): mejor esfuerzo, NO fiable para
- *   seguridad; produccion debe correr tras start-server.mjs.
+ * - Sin sello del servidor (dev/tests): `unknown`; nunca se confia en
+ *   cabeceras que el cliente pueda enviar a voluntad.
  */
 export function getClientIp(headers: Headers): string {
-  const peer = headers.get(SERVER_PEER_IP_HEADER)?.trim();
-  if (peer && isValidIp(peer)) {
-    if (isTrustedProxyPeer(peer)) {
-      const cfConnectingIp = headers.get('cf-connecting-ip')?.trim();
-      if (cfConnectingIp && isValidIp(cfConnectingIp)) {
-        return cfConnectingIp;
-      }
-      return lastValidXffIp(headers.get('x-forwarded-for')) ?? peer;
+  const peer = normalizeIp(headers.get(SERVER_PEER_IP_HEADER));
+  if (!peer) {
+    return 'unknown';
+  }
+  if (isTrustedProxyPeer(peer)) {
+    const cfConnectingIp = normalizeIp(headers.get('cf-connecting-ip'));
+    if (cfConnectingIp) {
+      return cfConnectingIp;
     }
-    return peer;
+    return lastValidXffIp(headers.get('x-forwarded-for')) ?? peer;
   }
-
-  const cfConnectingIp = headers.get('cf-connecting-ip')?.trim();
-  if (cfConnectingIp && isValidIp(cfConnectingIp)) {
-    return cfConnectingIp;
-  }
-
-  return (
-    lastValidXffIp(headers.get('x-forwarded-for')) ??
-    readHeader(headers, ['x-real-ip', 'fly-client-ip']) ??
-    'unknown'
-  );
+  return peer;
 }
 
 function getSecuritySalt(): string {

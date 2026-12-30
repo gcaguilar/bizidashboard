@@ -10,6 +10,7 @@ import { fetchAlerts, fetchSharedDatasetSnapshot, fetchStatus } from '@/lib/api'
 import { buildFallbackDatasetSnapshot, buildFallbackStatus } from '@/services/shared-data'
 import { fetchComparableNetworkBaseline } from '@/lib/network-briefing-baseline'
 import type { CriticalDistrictCount, DistrictOption } from '@/server-functions/home'
+import type { Insight } from '@/lib/insights/types'
 
 // Solo viaja al HTML lo que la portada pinta: el resto del ranking (horas punta,
 // indexabilidad, etc.) no se usa en cliente. La red completa se pide a /api/stations.
@@ -108,6 +109,17 @@ export async function loadHomePageData(locale: Locale = DEFAULT_LOCALE) {
     .map(([name, slug]): DistrictOption => ({ name, slug: slug ?? slugifyDistrictName(name) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
 
+  let featuredInsight: Insight | null = null
+  let featuredInsightMonthKey: string | null = null
+  try {
+    const { getCachedPublicInsights } = await import('@/lib/insights/catalog')
+    const catalog = await getCachedPublicInsights()
+    featuredInsight = catalog?.insights[0] ?? null
+    featuredInsightMonthKey = featuredInsight ? catalog?.targetMonthKey ?? null : null
+  } catch {
+    featuredInsight = null
+  }
+
   return {
     mostUsedStations: mostUsed,
     problemStations: problem,
@@ -120,5 +132,7 @@ export async function loadHomePageData(locale: Locale = DEFAULT_LOCALE) {
     health: briefing.health,
     topCriticalDistricts,
     districts,
+    featuredInsight,
+    featuredInsightMonthKey,
   }
 }

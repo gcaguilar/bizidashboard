@@ -1,37 +1,53 @@
 import { ActivityIndexHint } from '@/app/_components/ActivityIndexHint';
-import { activityIndexUnits } from '@/lib/product-copy';
 import { createFileRoute } from '@tanstack/react-router'
 import { lazy, Suspense, useEffect } from 'react'
 import { DataStateNotice } from '@/app/_components/DataStateNotice'
 import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs'
 import { TrackedLink } from '@/app/_components/TrackedLink';
-import { buildBreadcrumbStructuredData, createReportBreadcrumb } from '@/lib/breadcrumbs'
+import { buildBreadcrumbStructuredData, createReportBreadcrumb, type BreadcrumbItem } from '@/lib/breadcrumbs'
 import { shouldShowDataStateNotice } from '@/lib/data-state'
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales'
+import {
+  createReportTranslator,
+  localizeCoverageLabel,
+  localizeReportEventCategory,
+  localizeReportEventLabel,
+} from '@/lib/i18n/reports'
+import { localizeStructuredData, localizedUrl } from '@/lib/i18n/seo'
+import { useLocale } from '@/lib/i18n/use-locale'
 import { formatMonthLabel } from '@/lib/months'
 import { getBrandName, getCityName, getSystemName } from '@/lib/site'
 import { appRoutes } from '@/lib/routes'
+import { growthOgPath } from '@/lib/growth-og'
 import { formatInteger, formatPercent, formatRatioDelta } from '@/lib/format'
 import { PageShell } from '@/components/layout/page-shell'
 import { EmptyStateCard } from '@/components/ui/empty-state-card'
 import { getReportMonthPageData } from '@/server-functions/informes-month'
 import {
-  DEFAULT_SOCIAL_IMAGE_HEIGHT,
-  DEFAULT_SOCIAL_IMAGE_WIDTH,
   getDefaultSocialImagePath,
   getSiteUrl,
 } from '@/lib/site'
 import { RouteErrorReporter } from '@/lib/route-error-reporting'
 import { buildObservatoryEvent } from '@/lib/analytics'
-import { toJsonLdScript } from '@/lib/structured-data';
-import { DemandFlowCard } from '@/app/dashboard/_components/DemandFlowCard';
+import { toJsonLdScript } from '@/lib/structured-data'
+import { buildSeoHead } from '@/lib/seo-head'
+import { getActivityIndexUnits } from '@/lib/product-copy'
 import { ReportSummary } from '@/app/informes/_components/ReportSummary';
-import { EventSource } from '@/components/EventSource';
 import { ReportDistricts } from '@/app/informes/_components/ReportDistricts';
 import { ReportProblems } from '@/app/informes/_components/ReportProblems';
 import { ReportAnomalies } from '@/app/informes/_components/ReportAnomalies';
 import { ReportConclusions } from '@/app/informes/_components/ReportConclusions';
 import { ReportExportBar } from '@/app/informes/_components/ReportExportBar';
 import { ReportRedistribution } from '@/app/informes/_components/ReportRedistribution';
+import { ReportDemandFlow } from '@/app/informes/_components/ReportDemandFlow';
+import { ReportEventSource } from '@/app/informes/_components/ReportEventSource';
+
+function resolveRouteLocale(match: unknown): Locale {
+  return (
+    (match as { context?: { locale?: Locale } } | undefined)?.context?.locale ??
+    DEFAULT_LOCALE
+  );
+}
 
 // recharts y d3 son pesados y solo se necesitan en esta pagina: cargarlos en
 // un chunk aparte evita incluirlos en el bundle inicial del informe.
@@ -62,44 +78,55 @@ export const REPORTS_CLOSED_CACHE_CONTROL =
   'public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800';
 
 export const Route = createFileRoute('/informes/$month')({
-  loader: async ({ params }): Promise<ReportMonthPageData> =>
-    getReportMonthPageData({ data: params.month }),
+  loader: async ({
+    params,
+    context,
+  }: {
+    params: { month: string };
+    context?: { locale?: Locale };
+  }): Promise<ReportMonthPageData> =>
+    getReportMonthPageData({
+      data: {
+        month: params.month,
+        locale: context?.locale ?? DEFAULT_LOCALE,
+      },
+    }),
   head: (opts) => {
+    const locale = resolveRouteLocale(opts.match)
+    const t = createReportTranslator(locale)
     const month = opts.params.month ?? ''
     const monthPath = appRoutes.reportMonth(month)
-    const monthLabel = formatMonthLabel(month)
-    const title = `Informe ${monthLabel} - ${getBrandName()}`
-    const description = `Informe mensual de ${getSystemName()} ${getCityName()} para ${monthLabel}: resumen ejecutivo, evolución, barrios y problemas recurrentes del servicio.`
-    const socialImagePath = getDefaultSocialImagePath()
-    return {
-      meta: [
-        { title },
-        { charSet: 'utf-8' },
-        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: description },
-        { property: 'og:title', content: title },
-        { property: 'og:description', content: description },
-        { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: getBrandName() },
-        { property: 'og:locale', content: 'es_ES' },
-        { property: 'og:image', content: `${getSiteUrl()}${socialImagePath}` },
-        { property: 'og:image:type', content: 'image/png' },
-        { property: 'og:image:width', content: String(DEFAULT_SOCIAL_IMAGE_WIDTH) },
-        { property: 'og:image:height', content: String(DEFAULT_SOCIAL_IMAGE_HEIGHT) },
-        { property: 'og:image:alt', content: `${getBrandName()} · Informe ${monthLabel}` },
-        { property: 'og:url', content: `${getSiteUrl()}${monthPath}` },
-        { property: 'article:published_time', content: `${month}-01T00:00:00.000Z` },
-        { property: 'article:modified_time', content: opts.loaderData?.report?.generatedAt ?? `${month}-01T00:00:00.000Z` },
-        { name: 'robots', content: opts.loaderData?.monthRow ? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' : 'noindex, follow' },
-        { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:image', content: `${getSiteUrl()}${socialImagePath}` },
-        { name: 'twitter:image:alt', content: `${getBrandName()} · Informe ${monthLabel}` },
-        { name: 'twitter:title', content: title },
-        { name: 'twitter:description', content: description },
-      ],
-      links: [{ rel: 'canonical', href: `${getSiteUrl()}${monthPath}` }],
+    const monthLabel = formatMonthLabel(month, locale)
+    const title = t('report.month.seo.title', {
+      month: monthLabel,
+      brand: getBrandName(),
+    })
+    const description = t('report.month.seo.description', {
+      system: getSystemName(),
+      city: getCityName(),
+      month: monthLabel,
+    })
+    const socialImagePath = /^\d{4}-\d{2}$/.test(month)
+      ? growthOgPath('report', month)
+      : getDefaultSocialImagePath()
+    return buildSeoHead({
       title,
-    }
+      description,
+      path: monthPath,
+      locale,
+      ogType: 'article',
+      robots: opts.loaderData?.monthRow
+        ? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
+        : 'noindex, follow',
+      socialImagePath,
+      extraMeta: [
+        { property: 'article:published_time', content: `${month}-01T00:00:00.000Z` },
+        {
+          property: 'article:modified_time',
+          content: opts.loaderData?.report?.generatedAt ?? `${month}-01T00:00:00.000Z`,
+        },
+      ],
+    })
   },
   errorComponent: InformesMonthErrorPage,
   component: InformesMonthPage,
@@ -117,38 +144,108 @@ export const Route = createFileRoute('/informes/$month')({
 })
 
 function InformesMonthErrorPage({ error }: { error: unknown }) {
+  const locale = useLocale()
+  const t = createReportTranslator(locale)
   return (
     <PageShell>
       <RouteErrorReporter error={error} area="route.reports.month" />
       <section className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Informe no disponible</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+          {t('report.month.error.eyebrow')}
+        </p>
         <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          No se pudo cargar este informe mensual
+          {t('report.month.error.title')}
         </h1>
         <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          Intenta recargar en unos minutos o vuelve al archivo de informes para abrir otro periodo.
+          {t('report.month.error.body')}
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <TrackedLink href={appRoutes.reports()} className="ui-primary-button">Volver al archivo</TrackedLink>
-          <TrackedLink href={appRoutes.status()} className="ui-inline-action">Ver estado</TrackedLink>
+          <TrackedLink href={appRoutes.reports()} className="ui-primary-button">
+            {t('report.month.error.back')}
+          </TrackedLink>
+          <TrackedLink href={appRoutes.status()} className="ui-inline-action">
+            {t('report.month.error.status')}
+          </TrackedLink>
         </div>
       </section>
     </PageShell>
-  );
+  )
 }
 
-function ReportChartsFallback() {
+function ReportChartsFallback({ locale }: { locale: Locale }) {
+  const t = createReportTranslator(locale)
   return (
     <section className="ui-section-card" aria-busy="true">
-      <p className="text-sm text-[var(--muted)]">Cargando gráficos…</p>
+      <p className="text-sm text-[var(--muted)]">{t('report.month.charts.loading')}</p>
     </section>
   );
 }
 
+export function buildReportMonthBreadcrumbs(month: string, locale: Locale) {
+  const t = createReportTranslator(locale)
+  const monthLabel = formatMonthLabel(month, locale)
+  return createReportBreadcrumb(monthLabel, appRoutes.reportMonth(month)).map(
+    (item, index) =>
+      index === 0
+        ? { ...item, label: t('report.breadcrumb.home') }
+        : index === 1
+          ? { ...item, label: t('report.breadcrumb.reports') }
+          : item,
+  )
+}
+
+export function buildReportMonthStructuredData(input: {
+  month: string
+  monthLabel: string
+  generatedAt: string
+  breadcrumbs: BreadcrumbItem[]
+  locale: Locale
+}) {
+  const { month, monthLabel, generatedAt, breadcrumbs, locale } = input
+  const t = createReportTranslator(locale)
+  const rawStructuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      buildBreadcrumbStructuredData(breadcrumbs),
+      {
+        '@type': 'Article',
+        headline: t('report.month.ld.headline', {
+          system: getSystemName(),
+          city: getCityName(),
+          month: monthLabel,
+        }),
+        description: t('report.month.ld.description', {
+          system: getSystemName(),
+          city: getCityName(),
+          month: monthLabel,
+        }),
+        inLanguage: locale === DEFAULT_LOCALE ? 'es-ES' : 'en',
+        mainEntityOfPage: localizedUrl(appRoutes.reportMonth(month), locale),
+        datePublished: `${month}-01T00:00:00.000Z`,
+        dateModified: generatedAt,
+        author: {
+          '@type': 'Organization',
+          name: getBrandName(),
+          url: getSiteUrl(),
+          sameAs: [
+            'https://github.com/gcaguilar/bizidashboard',
+            'https://www.linkedin.com/in/guillermocastella/',
+          ],
+        },
+        publisher: { '@id': `${getSiteUrl()}/#organization` },
+      },
+    ],
+  }
+  return localizeStructuredData(rawStructuredData, locale)
+}
+
 function InformesMonthPage() {
   const { month, monthRow, report, nearbyMonths, dataState, events, unavailable } = Route.useLoaderData()
-  const monthLabel = formatMonthLabel(month)
-  const breadcrumbs = createReportBreadcrumb(monthLabel, appRoutes.reportMonth(month))
+  const locale = useLocale()
+  const t = createReportTranslator(locale)
+  const activityIndexUnits = getActivityIndexUnits(locale)
+  const monthLabel = formatMonthLabel(month, locale)
+  const breadcrumbs = buildReportMonthBreadcrumbs(month, locale)
 
   // Los graficos son un chunk perezoso. La pagina espera a que ReportCharts
   // avise de que ya esta montado (o a un margen de seguridad si el informe no
@@ -190,32 +287,15 @@ function InformesMonthPage() {
       delete document.documentElement.dataset.reportHydrated
     }
   }, [hasCharts])
+
   const structuredData = monthRow
-    ? {
-        '@context': 'https://schema.org',
-        '@graph': [
-          buildBreadcrumbStructuredData(breadcrumbs),
-          {
-            '@type': 'Article',
-            headline: `Actividad de ${getSystemName()} ${getCityName()} en ${monthLabel}`,
-            description: `Informe mensual con resumen ejecutivo, evolución, barrios y problemas recurrentes de ${getSystemName()} ${getCityName()} en ${monthLabel}.`,
-            inLanguage: 'es-ES',
-            mainEntityOfPage: `${getSiteUrl()}${appRoutes.reportMonth(month)}`,
-            datePublished: `${month}-01T00:00:00.000Z`,
-            dateModified: report.generatedAt,
-            author: {
-              '@type': 'Organization',
-              name: getBrandName(),
-              url: getSiteUrl(),
-              sameAs: [
-                'https://github.com/gcaguilar/bizidashboard',
-                'https://www.linkedin.com/in/guillermocastella/',
-              ],
-            },
-            publisher: { '@id': `${getSiteUrl()}/#organization` },
-          },
-        ],
-      }
+    ? buildReportMonthStructuredData({
+        month,
+        monthLabel,
+        generatedAt: report.generatedAt,
+        breadcrumbs,
+        locale,
+      })
     : null
 
   return (
@@ -229,46 +309,86 @@ function InformesMonthPage() {
       <header className="ui-page-hero">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-4xl">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Informe mensual</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+              {t('report.month.hero.eyebrow')}
+            </p>
             <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-              Informe {monthLabel}
+              {t('report.month.hero.title', { month: monthLabel })}
             </h1>
             <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-              Un informe claro para entender qué pasó en la red: cómo evolucionó el uso, qué barrios destacaron y dónde se repitieron los problemas.
+              {t('report.month.hero.intro')}
             </p>
             {report.coverage.expectedDays > 0 ? (
               <p className="mt-3 text-xs font-semibold text-[var(--primary)]">
-                {report.coverage.label} · {report.coverage.coveredDays} de {report.coverage.expectedDays} días disponibles.
+                {t('report.month.coverage', {
+                  label: localizeCoverageLabel(report.coverage.label, locale),
+                  covered: report.coverage.coveredDays,
+                  expected: report.coverage.expectedDays,
+                })}
               </p>
             ) : null}
           </div>
         </div>
       </header>
       {shouldShowDataStateNotice(dataState) ? (
-        <DataStateNotice state={dataState} subject="el informe mensual" description="Este informe depende de los datos históricos disponibles. Revisa el estado si ves huecos o cobertura parcial." href={appRoutes.status()} actionLabel="Revisar estado" />
+        <DataStateNotice
+          state={dataState}
+          locale={locale}
+          subject={t('report.month.dataState.subject')}
+          description={t('report.month.dataState.description')}
+          href={appRoutes.status()}
+          actionLabel={t('report.month.dataState.action')}
+        />
       ) : null}
       {monthRow ? (
         <>
-          <ReportSummary report={report} />
+          <ReportSummary report={report} locale={locale} />
 
           {(events.length > 0 || unavailable.length > 0) && (
             <details className="ui-section-card space-y-3">
-              <summary className="cursor-pointer text-xl font-black">Acontecimientos del mes ({events.length})</summary>
-              {unavailable.length > 0 && <p role="status">Calendario parcial. Fuentes sin actualizar: {unavailable.join(' · ')}.</p>}
+              <summary className="cursor-pointer text-xl font-black">
+                {t('report.month.events.title', { count: events.length })}
+              </summary>
+              {unavailable.length > 0 && (
+                <p role="status">
+                  {t('report.month.events.partial', { sources: unavailable.join(' · ') })}
+                </p>
+              )}
               <p className="text-sm text-[var(--muted)]">
-                Media de la ocupación diaria de la red en las fechas con muestras de este mes.
-                La coincidencia con un acontecimiento no demuestra causalidad. Pulsa una fecha para comparar incidencias.
+                {t('report.month.events.intro')}
               </p>
               <ul className="divide-y divide-[var(--border)] text-sm">
                 {events.map((event, i) => (
                   <li key={i} className="flex flex-wrap justify-between gap-2 py-3">
                     <div>
                       <a className="font-bold underline" href={`${appRoutes.prensa()}?fecha=${event.from}`}>
-                        {event.from}{event.to !== event.from && ` → ${event.to}`} · {event.category} · {event.label}
+                        {event.from}{event.to !== event.from && ` → ${event.to}`} · {localizeReportEventCategory(event.category, locale)} · {localizeReportEventLabel(event.label, locale)}
                       </a>
-                      <div className="text-[var(--muted)]"><EventSource event={event} /></div>
+                      {event.cityEventPath ? (
+                        <>
+                          {' '}
+                          <a className="text-xs underline" href={event.cityEventPath}>
+                            {t('report.month.events.cityEventLink')}
+                          </a>
+                        </>
+                      ) : null}
+                      <div className="text-[var(--muted)]">
+                        <ReportEventSource event={event} locale={locale} />
+                      </div>
                     </div>
-                    <span>{event.occupancy === null ? 'Sin muestras' : `${formatPercent(event.occupancy)} de ocupación · ${event.days} ${event.days === 1 ? 'día' : 'días'}`}</span>
+                    <span>
+                      {event.occupancy === null
+                        ? t('report.month.events.noSamples')
+                        : t(
+                            event.days === 1
+                              ? 'report.month.events.occupancyOne'
+                              : 'report.month.events.occupancyOther',
+                            {
+                              occupancy: formatPercent(event.occupancy),
+                              days: event.days,
+                            },
+                          )}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -277,90 +397,119 @@ function InformesMonthPage() {
 
           <ReportExportBar
             month={month}
-            shareUrl={`${getSiteUrl()}${appRoutes.reportMonth(month)}`}
-            shareText={`Informe de ${getSystemName()} ${getCityName()} · ${monthLabel}`}
+            locale={locale}
+            shareUrl={localizedUrl(appRoutes.reportMonth(month), locale)}
+            shareText={t('report.month.share.text', {
+              system: getSystemName(),
+              city: getCityName(),
+              month: monthLabel,
+            })}
           />
 
           <section className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
             <article className="ui-section-card">
-              <p className="stat-label">Índice de actividad <ActivityIndexHint /></p>
-              <p className="stat-value">{formatInteger(report.headline.demandScore)}</p>
+              <p className="stat-label">
+                {locale === DEFAULT_LOCALE ? 'Índice de actividad' : t('report.month.stat.activityIndex')}{' '}
+                <ActivityIndexHint />
+              </p>
+              <p className="stat-value">{formatInteger(report.headline.demandScore, locale)}</p>
               <p className="text-xs text-[var(--muted)]">{activityIndexUnits.total}</p>
               <p className="text-xs text-[var(--muted)]">
                 {report.headline.demandDeltaRatio !== null
-                  ? `${formatRatioDelta(report.headline.demandDeltaRatio)} vs mes anterior`
-                  : 'Sin comparación disponible'}
+                  ? t('report.month.stat.vsPreviousMonth', {
+                      delta: formatRatioDelta(report.headline.demandDeltaRatio),
+                    })
+                  : t('report.month.stat.noComparison')}
               </p>
             </article>
             <article className="ui-section-card">
-              <p className="stat-label">Ocupación media</p>
+              <p className="stat-label">{t('report.month.stat.occupancy')}</p>
               <p className="stat-value">{formatPercent(report.headline.avgOccupancy)}</p>
               <p className="text-xs text-[var(--muted)]">
                 {report.headline.occupancyDeltaRatio !== null
-                  ? `${formatRatioDelta(report.headline.occupancyDeltaRatio)} vs mes anterior`
-                  : 'Sin comparación disponible'}
+                  ? t('report.month.stat.vsPreviousMonth', {
+                      delta: formatRatioDelta(report.headline.occupancyDeltaRatio),
+                    })
+                  : t('report.month.stat.noComparison')}
               </p>
             </article>
             <article className="ui-section-card">
-              <p className="stat-label">Estaciones activas</p>
-              <p className="stat-value">{formatInteger(report.headline.activeStations)}</p>
+              <p className="stat-label">{t('report.month.stat.activeStations')}</p>
+              <p className="stat-value">{formatInteger(report.headline.activeStations, locale)}</p>
             </article>
             <article className="ui-section-card">
-              <p className="stat-label">Días analizados</p>
+              <p className="stat-label">{t('report.month.stat.days')}</p>
               <p className="stat-value">{report.coverage.coveredDays}</p>
-              <p className="text-xs text-[var(--muted)]">de {report.coverage.expectedDays} días del mes</p>
+              <p className="text-xs text-[var(--muted)]">
+                {t('report.month.stat.daysOf', { expected: report.coverage.expectedDays })}
+              </p>
             </article>
             <article className="ui-section-card">
-              <p className="stat-label">Hora punta</p>
+              <p className="stat-label">{t('report.month.stat.peakHour')}</p>
               <p className="stat-value">
                 {report.headline.peakHour !== null ? `${String(report.headline.peakHour).padStart(2, '0')}:00` : '—'}
               </p>
             </article>
             <article className="ui-section-card">
-              <p className="stat-label">Picos anómalos</p>
+              <p className="stat-label">{t('report.month.stat.anomalies')}</p>
               <p className="stat-value">{report.anomalies.length}</p>
-              <p className="text-xs text-[var(--muted)]">días fuera de lo habitual</p>
+              <p className="text-xs text-[var(--muted)]">{t('report.month.stat.anomaliesNote')}</p>
             </article>
           </section>
 
-          <Suspense fallback={<ReportChartsFallback />}>
-            <ReportCharts report={report} />
+          <Suspense fallback={<ReportChartsFallback locale={locale} />}>
+            <ReportCharts report={report} locale={locale} />
           </Suspense>
 
-          <DemandFlowCard
+          <ReportDemandFlow
             dailyDemand={report.trends.daily}
             windowLabel={monthLabel}
             requestedDays={report.coverage.expectedDays}
+            locale={locale}
           />
 
-          <ReportDistricts report={report} />
+          <ReportDistricts report={report} locale={locale} />
 
-          <ReportProblems report={report} />
+          <ReportProblems report={report} locale={locale} />
 
-          <ReportRedistribution report={report} />
+          <ReportRedistribution report={report} locale={locale} />
 
-          <ReportAnomalies report={report} />
+          <ReportAnomalies report={report} locale={locale} />
 
-          <ReportConclusions report={report} />
+          <ReportConclusions report={report} locale={locale} />
 
           <section className="grid gap-4 lg:grid-cols-3 ui-print-hide">
             <article className="ui-section-card lg:col-span-2">
-              <h2 className="text-xl font-black text-[var(--foreground)]">Sigue explorando</h2>
+              <h2 className="text-xl font-black text-[var(--foreground)]">
+                {t('report.month.action.exploreTitle')}
+              </h2>
               <div className="mt-4 flex flex-wrap gap-2">
-                <TrackedLink href={appRoutes.dashboardConclusions({ month })} ctaEvent={{ source: 'report_month', ctaId: 'open_dashboard', destination: 'dashboard_conclusions', entityType: 'report', monthPresent: true, sourceRole: 'hub', destinationRole: 'dashboard', transitionKind: 'to_dashboard' }} className="ui-primary-button">Analizar este mes</TrackedLink>
-                <TrackedLink href={appRoutes.statsViajes()} ctaEvent={{ source: 'report_month', ctaId: 'view_series', destination: 'stats_viajes', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">Ver la serie mensual</TrackedLink>
-                <TrackedLink href={appRoutes.statsBarrios()} ctaEvent={{ source: 'report_month', ctaId: 'view_districts', destination: 'stats_barrios', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">Comparar barrios</TrackedLink>
-                <TrackedLink href={appRoutes.reports()} trackingEvent={buildObservatoryEvent('report_opened', { surface: 'public', routeKey: 'monthly_report', source: 'report_month_archive' })} className="ui-inline-action">Volver al archivo</TrackedLink>
+                <TrackedLink href={appRoutes.dashboardConclusions({ month })} ctaEvent={{ source: 'report_month', ctaId: 'open_dashboard', destination: 'dashboard_conclusions', entityType: 'report', monthPresent: true, sourceRole: 'hub', destinationRole: 'dashboard', transitionKind: 'to_dashboard' }} className="ui-primary-button">
+                  {t('report.month.action.analyzeMonth')}
+                </TrackedLink>
+                <TrackedLink href={appRoutes.statsViajes()} ctaEvent={{ source: 'report_month', ctaId: 'view_series', destination: 'stats_viajes', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">
+                  {locale === DEFAULT_LOCALE ? 'Ver la serie mensual' : t('report.month.action.viewSeries')}
+                </TrackedLink>
+                <TrackedLink href={appRoutes.statsBarrios()} ctaEvent={{ source: 'report_month', ctaId: 'view_districts', destination: 'stats_barrios', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">
+                  {t('report.month.action.compareDistricts')}
+                </TrackedLink>
+                <TrackedLink href={appRoutes.reports()} trackingEvent={buildObservatoryEvent('report_opened', { surface: 'public', routeKey: 'monthly_report', source: 'report_month_archive' })} className="ui-inline-action">
+                  {t('report.month.action.backArchive')}
+                </TrackedLink>
               </div>
             </article>
             <article className="ui-section-card">
-              <h2 className="text-xl font-black text-[var(--foreground)]">Otros informes</h2>
+              <h2 className="text-xl font-black text-[var(--foreground)]">
+                {t('report.month.other.title')}
+              </h2>
               {nearbyMonths.length === 0 ? (
-                <p className="mt-3 text-sm text-[var(--muted)]">No hay otros meses publicados todavía.</p>
+                <p className="mt-3 text-sm text-[var(--muted)]">{t('report.month.other.empty')}</p>
               ) : (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {nearbyMonths.map((relatedMonth) => (
-                    <TrackedLink key={relatedMonth} href={appRoutes.reportMonth(relatedMonth)} ctaEvent={{ source: 'report_month', ctaId: 'nearby_month', destination: 'monthly_report', entityType: 'report', monthPresent: true, sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">{formatMonthLabel(relatedMonth)}</TrackedLink>
+                    <TrackedLink key={relatedMonth} href={appRoutes.reportMonth(relatedMonth)} ctaEvent={{ source: 'report_month', ctaId: 'nearby_month', destination: 'monthly_report', entityType: 'report', monthPresent: true, sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">
+                      {formatMonthLabel(relatedMonth, locale)}
+                    </TrackedLink>
                   ))}
                 </div>
               )}
@@ -369,8 +518,8 @@ function InformesMonthPage() {
         </>
       ) : (
         <EmptyStateCard
-          title="Informe en preparación"
-          description="Este mes todavía no tiene informe publicado. Los informes se generan automáticamente cuando hay cobertura suficiente."
+          title={t('report.month.empty.title')}
+          description={t('report.month.empty.description')}
         />
       )}
     </PageShell>

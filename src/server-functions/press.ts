@@ -8,12 +8,14 @@ import { fetchDistrictCollection } from '@/lib/districts.server';
 import { getInstanceConfig } from '@/lib/instance-config';
 import { rankings, type StationHistory, type Day } from '@/lib/press';
 import { loadPressCalendar } from '@/lib/press-calendar.server';
+import { getCityEventPath, matchCityEventForPeriod } from '@/lib/city-events';
+import { isGrowthCity } from '@/lib/growth-city';
 
 export const getPressYear = createServerFn({ method: 'GET' })
   .validator(inputValidator(z.number().int().min(1900).max(2100)))
   .handler(async ({ data: year }) => {
     const config = getInstanceConfig();
-    const calendar = loadPressCalendar(year);
+    const calendarPromise = loadPressCalendar(year);
     // DailyStationStat groups recordedAt by UTC day.
     const today = new Date().toISOString().slice(0, 10);
     const stats = await withCache(`press:v2:${config.id}:${year}:${today}`, 3600, async () => {
@@ -51,5 +53,14 @@ export const getPressYear = createServerFn({ method: 'GET' })
       logger.warn('press.history_unavailable', { year, error: String(error) });
       return null;
     });
-    return { ...(await calendar), stats };
+    const calendar = await calendarPromise;
+    const growthCity = isGrowthCity();
+    const events = calendar.events.map((event) => {
+      const cityEvent = growthCity ? matchCityEventForPeriod(event) : null;
+      return {
+        ...event,
+        cityEventPath: cityEvent ? getCityEventPath(cityEvent.year, cityEvent.slug) : null,
+      };
+    });
+    return { ...calendar, events, stats };
   });

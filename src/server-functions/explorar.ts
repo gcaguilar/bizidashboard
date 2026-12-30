@@ -9,14 +9,16 @@ import { getCityName } from '@/lib/site';
 import { fetchAvailableDataMonths } from '@/lib/api';
 import { buildFallbackAvailableMonths } from '@/lib/shared-data-fallbacks';
 import { inputValidator } from '@/server-functions/input-validator';
+import { DEFAULT_LOCALE, LOCALES } from '@/lib/i18n/locales';
 
 const ExploreSearchParamsSchema = z.object({
   q: z.string().trim().max(200).optional(),
-}).default({});
+  locale: z.enum(LOCALES).default(DEFAULT_LOCALE),
+}).prefault({});
 
 export const getExploreLoaderData = createServerFn({ method: 'GET' })
   .validator(inputValidator(ExploreSearchParamsSchema))
-  .handler(async ({ data: { q } }) => {
+  .handler(async ({ data: { q, locale } }) => {
 
   const nowIso = new Date().toISOString();
   const cityName = getCityName();
@@ -36,7 +38,7 @@ export const getExploreLoaderData = createServerFn({ method: 'GET' })
 
   const trimmedQuery = q?.trim() ?? '';
   const searchResults = trimmedQuery
-    ? await searchGlobalContent(trimmedQuery).catch(() => null)
+    ? await searchGlobalContent(trimmedQuery, undefined, locale).catch(() => null)
     : null;
 
   return {

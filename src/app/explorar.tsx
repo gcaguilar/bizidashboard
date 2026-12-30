@@ -33,7 +33,13 @@ export const Route = createFileRoute('/explorar')({
       robots: 'noindex, follow',
     }),
   loaderDeps: ({ search }) => ({ q: search.q }),
-  loader: ({ deps }) => getExploreLoaderData({ data: { q: deps.q } }),
+  loader: ({ deps, context }) =>
+    getExploreLoaderData({
+      data: {
+        q: deps.q,
+        locale: (context as { locale?: 'es' | 'en' } | undefined)?.locale ?? 'es',
+      },
+    }),
   errorComponent: ExploreErrorPage,
   component: ExplorePage,
 });
@@ -101,7 +107,7 @@ function ExploreSearchResults({
       </h2>
       {!hasMatches && (
         <p className="mt-2 text-sm text-[var(--muted)]">
-          No hay resultados para esta búsqueda. Prueba con el nombre o ID de una estación, un barrio o una herramienta.
+          No hay resultados para esta búsqueda. Prueba con el nombre de una estación, un barrio, un destino, un acontecimiento o una herramienta.
         </p>
       )}
       {searchResults.groups

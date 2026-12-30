@@ -48,7 +48,7 @@ export type StationSeoSummary = {
 /** Subconjunto de la estación que pintan las listas (alternativas, directorio). */
 type StationListSnapshot = Pick<
   StationSnapshot,
-  'id' | 'name' | 'bikesAvailable' | 'anchorsFree' | 'capacity'
+  'id' | 'name' | 'bikesAvailable' | 'anchorsFree' | 'capacity' | 'lat' | 'lon'
 >;
 
 /** Lo que la ficha pinta de su propia estación; el resto del ranking no viaja al HTML. */
@@ -69,9 +69,9 @@ export type StationDirectoryRow = Pick<StationSeoSummary, 'currentOccupancy'> & 
 };
 
 export function toStationPageSummary(row: StationSeoSummary): StationPageSummary {
-  const { id, name, bikesAvailable, anchorsFree, capacity } = row.station;
+  const { id, name, bikesAvailable, anchorsFree, capacity, lat, lon } = row.station;
   return {
-    station: { id, name, bikesAvailable, anchorsFree, capacity },
+    station: { id, name, bikesAvailable, anchorsFree, capacity, lat, lon },
     districtSlug: row.districtSlug,
     currentOccupancy: row.currentOccupancy,
     cityAverageOccupancy: row.cityAverageOccupancy,
@@ -84,9 +84,9 @@ export function toRelatedStationSummary(row: StationSeoSummary): RelatedStationS
 }
 
 export function toStationDirectoryRow(row: StationSeoSummary): StationDirectoryRow {
-  const { id, name, bikesAvailable, anchorsFree, capacity } = row.station;
+  const { id, name, bikesAvailable, anchorsFree, capacity, lat, lon } = row.station;
   return {
-    station: { id, name, bikesAvailable, anchorsFree, capacity },
+    station: { id, name, bikesAvailable, anchorsFree, capacity, lat, lon },
     currentOccupancy: row.currentOccupancy,
     turnover: row.turnover
       ? {

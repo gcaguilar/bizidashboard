@@ -150,7 +150,128 @@ export function resolveExternalServiceConfig(env = process.env) {
   };
 }
 
-export function buildContentSecurityPolicy(env = process.env) {
+function resolveFrameAncestors(options) {
+  const values = Array.isArray(options?.frameAncestors) ? options.frameAncestors : [];
+  const origins = unique(
+    values
+      .map((entry) => {
+        if (typeof entry !== 'string' || entry.includes('*')) return '';
+        try {
+          const parsed = new URL(entry);
+          if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return '';
+          return parsed.origin;
+        } catch {
+          return '';
+        }
+      })
+      .filter(Boolean)
+  );
+  return origins.length > 0 ? origins.join(' ') : "'none'";
+}
+
+const EMBED_FRAME_ANCESTOR_ENV_NAMES = [
+  'EMBED_FRAME_ANCESTORS',
+  'CSP_EMBED_FRAME_ANCESTORS',
+  'CSP_FRAME_ANCESTORS_ORIGINS',
+  'CSP_FRAME_ANCESTORS',
+  'EMBED_ALLOWED_ORIGINS',
+  'EMBED_ORIGINS',
+];
+
+const EMBED_SECTIONS = new Set(['estacion', 'barrio', 'informe', 'descubrimiento']);
+
+function normalizeHttpsOrigin(entry) {
+  const candidate = String(entry ?? '').trim();
+  if (!candidate || candidate.includes('*')) return '';
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:') return '';
+    if (parsed.username || parsed.password || !parsed.hostname) return '';
+    if (parsed.origin === 'null') return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Lista explicita de origenes HTTPS autorizados a incrustar widgets `/embed/*`.
+ * Cerrada por defecto: ausente, HTTP, comodines, credenciales o invalidos se
+ * ignoran y nunca relajan la politica global.
+ */
+export function resolveEmbedFrameAncestors(env = process.env) {
+  const raw = readFirst(env, EMBED_FRAME_ANCESTOR_ENV_NAMES);
+  if (!raw) return [];
+  const origins = [];
+  for (const entry of raw.split(',')) {
+    const origin = normalizeHttpsOrigin(entry);
+    if (origin && !origins.includes(origin)) origins.push(origin);
+  }
+  return origins;
+}
+
+function isValidEmbedSegment(value, maxLength) {
+  if (!value || value.length > maxLength) return false;
+  if (value === '.' || value === '..') return false;
+  if (value.includes('/') || value.includes('\\')) return false;
+  if (/%2f|%5c/i.test(value)) return false;
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/u.test(value)) return false;
+  return true;
+}
+
+/** Solo las cuatro familias de widget publicadas son rutas embed validas. */
+export function isValidEmbedPath(pathname) {
+  if (typeof pathname !== 'string' || !pathname.startsWith('/')) return false;
+  if (pathname.includes('?') || pathname.includes('#')) return false;
+  const parts = pathname.split('/');
+  if (parts.length !== 4) return false;
+  if (parts[0] !== '' || parts[1] !== 'embed') return false;
+  const section = parts[2] ?? '';
+  const segment = parts[3] ?? '';
+  if (!EMBED_SECTIONS.has(section)) return false;
+  if (!isValidEmbedSegment(segment, 160)) return false;
+  if (section === 'estacion') return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(segment);
+  if (section === 'barrio') return /^[a-z0-9][a-z0-9-]{0,95}$/u.test(segment);
+  if (section === 'informe') return /^\d{4}-(0[1-9]|1[0-2])$/u.test(segment);
+  return /^[a-z0-9][a-z0-9-]{0,159}$/u.test(segment);
+}
+
+export function buildEmbedContentSecurityPolicy(env = process.env) {
+  const frameAncestors = resolveFrameAncestors({
+    frameAncestors: resolveEmbedFrameAncestors(env),
+  });
+  return [
+    "default-src 'none'",
+    "script-src 'none'",
+    "style-src 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'none'",
+    "frame-src 'none'",
+    "worker-src 'none'",
+    `frame-ancestors ${frameAncestors}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "manifest-src 'none'",
+  ].join('; ');
+}
+
+export function resolveEmbedFrameHeaders(pathname, env = process.env) {
+  const isEmbedPath = isValidEmbedPath(pathname);
+  const frameAncestors = isEmbedPath ? resolveEmbedFrameAncestors(env) : [];
+  const allowEmbedding = isEmbedPath && frameAncestors.length > 0;
+  return {
+    isEmbedPath,
+    allowEmbedding,
+    frameAncestors,
+    xFrameOptions: allowEmbedding ? null : 'DENY',
+    contentSecurityPolicy: isEmbedPath ? buildEmbedContentSecurityPolicy(env) : null,
+  };
+}
+
+export function buildContentSecurityPolicy(env = process.env, options = {}) {
   const config = resolveExternalServiceConfig(env);
   const scriptOrigins = [];
   const connectOrigins = resolveMapOrigins(env);
@@ -188,7 +309,7 @@ export function buildContentSecurityPolicy(env = process.env) {
     `connect-src 'self' ${unique(connectOrigins).join(' ')}`,
     `frame-src 'self' ${unique(frameOrigins).join(' ')}`,
     "worker-src 'self' blob:",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${resolveFrameAncestors(options)}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

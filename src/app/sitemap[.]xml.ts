@@ -3,6 +3,22 @@ import { fetchCachedMonthlyDemandCurve } from '@/lib/analytics-series'
 import { fetchAvailableDataMonths } from '@/lib/api'
 import { isValidMonthKey, REPORT_MONTHS_WINDOW } from '@/lib/months'
 import { appRoutes, getIndexablePublicRouteRegistry } from '@/lib/routes'
+import { destinationPath, type Destination } from '@/lib/destinations'
+import {
+  getCityEventPath,
+  getCityEventYearPath,
+  getCityEvents,
+  type CityEvent,
+} from '@/lib/city-events'
+import {
+  getIndexableCityEventYears,
+  getIndexableCityEvents,
+  getIndexableDestinations,
+  isCityEventsHubIndexable,
+  isDestinationsHubIndexable,
+} from '@/lib/growth-indexability'
+import { getCachedPublicInsights } from '@/lib/insights/catalog'
+import { isGrowthCity } from '@/lib/growth-city'
 import { getDistrictSeoRows } from '@/lib/seo-districts'
 import { getStationSeoRows } from '@/lib/seo-stations'
 import { getRobotsBaseUrl } from '@/lib/site'
@@ -40,15 +56,79 @@ function dedupeEntries(entries: SitemapEntry[]): SitemapEntry[] {
   return uniqueEntries
 }
 
-function buildStaticSitemapXml(): string {
-  const siteUrl = getRobotsBaseUrl()
-  const urls = withEnglishAlternates(
-    getIndexablePublicRouteRegistry().map((entry) => ({
+type GrowthSitemapContext = {
+  destinations: Destination[]
+  events: CityEvent[]
+}
+
+function getGrowthSitemapContext(): GrowthSitemapContext {
+  if (!isGrowthCity()) {
+    return { destinations: [], events: [] }
+  }
+  return {
+    destinations: getIndexableDestinations(),
+    events: getCityEvents(),
+  }
+}
+
+function getIndexableRegistryEntries(
+  context: GrowthSitemapContext,
+  options: { includeInsights: boolean },
+): SitemapEntry[] {
+  const destinationsHubIndexable = isDestinationsHubIndexable(context.destinations)
+  const eventsHubIndexable = isCityEventsHubIndexable(context.events)
+  return getIndexablePublicRouteRegistry()
+    .filter((entry) => {
+      if (entry.href === appRoutes.insights()) {
+        return options.includeInsights
+      }
+      if (entry.href === appRoutes.destinations()) {
+        return destinationsHubIndexable
+      }
+      if (entry.href === appRoutes.events()) {
+        return eventsHubIndexable
+      }
+      return true
+    })
+    .map((entry) => ({
       href: entry.href,
       changeFrequency: entry.sitemap.changeFrequency,
       priority: entry.sitemap.priority,
+    }))
+}
+
+/**
+ * Destinos y eventos se resuelven con su catálogo editorial local: no consultan
+ * disponibilidad en vivo ni históricos por URL, así que también son válidos
+ * en el sitemap estático de respaldo.
+ */
+function buildGrowthDetailEntries(context: GrowthSitemapContext): SitemapEntry[] {
+  return [
+    ...context.destinations.map((destination) => ({
+      href: destinationPath(destination.slug),
+      changeFrequency: 'daily',
+      priority: 0.74,
     })),
-  )
+    ...getIndexableCityEventYears(context.events).map((year) => ({
+      href: getCityEventYearPath(year),
+      changeFrequency: 'weekly',
+      priority: 0.66,
+    })),
+    ...getIndexableCityEvents(context.events).map((event) => ({
+      href: getCityEventPath(event.year, event.slug),
+      changeFrequency: 'monthly',
+      priority: 0.64,
+    })),
+  ]
+}
+
+function buildStaticSitemapXml(): string {
+  const siteUrl = getRobotsBaseUrl()
+  const context = getGrowthSitemapContext()
+  const urls = withEnglishAlternates([
+    ...getIndexableRegistryEntries(context, { includeInsights: false }),
+    ...buildGrowthDetailEntries(context),
+  ])
     .map((entry) => renderSitemapUrlEntry(entry, siteUrl))
     .join('\n')
 
@@ -61,7 +141,7 @@ ${urls}
 
 async function buildSitemapXml(): Promise<string> {
   const siteUrl = getRobotsBaseUrl()
-  const [monthsResponse, monthlySeries, districts, stations] = await Promise.all([
+  const [monthsResponse, monthlySeries, districts, stations, insightsCatalog] = await Promise.all([
     fetchAvailableDataMonths().catch((error) => {
       console.error('[sitemap.xml] fetchAvailableDataMonths failed:', error)
       return { months: [] }
@@ -78,6 +158,10 @@ async function buildSitemapXml(): Promise<string> {
       console.error('[sitemap.xml] getStationSeoRows failed:', error)
       return []
     }),
+    getCachedPublicInsights().catch((error) => {
+      console.error('[sitemap.xml] getCachedPublicInsights failed:', error)
+      return null
+    }),
   ])
   const validMonths = Array.from(
     new Set(
@@ -88,12 +172,11 @@ async function buildSitemapXml(): Promise<string> {
     )
   ).sort((left, right) => right.localeCompare(left, 'es'))
 
+  const growthContext = getGrowthSitemapContext()
   const entries = dedupeEntries(withEnglishAlternates([
-    ...getIndexablePublicRouteRegistry().map((entry) => ({
-      href: entry.href,
-      changeFrequency: entry.sitemap.changeFrequency,
-      priority: entry.sitemap.priority,
-    })),
+    ...getIndexableRegistryEntries(growthContext, {
+      includeInsights: Boolean(insightsCatalog?.insights.length),
+    }),
     ...validMonths.map((month) => ({
       href: appRoutes.reportMonth(month),
       lastModified: reportLastModified(month),
@@ -115,6 +198,20 @@ async function buildSitemapXml(): Promise<string> {
         changeFrequency: 'hourly',
         priority: 0.66,
       })),
+    ...buildGrowthDetailEntries(growthContext),
+    ...(insightsCatalog?.degraded
+      ? []
+      : (insightsCatalog?.insights ?? [])
+          .filter((insight) => insight.indexable)
+          .map((insight) => {
+            const [year = '', month = ''] = insightsCatalog!.targetMonthKey.split('-')
+            return {
+              href: appRoutes.insight(year, month, insight.slug),
+              lastModified: insight.updatedAt,
+              changeFrequency: 'daily',
+              priority: 0.7,
+            }
+          })),
   ]))
 
   const urls = entries

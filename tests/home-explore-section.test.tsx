@@ -14,12 +14,14 @@ vi.mock('@/app/_components/TrackedLink', () => ({
 const CARD_TITLES = [
   'Informes y análisis',
   'Diagnóstico y rendimiento',
+  'Descubre la ciudad',
   'Datos abiertos y desarrolladores',
 ];
 
 const CARD_DESCRIPTIONS = [
   'Consulta la evolución de la red mes a mes, resúmenes por barrios y comparativas de uso.',
   'Detecta qué zonas sufren más desequilibrio y cómo cambia la disponibilidad con el tiempo.',
+  'Consulta destinos habituales, acontecimientos que cambian la ciudad y hallazgos automáticos en los datos.',
   'Descarga datos en CSV, accede a la API pública o conecta tu asistente de IA.',
 ];
 
@@ -30,6 +32,9 @@ const LINK_LABELS = [
   'Estado de la red',
   'Redistribución',
   'Estado de los datos',
+  'Destinos y estaciones cercanas',
+  'Acontecimientos',
+  'Descubrimientos',
   'API y datos abiertos',
   'Conector MCP',
   'Metodología',
@@ -42,13 +47,16 @@ const SITE_DESTINATIONS = [
   '/dashboard',
   '/estadisticas/redistribucion',
   '/estado',
+  '/destinos',
+  '/eventos',
+  '/descubre',
   '/developers',
   '/mcp',
   '/metodologia',
 ];
 
 describe('home explore section', () => {
-  it('renders three exploration cards covering every site destination', () => {
+  it('renders the exploration cards covering every site destination', () => {
     const html = renderToStaticMarkup(<HomeExploreSection />);
 
     expect(html).toContain('Explora la red a tu manera');

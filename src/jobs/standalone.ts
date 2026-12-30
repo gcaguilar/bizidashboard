@@ -21,6 +21,10 @@ import {
   stopMonthlyReportSealJob,
 } from '@/jobs/monthly-report-seal';
 import {
+  startInsightsGenerationJob,
+  stopInsightsGenerationJob,
+} from '@/jobs/insights-generation';
+import {
   startRebalancingPrewarmJob,
   stopRebalancingPrewarmJob,
 } from '@/jobs/rebalancing-prewarm';
@@ -108,6 +112,7 @@ export function initJobs(): void {
   analyticsStartTimer = setTimeout(() => {
     startAnalyticsAggregationJob();
     startMonthlyReportSealJob();
+    startInsightsGenerationJob();
     analyticsStartTimer = null;
     logger.info('jobs.analytics_started_after_delay');
   }, ANALYTICS_START_DELAY_MS);
@@ -132,6 +137,7 @@ export function shutdownJobs(): void {
   stopAnalyticsAggregationJob();
   stopRebalancingPrewarmJob();
   stopMonthlyReportSealJob();
+  stopInsightsGenerationJob();
   jobsInitialized = false;
 }
 

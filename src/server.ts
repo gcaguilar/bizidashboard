@@ -13,8 +13,8 @@ function ensureRuntimeConfiguration(): void {
   if (runtimeConfigurationValidated) {
     return
   }
-  runtimeConfigurationValidated = true
   validateRuntimeConfiguration()
+  runtimeConfigurationValidated = true
 }
 
 export default createServerEntry(

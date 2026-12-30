@@ -30,12 +30,43 @@ describe('locale paths', () => {
     expect(localizePath('/', 'en')).toBe('/en');
     expect(localizePath('/metodologia?x=1#a', 'en')).toBe('/en/metodologia?x=1#a');
     expect(localizePath('/estadisticas/estaciones/12', 'en')).toBe('/en/estadisticas/estaciones/12');
+    expect(localizePath('/destinos', 'en')).toBe('/en/destinos');
+    expect(localizePath('/destinos/plaza-del-pilar', 'en')).toBe('/en/destinos/plaza-del-pilar');
+    expect(localizePath('/destinos/plaza-del-pilar?tab=mapa#faq', 'en')).toBe(
+      '/en/destinos/plaza-del-pilar?tab=mapa#faq',
+    );
     expect(localizePath('/comparar', 'en')).toBe('/comparar');
+    for (const path of [
+      '/estadisticas/barrios',
+      '/estadisticas/barrios/centro',
+      '/comparar/barrios/centro/delicias',
+      '/eventos',
+      '/eventos/2026',
+      '/eventos/2026/cincomarzada',
+      '/informes',
+      '/informes/2026-03',
+      '/descubre',
+      '/descubre/2026/03/ejemplo',
+    ]) {
+      expect(localizePath(path, 'en'), path).toBe(`/en${path}`);
+      expect(isTranslatedPath(path), path).toBe(true);
+    }
     expect(isTranslatedPath('/estadisticas/estaciones')).toBe(false);
+    expect(isTranslatedPath('/destinos/plaza-del-pilar/extra')).toBe(false);
+    expect(isTranslatedPath('/eventos/foo')).toBe(false);
+    expect(isTranslatedPath('/descubre/2026/13/ejemplo')).toBe(false);
   });
 
   it('never changes Spanish paths', () => {
-    for (const path of ['/', '/metodologia', '/estadisticas/estaciones/12', '/comparar?a=1', '/dashboard']) {
+    for (const path of [
+      '/',
+      '/metodologia',
+      '/estadisticas/estaciones/12',
+      '/destinos',
+      '/destinos/plaza-del-pilar',
+      '/comparar?a=1',
+      '/dashboard',
+    ]) {
       expect(localizePath(path, 'es')).toBe(path);
     }
   });
@@ -46,6 +77,10 @@ describe('locale rewrite', () => {
     const rewrite = createLocaleRewrite();
     expect(rewrite.input({ url: new URL('https://x.test/en') }).pathname).toBe('/');
     expect(rewrite.input({ url: new URL('https://x.test/en/metodologia') }).pathname).toBe('/metodologia');
+    expect(rewrite.input({ url: new URL('https://x.test/en/destinos') }).pathname).toBe('/destinos');
+    expect(rewrite.input({ url: new URL('https://x.test/en/destinos/plaza-del-pilar') }).pathname).toBe(
+      '/destinos/plaza-del-pilar',
+    );
     expect(rewrite.input({ url: new URL('https://x.test/en/comparar') }).pathname).toBe('/en/comparar');
     expect(rewrite.input({ url: new URL('https://x.test/metodologia') }).pathname).toBe('/metodologia');
   });
@@ -57,6 +92,9 @@ describe('locale rewrite', () => {
 
     current = '/en?x=1';
     expect(rewrite.output({ url: new URL('https://x.test/metodologia') }).pathname).toBe('/en/metodologia');
+    expect(rewrite.output({ url: new URL('https://x.test/destinos/plaza-del-pilar') }).pathname).toBe(
+      '/en/destinos/plaza-del-pilar',
+    );
     expect(rewrite.output({ url: new URL('https://x.test/') }).pathname).toBe('/en');
     expect(rewrite.output({ url: new URL('https://x.test/comparar') }).pathname).toBe('/comparar');
   });

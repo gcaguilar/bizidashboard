@@ -3,6 +3,7 @@ import serverEntry from '../dist/server/server.js';
 import {
   buildContentSecurityPolicy,
   getContentSecurityPolicyHeader,
+  resolveEmbedFrameHeaders,
 } from '../src/lib/security/csp.mjs';
 import { validateProductionEnv } from './validate-env.mjs';
 
@@ -42,15 +43,27 @@ function stampPeerIp(request, server) {
   return new Request(request, { headers });
 }
 
-function addSecurityHeaders(response) {
+function addSecurityHeaders(response, pathname) {
   const headers = new Headers(response.headers);
+  const reportOnly = CSP_HEADER === 'Content-Security-Policy-Report-Only';
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'DENY');
   headers.set('X-XSS-Protection', '0');
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (!headers.has('Referrer-Policy')) {
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  }
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
-  if (!headers.has('Content-Security-Policy') && !headers.has('Content-Security-Policy-Report-Only')) {
+
+  const embedHeaders = resolveEmbedFrameHeaders(pathname, process.env);
+  if (embedHeaders.isEmbedPath && embedHeaders.contentSecurityPolicy) {
+    // En modo report-only la CSP no aplica frame-ancestors: X-Frame-Options
+    // debe seguir cerrando el widget salvo que la CSP sea enforce.
+    if (embedHeaders.allowEmbedding && !reportOnly) {
+      headers.delete('X-Frame-Options');
+    }
+    headers.set(CSP_HEADER, embedHeaders.contentSecurityPolicy);
+  } else if (!headers.has('Content-Security-Policy') && !headers.has('Content-Security-Policy-Report-Only')) {
     headers.set(CSP_HEADER, CSP_VALUE);
   }
   return new Response(response.body, {
@@ -58,6 +71,14 @@ function addSecurityHeaders(response) {
     statusText: response.statusText,
     headers,
   });
+}
+
+function requestPathname(request) {
+  try {
+    return new URL(request.url).pathname;
+  } catch {
+    return undefined;
+  }
 }
 
 const contentTypes = new Map([
@@ -155,29 +176,31 @@ Bun.serve({
   async fetch(request, server) {
     try {
       const stampedRequest = stampPeerIp(request, server);
+      const pathname = new URL(stampedRequest.url).pathname;
       const staticResponse = await serveStaticAsset(stampedRequest);
       if (staticResponse) {
-        return addSecurityHeaders(staticResponse);
+        return addSecurityHeaders(staticResponse, pathname);
       }
 
-      return addSecurityHeaders(await serverEntry.fetch(stampedRequest));
+      return addSecurityHeaders(await serverEntry.fetch(stampedRequest), pathname);
     } catch (error) {
+      const pathname = requestPathname(request);
       if (isClientAbort(error, request)) {
         // 499: el cliente cerro la conexion, no hay nadie leyendo la respuesta.
-        return new Response(null, { status: 499 });
+        return addSecurityHeaders(new Response(null, { status: 499 }), pathname);
       }
 
       console.error(`[Server] Unhandled error on ${request.method} ${request.url}:`, error);
-      return new Response('Internal Server Error', { status: 500 });
+      return addSecurityHeaders(new Response('Internal Server Error', { status: 500 }), pathname);
     }
   },
   error(error) {
     if (isClientAbort(error)) {
-      return new Response(null, { status: 499 });
+      return addSecurityHeaders(new Response(null, { status: 499 }));
     }
 
     console.error('[Server] Fatal error:', error);
-    return new Response('Internal Server Error', { status: 500 });
+    return addSecurityHeaders(new Response('Internal Server Error', { status: 500 }));
   },
 });
 

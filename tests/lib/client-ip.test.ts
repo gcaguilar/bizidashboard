@@ -25,6 +25,11 @@ describe('cidrContains', () => {
     expect(cidrContains('10.0.0.0/33', '10.0.0.1')).toBe(false);
     expect(cidrContains('10.0.0.0/8', 'not-an-ip')).toBe(false);
   });
+
+  it('normalizes IPv4-mapped IPv6 addresses', () => {
+    expect(cidrContains('173.245.48.0/20', '::ffff:173.245.48.1')).toBe(true);
+    expect(cidrContains('2606:4700::/32', '::ffff:173.245.48.1')).toBe(false);
+  });
 });
 
 describe('getClientIp behind Cloudflare', () => {
@@ -80,9 +85,38 @@ describe('getClientIp behind Cloudflare', () => {
     ).toBe('2001:db8::1');
   });
 
+  it('does not trust client-controlled headers when the server peer stamp is missing', () => {
+    expect(
+      getClientIp(headers({
+        'cf-connecting-ip': '203.0.113.7',
+        'x-forwarded-for': '203.0.113.7',
+        'x-real-ip': '203.0.113.8',
+        'fly-client-ip': '203.0.113.9',
+      }))
+    ).toBe('unknown');
+  });
+
+  it('normalizes IPv4-mapped peers and forwarded addresses', () => {
+    expect(
+      getClientIp(headers({
+        'x-server-peer-ip': '::ffff:173.245.48.10',
+        'cf-connecting-ip': '::ffff:203.0.113.7',
+      }))
+    ).toBe('203.0.113.7');
+
+    expect(
+      getClientIp(headers({
+        'x-server-peer-ip': '::ffff:198.51.100.50',
+        'cf-connecting-ip': '203.0.113.7',
+        'x-forwarded-for': '203.0.113.7',
+      }))
+    ).toBe('198.51.100.50');
+  });
+
   it('returns unknown when nothing valid is present', () => {
     expect(getClientIp(headers({}))).toBe('unknown');
     expect(getClientIp(headers({ 'x-forwarded-for': 'not-an-ip' }))).toBe('unknown');
+    expect(getClientIp(headers({ 'x-server-peer-ip': 'not-an-ip' }))).toBe('unknown');
   });
 });
 

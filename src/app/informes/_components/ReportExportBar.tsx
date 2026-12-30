@@ -7,6 +7,11 @@ import {
   trackEvent,
   type AnalyticsSurface,
 } from '@/lib/analytics';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import {
+  createReportTranslator,
+  localizeReportExportSectionTitle,
+} from '@/lib/i18n/reports';
 import { listReportExportSections } from '@/lib/monthly-report-export';
 import { downloadReportPagePdf } from '@/lib/report-pdf-download';
 import { appRoutes } from '@/lib/routes';
@@ -17,6 +22,7 @@ type ReportExportBarProps = {
   month: string;
   shareUrl?: string;
   shareText?: string;
+  locale?: Locale;
   /** Analytics context. Defaults to the public monthly report route. */
   surface?: AnalyticsSurface;
   routeKey?: string;
@@ -50,12 +56,14 @@ export function ReportExportBar({
   month,
   shareUrl,
   shareText,
+  locale = DEFAULT_LOCALE,
   surface = 'public',
   routeKey = 'monthly_report',
 }: ReportExportBarProps) {
+  const t = createReportTranslator(locale);
   const sections = listReportExportSections();
   const [isGenerating, setIsGenerating] = useState(false);
-  const filename = `informe-${month}.pdf`;
+  const filename = t('report.export.pdfFilename', { month });
 
   function trackExportClick(ctaId: string, exportFormat: 'pdf' | 'csv' | 'json') {
     trackEvent(buildExportClickEvent({
@@ -74,6 +82,25 @@ export function ReportExportBar({
     trackExportClick('report_pdf', 'pdf');
 
     try {
+      // The server-side PDF/API is shared per month and renders the Spanish
+      // route; the English edition captures its own localised page instead.
+      if (locale !== DEFAULT_LOCALE) {
+        const englishRoot = document.querySelector<HTMLElement>('[data-report-export-root]');
+
+        if (englishRoot) {
+          try {
+            await downloadReportPagePdf({ root: englishRoot, filename });
+            trackEvent(buildExportResultEvent('export_success', {
+              surface, routeKey, source: 'report_export', ctaId: 'report_pdf',
+              module: 'report_export_bar', entityType: 'report', exportFormat: 'pdf', result: 'fallback',
+            }));
+            return;
+          } catch (error) {
+            console.error('English report page capture failed; falling back to API PDF.', error);
+          }
+        }
+      }
+
       const response = await fetch(appRoutes.api.reports({ month, format: 'pdf' }));
 
       if (!response.ok) {
@@ -129,10 +156,9 @@ export function ReportExportBar({
     <section className="ui-section-card ui-print-hide">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-black text-[var(--foreground)]">Exportar informe</h2>
+          <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.export.title')}</h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Descarga el informe completo en PDF, con el mismo diseño y gráficos que ves en esta
-            página. También puedes bajar los datos en CSV o JSON.
+            {t('report.export.description')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -143,7 +169,7 @@ export function ReportExportBar({
             aria-busy={isGenerating}
             className="ui-primary-button"
           >
-            {isGenerating ? 'Generando PDF…' : 'Descargar PDF'}
+            {isGenerating ? t('report.export.generating') : t('report.export.downloadPdf')}
           </button>
           <a
             href={appRoutes.api.reports({ month, format: 'csv' })}
@@ -151,7 +177,7 @@ export function ReportExportBar({
             onClick={() => trackExportClick('report_csv', 'csv')}
             className="ui-inline-action"
           >
-            Descargar CSV
+            {t('report.export.downloadCsv')}
           </a>
           <a
             href={appRoutes.api.reports({ month })}
@@ -159,12 +185,19 @@ export function ReportExportBar({
             onClick={() => trackExportClick('report_json', 'json')}
             className="ui-inline-action"
           >
-            Descargar JSON
+            {t('report.export.downloadJson')}
           </a>
           {shareUrl ? (
             <WhatsAppShareLink
               url={shareUrl}
-              text={shareText ?? `Informe de ${getSystemName()} ${getCityName()} · ${month}`}
+              text={
+                shareText ??
+                t('report.export.shareFallback', {
+                  system: getSystemName(),
+                  city: getCityName(),
+                  month,
+                })
+              }
               source="report_export"
               entityType="report"
             />
@@ -174,7 +207,7 @@ export function ReportExportBar({
 
       <details className="mt-2">
         <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">
-          Exportar por sección (CSV)
+          {t('report.export.bySection')}
         </summary>
         <div className="mt-3 flex flex-wrap gap-2">
           {sections.map((section) => (
@@ -185,7 +218,7 @@ export function ReportExportBar({
               onClick={() => trackExportClick('report_section_csv', 'csv')}
               className="ui-chip"
             >
-              {section.title}
+              {localizeReportExportSectionTitle(section.id, section.title, locale)}
             </a>
           ))}
         </div>

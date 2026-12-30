@@ -44,11 +44,12 @@ function entityTypeForGroup(group: string): AnalyticsEntityType | undefined {
  */
 export function HeaderSearch() {
   const navigate = useNavigate();
-  const { t } = useT();
+  const { locale, t } = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [fetched, setFetched] = useState<{ query: string; results: HeaderSearchResult[] }>({
+  const [fetched, setFetched] = useState<{ query: string; locale: typeof locale; results: HeaderSearchResult[] }>({
     query: '',
+    locale,
     results: [],
   });
 
@@ -62,12 +63,12 @@ export function HeaderSearch() {
 
     let cancelled = false;
     const timer = setTimeout(() => {
-      searchHeaderContent({ data: { q: trimmed } })
+      searchHeaderContent({ data: { q: trimmed, locale } })
         .then((results) => {
-          if (!cancelled) setFetched({ query: trimmed, results });
+          if (!cancelled) setFetched({ query: trimmed, locale, results });
         })
         .catch(() => {
-          if (!cancelled) setFetched({ query: trimmed, results: [] });
+          if (!cancelled) setFetched({ query: trimmed, locale, results: [] });
         });
     }, DEBOUNCE_MS);
 
@@ -75,13 +76,13 @@ export function HeaderSearch() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, active, trimmed]);
+  }, [open, active, trimmed, locale]);
 
   const results = useMemo(
-    () => (active && fetched.query === trimmed ? fetched.results : []),
-    [active, fetched, trimmed],
+    () => (active && fetched.query === trimmed && fetched.locale === locale ? fetched.results : []),
+    [active, fetched, trimmed, locale],
   );
-  const loading = active && fetched.query !== trimmed;
+  const loading = active && (fetched.query !== trimmed || fetched.locale !== locale);
 
   const pathname = useLocation().pathname;
   const routeKey = resolveRouteKeyFromPathname(pathname);

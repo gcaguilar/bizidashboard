@@ -1,3 +1,4 @@
+import { isGrowthCity } from '@/lib/growth-city';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { translate, type MessageKey } from '@/lib/i18n/messages';
 import { appRoutes } from '@/lib/routes';
@@ -74,6 +75,13 @@ export const PUBLIC_STATS_NAV_ITEMS: PublicNavItem[] = [
   { id: 'viajes', label: 'Viajes', href: appRoutes.statsViajes(), ctaId: 'viajes' },
   { id: 'redistribucion-landing', label: 'Redistribución', href: appRoutes.statsRedistribucion(), ctaId: 'redistribucion_landing' },
   { id: 'stats-evolucion', label: 'Evolución', href: appRoutes.statsEvolucion(), ctaId: 'stats_evolucion' },
+  ...(isGrowthCity()
+    ? [{ id: 'destinations', label: 'Destinos', href: appRoutes.destinations(), ctaId: 'destinations' }]
+    : []),
+  { id: 'insights', label: 'Descubrimientos', href: appRoutes.insights(), ctaId: 'insights' },
+  ...(isGrowthCity()
+    ? [{ id: 'events', label: 'Acontecimientos', href: appRoutes.events(), ctaId: 'events' }]
+    : []),
 ];
 
 export const FOOTER_LEGAL_ITEMS: PublicNavItem[] = [

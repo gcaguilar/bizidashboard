@@ -1,9 +1,15 @@
 import { MetricEvidence } from '@/app/_components/MetricEvidence';
+import { TrackedLink } from '@/app/_components/TrackedLink';
+import { buildObservatoryEvent } from '@/lib/analytics';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { createReportTranslator, localizeCoverageLabel } from '@/lib/i18n/reports';
 import { formatMonthLabel } from '@/lib/months';
 import type { MonthlyReport } from '@/lib/monthly-report';
+import { appRoutes } from '@/lib/routes';
 
 type ReportSummaryProps = {
   report: MonthlyReport;
+  locale?: Locale;
 };
 
 const TONE_CLASSES: Record<MonthlyReport['balance']['tone'], string> = {
@@ -13,21 +19,26 @@ const TONE_CLASSES: Record<MonthlyReport['balance']['tone'], string> = {
   unknown: 'border-[var(--border)] bg-[var(--secondary)]',
 };
 
-export function ReportSummary({ report }: ReportSummaryProps) {
-  const monthLabel = formatMonthLabel(report.monthKey);
+export function ReportSummary({ report, locale = DEFAULT_LOCALE }: ReportSummaryProps) {
+  const t = createReportTranslator(locale);
+  const monthLabel = formatMonthLabel(report.monthKey, locale);
   const { balance, comparison, coverage } = report;
   const coverageNote =
     coverage.expectedDays > 0
-      ? `${coverage.coveredDays} de ${coverage.expectedDays} días con datos (${coverage.label}).`
-      : 'Sin días de cobertura registrados.';
+      ? t('report.summary.coverage', {
+          covered: coverage.coveredDays,
+          expected: coverage.expectedDays,
+          label: localizeCoverageLabel(coverage.label, locale),
+        })
+      : t('report.summary.noCoverageDays');
 
   return (
     <section className="ui-section-card">
       <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-        Resumen ejecutivo
+        {t('report.summary.eyebrow')}
       </p>
       <h2 className="mt-2 text-xl font-black text-[var(--foreground)]">
-        Qué ha pasado en {monthLabel}
+        {t('report.summary.title', { month: monthLabel })}
       </h2>
 
       <div className={`mt-4 rounded-xl border px-4 py-3 ${TONE_CLASSES[balance.tone]}`}>
@@ -38,15 +49,44 @@ export function ReportSummary({ report }: ReportSummaryProps) {
       <p className="mt-4 text-sm leading-6 text-[var(--muted)]">{report.summary}</p>
       <p className="mt-2 text-xs text-[var(--muted)]">
         {coverageNote}
-        {comparison.isComparable ? ` Comparación: ${comparison.periodLabel}.` : ''}
+        {comparison.isComparable
+          ? t('report.summary.comparison', { period: comparison.periodLabel })
+          : ''}
       </p>
 
-      <MetricEvidence
-        type="estimado"
-        coverage={`${coverage.coveredDays} de ${coverage.expectedDays} días`}
-        window={monthLabel}
-        limitation="Índice para comparar actividad entre meses; no equivale a viajes oficiales."
-      />
+      {locale === DEFAULT_LOCALE ? (
+        <MetricEvidence
+          type="estimado"
+          coverage={`${coverage.coveredDays} de ${coverage.expectedDays} días`}
+          window={monthLabel}
+          limitation="Índice para comparar actividad entre meses; no equivale a viajes oficiales."
+        />
+      ) : (
+        <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
+          <span className="font-semibold text-[var(--foreground)]">
+            {t('report.summary.evidence.type')}.
+          </span>{' '}
+          {t('report.summary.evidence.text', {
+            coverage: t('report.summary.evidence.coverage', {
+              covered: coverage.coveredDays,
+              expected: coverage.expectedDays,
+            }),
+            window: monthLabel,
+          })}{' '}
+          {t('report.summary.evidence.limitation')}{' '}
+          <TrackedLink
+            href={appRoutes.methodology()}
+            trackingEvent={buildObservatoryEvent('observatory_evidence_opened', {
+              surface: 'public',
+              routeKey: 'metric_evidence',
+              source: 'metric_evidence',
+            })}
+            className="underline underline-offset-2 hover:text-[var(--foreground)]"
+          >
+            {t('report.summary.evidence.methodology')}
+          </TrackedLink>
+        </p>
+      )}
     </section>
   );
 }

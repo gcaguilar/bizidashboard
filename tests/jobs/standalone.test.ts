@@ -50,12 +50,37 @@ vi.mock('@/lib/logger', () => ({
   },
 }));
 
+const PROCESS_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
+type ProcessSignal = (typeof PROCESS_SIGNALS)[number];
+type ProcessListener = ReturnType<typeof process.listeners>[number];
+type SignalListenerSnapshot = Map<ProcessSignal, Set<ProcessListener>>;
+
+function snapshotSignalListeners(): SignalListenerSnapshot {
+  return new Map(
+    PROCESS_SIGNALS.map((signal) => [signal, new Set(process.listeners(signal))])
+  );
+}
+
+function removeSignalListenersAddedAfter(snapshot: SignalListenerSnapshot): void {
+  for (const signal of PROCESS_SIGNALS) {
+    const baseline = snapshot.get(signal);
+    if (!baseline) continue;
+    for (const listener of process.listeners(signal)) {
+      if (!baseline.has(listener)) {
+        process.removeListener(signal, listener);
+      }
+    }
+  }
+}
+
 describe('standalone jobs', () => {
   let setTimeoutSpy: ReturnType<typeof vi.spyOn>;
   let clearTimeoutSpy: ReturnType<typeof vi.spyOn>;
+  let signalListenersBeforeTest: SignalListenerSnapshot;
 
   beforeEach(() => {
     vi.resetModules();
+    signalListenersBeforeTest = snapshotSignalListeners();
     vi.clearAllMocks();
     collectionStartMock.mockReset();
     collectionStopMock.mockReset();
@@ -76,6 +101,8 @@ describe('standalone jobs', () => {
   });
 
   afterEach(() => {
+    removeSignalListenersAddedAfter(signalListenersBeforeTest);
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });

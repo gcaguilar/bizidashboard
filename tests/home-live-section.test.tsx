@@ -65,7 +65,7 @@ describe('HomeLiveSection', () => {
     );
 
     expect(html).toContain('Busca y filtra la red');
-    expect(html).toContain('Buscar tu estación, calle o barrio…');
+    expect(html).toContain('Buscar tu estación o barrio…');
     expect(html).toContain('Todas');
     expect(html).toContain('🚲 Con bicis libres');
     expect(html).toContain('🅿️ Con huecos libres');

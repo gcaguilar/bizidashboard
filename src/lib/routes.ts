@@ -1,4 +1,5 @@
 import type { DashboardViewMode } from '@/lib/dashboard-modes';
+import { isGrowthCity } from '@/lib/growth-city';
 import { getInstanceConfig, type InstanceConfig } from '@/lib/instance-config';
 import { getDefaultSocialImagePath, getSiteUrl } from '@/lib/site';
 
@@ -105,6 +106,8 @@ export const appRoutes = {
       right: params?.right,
       scope: params?.scope,
     }),
+  districtCompare: (left: string, right: string) =>
+    `/comparar/barrios/${encodeSegment(left)}/${encodeSegment(right)}`,
   developers: () => '/developers',
   mcp: () => '/mcp',
   developersAlias: () => '/developers',
@@ -139,6 +142,15 @@ export const appRoutes = {
   statsViajes: () => '/estadisticas/viajes',
   statsRedistribucion: () => '/estadisticas/redistribucion',
   statsEvolucion: () => '/estadisticas/evolucion',
+  destinations: () => '/destinos',
+  destination: (slug: string) => `/destinos/${encodeSegment(slug)}`,
+  insights: (params?: { type?: string | null }) => buildQuery('/descubre', { tipo: params?.type }),
+  insight: (year: string | number, month: string, slug: string) =>
+    `/descubre/${encodeSegment(String(year))}/${encodeSegment(month)}/${encodeSegment(slug)}`,
+  events: () => '/eventos',
+  eventYear: (year: string | number) => `/eventos/${encodeSegment(String(year))}`,
+  event: (year: string | number, slug: string) =>
+    `/eventos/${encodeSegment(String(year))}/${encodeSegment(slug)}`,
   dashboardStatus: () => '/dashboard/status',
   dashboardView: (mode: DashboardViewMode | string) =>
     `/dashboard/views/${encodeSegment(mode)}`,
@@ -426,6 +438,24 @@ export function getIndexablePublicRouteRegistry(
       sitemap: { changeFrequency: 'weekly', priority: 0.82 },
     },
     {
+      id: 'destinations',
+      href: appRoutes.destinations(),
+      label: 'Destinos',
+      sitemap: { changeFrequency: 'weekly', priority: 0.8 },
+    },
+    {
+      id: 'insights',
+      href: appRoutes.insights(),
+      label: 'Descubrimientos',
+      sitemap: { changeFrequency: 'daily', priority: 0.82 },
+    },
+    {
+      id: 'events',
+      href: appRoutes.events(),
+      label: 'Acontecimientos',
+      sitemap: { changeFrequency: 'weekly', priority: 0.76 },
+    },
+    {
       id: 'wrapped',
       href: appRoutes.wrapped(),
       label: `${config.brandName} Wrapped ${config.wrappedYear}`,
@@ -461,7 +491,15 @@ export function getIndexablePublicRouteRegistry(
     },
   ];
 
-  return entries.filter((entry) => !entry.feature || config.features[entry.feature]);
+  return entries.filter((entry) => {
+    if (entry.feature && !config.features[entry.feature]) {
+      return false;
+    }
+    if (!isGrowthCity(config) && (entry.id === 'destinations' || entry.id === 'events')) {
+      return false;
+    }
+    return true;
+  });
 }
 
 export const TOOL_PUBLIC_ROUTE_REGISTRY: StaticRouteEntry[] = [

@@ -1,11 +1,37 @@
 import { notFound } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { combineDataStates } from '@/lib/data-state'
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/lib/i18n/locales'
+import { translateDistrict } from '@/lib/i18n/districts'
 import { inputValidator } from '@/server-functions/input-validator'
 
 // Missing ids reach the handler so the page-data endpoint answers 404 (not a
 // 500) when a client calls it without the required parameter.
 const IdInputSchema = z.string().trim().max(64).optional()
+
+const DistrictDetailInputSchema = z
+  .union([
+    z.string().trim().max(64),
+    z.object({
+      slug: z.string().trim().max(64).optional(),
+      locale: z.enum(LOCALES).default(DEFAULT_LOCALE),
+    }),
+  ])
+  .optional()
+  .transform((input) => {
+    if (typeof input === 'string') {
+      return { slug: input, locale: DEFAULT_LOCALE }
+    }
+    return {
+      slug: input?.slug,
+      locale: input?.locale ?? DEFAULT_LOCALE,
+    }
+  })
+
+const DistrictHubInputSchema = z
+  .object({ locale: z.enum(LOCALES).default(DEFAULT_LOCALE) })
+  .prefault({})
 
 export const getPublicStationPageData = createServerFn({ method: 'GET' })
   .validator(inputValidator(IdInputSchema))
@@ -18,17 +44,176 @@ export const getPublicStationPageData = createServerFn({ method: 'GET' })
   })
 
 export const getPublicDistrictPageData = createServerFn({ method: 'GET' })
-  .validator(inputValidator(IdInputSchema))
-  .handler(async ({ data: districtSlug }: { data: string | undefined }) => {
+  .validator(inputValidator(DistrictDetailInputSchema))
+  .handler(async ({ data }: { data: { slug: string | undefined; locale: Locale } }) => {
+    const { slug: districtSlug, locale } = data
     if (!districtSlug) {
       throw notFound()
     }
-    const { getDistrictSeoRowBySlug, getDistrictSeoRows } = await import('@/lib/seo-districts')
-    const [district, districts] = await Promise.all([
-      getDistrictSeoRowBySlug(districtSlug).catch(() => null),
-      getDistrictSeoRows().catch(() => []),
+    const seoDistricts = await import('@/lib/seo-districts')
+    const getSnapshot = (
+      seoDistricts as typeof seoDistricts & {
+        getDistrictSeoSnapshot?: () => Promise<{
+          rows: Awaited<ReturnType<typeof seoDistricts.getDistrictSeoRows>>;
+          generatedAt: string | null;
+          recordedAt: string | null;
+          dataState: Parameters<typeof combineDataStates>[0][number];
+          districtCollectionAvailable: boolean;
+        }>;
+      }
+    ).getDistrictSeoSnapshot
+
+    if (typeof getSnapshot !== 'function') {
+      // Compatibilidad con consumidores/mocks antiguos del módulo.
+      const [district, districts] = await Promise.all([
+        seoDistricts.getDistrictSeoRowBySlug(districtSlug).catch(() => null),
+        seoDistricts.getDistrictSeoRows().catch(() => []),
+      ])
+      if (!district) {
+        return {
+          district: null,
+          districts,
+          analytics: null,
+          dataState: 'ok' as const,
+          generatedAt: null,
+          recordedAt: null,
+          locale,
+        }
+      }
+      const { loadDistrictProfileAnalytics } = await import('@/lib/district-reliability-server')
+      const analytics = await loadDistrictProfileAnalytics({
+        rows: districts,
+        districtSlug: district.slug,
+        ...(locale !== DEFAULT_LOCALE ? { locale } : {}),
+      }).catch(() => null)
+      return {
+        district,
+        districts,
+        analytics,
+        dataState: analytics?.dataState ?? ('ok' as const),
+        generatedAt: analytics?.generatedAt ?? null,
+        recordedAt: analytics?.recordedAt ?? null,
+        locale,
+      }
+    }
+
+    const snapshot = await getSnapshot()
+
+    // Un fallo de la fuente de datos no es un 404: debe llegar al error de la
+    // ruta para no confundir «barrio inexistente» con «datos no disponibles».
+    if (
+      snapshot.dataState === 'error' ||
+      snapshot.dataState === 'loading' ||
+      (!snapshot.districtCollectionAvailable && snapshot.rows.length === 0)
+    ) {
+      throw new Error(translateDistrict(locale, 'district.loader.error.load'))
+    }
+
+    const district = snapshot.rows.find((row) => row.slug === districtSlug) ?? null
+    if (!district) {
+      if (snapshot.dataState === 'empty' || snapshot.dataState === 'no_coverage') {
+        throw new Error(translateDistrict(locale, 'district.loader.error.empty'))
+      }
+      return {
+        district: null,
+        districts: snapshot.rows,
+        analytics: null,
+        dataState: snapshot.dataState,
+        generatedAt: snapshot.generatedAt,
+        recordedAt: snapshot.recordedAt,
+        locale,
+      }
+    }
+
+    const { loadDistrictProfileAnalytics } = await import('@/lib/district-reliability-server')
+    const analytics = await loadDistrictProfileAnalytics({
+      rows: snapshot.rows,
+      districtSlug: district.slug,
+      ...(locale !== DEFAULT_LOCALE ? { locale } : {}),
+    }).catch(() => null)
+    const dataState = combineDataStates([
+      snapshot.dataState,
+      analytics?.dataState ?? 'no_coverage',
     ])
-    return { district, districts }
+    return {
+      district,
+      districts: snapshot.rows,
+      analytics,
+      dataState,
+      generatedAt: snapshot.generatedAt ?? analytics?.generatedAt ?? null,
+      recordedAt: snapshot.recordedAt ?? analytics?.recordedAt ?? null,
+      locale,
+    }
+  })
+
+export const getPublicDistrictHubPageData = createServerFn({ method: 'GET' })
+  .validator(inputValidator(DistrictHubInputSchema))
+  .handler(async ({ data }: { data: { locale: Locale } }) => {
+    const locale = data?.locale ?? DEFAULT_LOCALE
+    const seoDistricts = await import('@/lib/seo-districts')
+    const { appRoutes } = await import('@/lib/routes')
+    const { buildDistrictHubLocalizedContent } = seoDistricts
+    const { evaluatePageIndexability } = await import('@/lib/seo-policy')
+    const t = (await import('@/lib/i18n/districts')).createDistrictTranslator(locale)
+    const { getBrandName, getCityName, getSystemName } = await import('@/lib/site')
+
+    const getSnapshot = (
+      seoDistricts as typeof seoDistricts & {
+        getDistrictSeoSnapshot?: () => Promise<{
+          rows: Awaited<ReturnType<typeof seoDistricts.getDistrictSeoRows>>;
+        }>;
+      }
+    ).getDistrictSeoSnapshot
+    const rows =
+      typeof getSnapshot === 'function'
+        ? (await getSnapshot()).rows
+        : await seoDistricts.getDistrictSeoRows().catch(() => [])
+    const path = appRoutes.statsBarrios()
+    const content = buildDistrictHubLocalizedContent({
+      rows,
+      generatedAt: new Date().toISOString(),
+      locale,
+    })
+    const indexability = evaluatePageIndexability({
+      path,
+      canonicalPath: path,
+      pageType: 'data_hub',
+      hasMeaningfulContent: true,
+      hasData: rows.length > 0,
+      requiresStrongCoverage: true,
+      thresholds: [
+        {
+          label: 'section-items',
+          current: Math.min(rows.length, 8),
+          minimum: 3,
+        },
+      ],
+    })
+    return {
+      path,
+      config: {
+        slug: 'barrios-bizi-zaragoza',
+        title: t('district.hub.hero.title', {
+          city: getCityName(),
+          system: getSystemName(),
+        }),
+        description: t('district.hub.seo.description', {
+          city: getCityName(),
+          system: getSystemName(),
+        }),
+        keywords: [],
+        heroKicker: t('district.hub.hero.eyebrow'),
+        cadenceLabel: t('district.hub.cadence'),
+        primaryCta: {
+          href: appRoutes.advancedMap(),
+          label: t('district.hub.cta.map'),
+          destination: 'stats_map',
+        },
+        brand: getBrandName(),
+      },
+      content,
+      indexability,
+    }
   })
 
 export const getUtilityLandingPageData = createServerFn({ method: 'GET' }).handler(async () => {

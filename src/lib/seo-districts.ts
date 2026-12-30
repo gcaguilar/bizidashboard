@@ -9,7 +9,14 @@ import {
   isDistrictCollection,
 } from '@/lib/districts';
 import { fetchDistrictCollection } from '@/lib/districts.server';
+import { combineDataStates, type DataState } from '@/lib/data-state';
+import { formatDecimal, formatInteger } from '@/lib/format';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { createDistrictTranslator } from '@/lib/i18n/districts';
 import { parseJsonWithGuard } from '@/lib/json';
+import { appRoutes } from '@/lib/routes';
+import { getActivityIndexUnits } from '@/lib/product-copy';
+export { buildDistrictStructuredData } from '@/lib/seo-districts-structured-data';
 
 export type DistrictSeoStation = {
   stationId: string;
@@ -30,6 +37,8 @@ export type DistrictSeoRow = {
   capacity: number;
   avgTurnover: number;
   avgAvailabilityRisk: number;
+  incompleteTurnover?: boolean;
+  incompleteAvailability?: boolean;
   topStations: DistrictSeoStation[];
 };
 
@@ -40,6 +49,114 @@ export function slugifyDistrictName(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Mismo umbral de 10 minutos que la etiqueta de frescura de la interfaz
+ * (`freshness.ts`) y las métricas de frescura. Un snapshot de barrio no puede
+ * presentarse como disponibilidad actual si alguna estación está caducada.
+ */
+export const DISTRICT_DATA_STALE_AFTER_MS = 10 * 60_000;
+
+export type DistrictSeoSnapshot = {
+  rows: DistrictSeoRow[];
+  generatedAt: string | null;
+  recordedAt: string | null;
+  dataState: DataState;
+  districtCollectionAvailable: boolean;
+};
+
+export function isDistrictRecordedAtFresh(
+  recordedAt: string | null | undefined,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!recordedAt) {
+    return false;
+  }
+
+  const recordedTime = Date.parse(recordedAt);
+  if (!Number.isFinite(recordedTime)) {
+    return false;
+  }
+
+  return recordedTime <= nowMs && nowMs - recordedTime <= DISTRICT_DATA_STALE_AFTER_MS;
+}
+
+export function isDistrictDataStateCurrent(
+  dataState: DataState | null | undefined,
+): boolean {
+  return dataState === 'ok' || dataState === 'partial';
+}
+
+export function getLatestDistrictRecordedAt(
+  stations: readonly Pick<StationSnapshot, 'recordedAt'>[],
+): string | null {
+  let latestTime = Number.NEGATIVE_INFINITY;
+  let latestIso: string | null = null;
+
+  for (const station of stations) {
+    if (!station.recordedAt) continue;
+    const time = Date.parse(station.recordedAt);
+    if (Number.isFinite(time) && time > latestTime) {
+      latestTime = time;
+      latestIso = station.recordedAt;
+    }
+  }
+
+  return latestIso;
+}
+
+export function resolveDistrictSnapshotDataState(input: {
+  responseState?: DataState | null;
+  stations?: readonly Pick<StationSnapshot, 'recordedAt'>[] | null;
+  rankingStates?: readonly (DataState | null | undefined)[];
+  hasDistrictCollection?: boolean;
+  failed?: boolean;
+  nowMs?: number;
+}): DataState {
+  const {
+    responseState,
+    stations,
+    rankingStates = [],
+    hasDistrictCollection = true,
+    failed = false,
+    nowMs = Date.now(),
+  } = input;
+  const stationList = stations ?? [];
+
+  if (failed || responseState === 'error') {
+    return 'error';
+  }
+
+  if (responseState === 'loading') {
+    return 'loading';
+  }
+
+  if (responseState === 'no_coverage') {
+    return 'no_coverage';
+  }
+
+  if (responseState === 'stale') {
+    return 'stale';
+  }
+
+  if (responseState === 'empty' || stationList.length === 0) {
+    return 'empty';
+  }
+
+  if (stationList.some((station) => !isDistrictRecordedAtFresh(station.recordedAt, nowMs))) {
+    return 'stale';
+  }
+
+  if (responseState === 'partial') {
+    return 'partial';
+  }
+
+  return combineDataStates([
+    responseState ?? 'ok',
+    hasDistrictCollection ? 'ok' : 'no_coverage',
+    ...rankingStates,
+  ]);
 }
 
 type MinimalRankingRow = {
@@ -96,6 +213,8 @@ export function buildDistrictSeoRows({
     };
 
     current.stationCount += 1;
+    if (!Number.isFinite(stationTurnoverMap.get(station.id))) current.incompleteTurnover = true;
+    if (!Number.isFinite(stationAvailabilityMap.get(station.id))) current.incompleteAvailability = true;
     current.bikesAvailable += station.bikesAvailable;
     current.anchorsFree += station.anchorsFree;
     current.capacity += station.capacity;
@@ -138,34 +257,61 @@ export function buildDistrictSeoRows({
     );
 }
 
-export const getDistrictSeoRows = cache(async (): Promise<DistrictSeoRow[]> => {
-  const stationsResponse = await fetchStations().catch(() => ({
-    stations: [],
-    generatedAt: new Date().toISOString(),
-  }));
-  const stationCount = Math.max(stationsResponse.stations.length, 1);
+async function loadDistrictSeoSnapshot(): Promise<DistrictSeoSnapshot> {
+  let stationsFailed = false;
+  const stationsResponse = await fetchStations().catch(() => {
+    stationsFailed = true;
+    return null;
+  });
+  const stations = stationsResponse?.stations ?? [];
+  const stationCount = Math.max(stations.length, 1);
+  let turnoverFailed = false;
+  let availabilityFailed = false;
   const [districtCollection, turnoverResponse, availabilityResponse] = await Promise.all([
     fetchDistrictCollection().catch(() => null),
-    fetchRankings('turnover', stationCount).catch(() => ({
-      type: 'turnover' as const,
-      limit: stationCount,
-      rankings: [],
-      generatedAt: new Date().toISOString(),
-    })),
-    fetchRankings('availability', stationCount).catch(() => ({
-      type: 'availability' as const,
-      limit: stationCount,
-      rankings: [],
-      generatedAt: new Date().toISOString(),
-    })),
+    fetchRankings('turnover', stationCount).catch(() => {
+      turnoverFailed = true;
+      return null;
+    }),
+    fetchRankings('availability', stationCount).catch(() => {
+      availabilityFailed = true;
+      return null;
+    }),
   ]);
 
-  return buildDistrictSeoRows({
-    stations: stationsResponse.stations,
+  const rows = buildDistrictSeoRows({
+    stations,
     districtCollection,
-    turnoverRankings: turnoverResponse.rankings,
-    availabilityRankings: availabilityResponse.rankings,
+    turnoverRankings: turnoverResponse?.rankings ?? [],
+    availabilityRankings: availabilityResponse?.rankings ?? [],
   });
+  const recordedAt = getLatestDistrictRecordedAt(stations);
+  const dataState = resolveDistrictSnapshotDataState({
+    failed: stationsFailed,
+    responseState: stationsResponse?.dataState ?? null,
+    stations,
+    rankingStates: [
+      turnoverFailed || !turnoverResponse ? 'no_coverage' : turnoverResponse.dataState,
+      availabilityFailed || !availabilityResponse ? 'no_coverage' : availabilityResponse.dataState,
+    ],
+    hasDistrictCollection: districtCollection !== null,
+    nowMs: Date.now(),
+  });
+
+  return {
+    rows,
+    generatedAt: stationsResponse?.generatedAt ?? null,
+    recordedAt,
+    dataState,
+    districtCollectionAvailable: districtCollection !== null,
+  };
+}
+
+export const getDistrictSeoSnapshot = cache(loadDistrictSeoSnapshot);
+
+export const getDistrictSeoRows = cache(async (): Promise<DistrictSeoRow[]> => {
+  const snapshot = await getDistrictSeoSnapshot();
+  return snapshot.rows;
 });
 
 export const getDistrictSeoRowBySlug = cache(async (slug: string): Promise<DistrictSeoRow | null> => {
@@ -210,3 +356,103 @@ export const getDistrictSlugsFromGeoJson = cache(async (): Promise<string[]> => 
     return [];
   }
 });
+
+
+export type DistrictHubContent = {
+  generatedAt: string;
+  summary: string;
+  stats: Array<{ label: string; value: string; detail: string }>;
+  sectionTitle: string;
+  sectionItems: Array<{
+    title: string;
+    detail: string;
+    href?: string;
+    badge?: string;
+  }>;
+  emptyReason?: string;
+};
+
+/**
+ * Hub content in the requested locale. The existing Spanish hub keeps using the
+ * generic SEO landing loader; this builder feeds the English version with the
+ * same district rows and equivalent wording.
+ */
+export function buildDistrictHubLocalizedContent(input: {
+  rows: readonly DistrictSeoRow[];
+  generatedAt: string;
+  locale?: Locale;
+}): DistrictHubContent {
+  const locale = input.locale ?? DEFAULT_LOCALE;
+  const t = createDistrictTranslator(locale);
+  const units = getActivityIndexUnits(locale);
+  const rows = input.rows;
+
+  if (rows.length === 0) {
+    return {
+      generatedAt: input.generatedAt,
+      summary: t('district.hub.seo.description'),
+      stats: [
+        {
+          label: t('district.hub.fallback.stats.coverage.label'),
+          value: t('district.hub.fallback.stats.coverage.value'),
+          detail: t('district.hub.fallback.stats.coverage.detail'),
+        },
+        {
+          label: t('district.hub.fallback.stats.status.label'),
+          value: t('district.hub.fallback.stats.status.value'),
+          detail: t('district.hub.fallback.stats.status.detail'),
+        },
+        {
+          label: t('district.hub.fallback.stats.while.label'),
+          value: t('district.hub.fallback.stats.while.value'),
+          detail: t('district.hub.fallback.stats.while.detail'),
+        },
+      ],
+      sectionTitle: t('district.hub.fallback.sectionTitle'),
+      sectionItems: [],
+      emptyReason: t('district.hub.empty.reason'),
+    };
+  }
+
+  return {
+    generatedAt: input.generatedAt,
+    summary: t('district.hub.hero.summary'),
+    stats: [
+      {
+        label: t('district.hub.stats.districts.label'),
+        value: formatInteger(rows.length, locale),
+        detail: t('district.hub.stats.districts.detail'),
+      },
+      {
+        label: t('district.hub.stats.stations.label'),
+        value: formatInteger(
+          rows.reduce((sum, district) => sum + district.stationCount, 0),
+          locale,
+        ),
+        detail: t('district.hub.stats.stations.detail'),
+      },
+      {
+        label: t('district.hub.stats.bikes.label'),
+        value: formatInteger(
+          rows.reduce((sum, district) => sum + district.bikesAvailable, 0),
+          locale,
+        ),
+        detail: t('district.hub.stats.bikes.detail'),
+      },
+    ],
+    sectionTitle: t('district.hub.section.title'),
+    sectionItems: rows.slice(0, 8).map((district, index) => ({
+      title: `${index + 1}. ${district.name}`,
+      detail: t('district.hub.item.detail', {
+        stations: formatInteger(district.stationCount, locale),
+        activity: formatDecimal(district.avgTurnover, locale),
+        unit: units.perDay,
+        bikes: formatInteger(district.bikesAvailable, locale),
+      }),
+      href: appRoutes.districtDetail(district.slug),
+      badge: `${formatInteger(district.stationCount, locale)} ${t(
+        'district.compare.option.secondaryLabel',
+      ).toLowerCase()}`,
+    })),
+  };
+}

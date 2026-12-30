@@ -22,6 +22,7 @@ import type { Locale } from '@/lib/i18n/locales';
 import { translate } from '@/lib/i18n/messages';
 import { useT } from '@/lib/i18n/use-locale';
 import { localizeStructuredData } from '@/lib/i18n/seo';
+import { MetricRegistrySection } from '@/app/metodologia/_components/MetricRegistrySection';
 
 export const Route = createFileRoute('/metodologia')({
   head: ({ match }) =>
@@ -188,6 +189,8 @@ function MethodologyPage() {
           </p>
         </article>
       </section>
+
+      <MetricRegistrySection locale={locale} />
 
       <section className="ui-section-card">
         <div>

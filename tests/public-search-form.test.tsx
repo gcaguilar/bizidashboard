@@ -42,7 +42,7 @@ describe('PublicSearchForm', () => {
 
   it('suggests a station and navigates to its sheet', () => {
     render(<PublicSearchForm stations={STATIONS} />);
-    const input = screen.getByRole('searchbox');
+    const input = screen.getByRole('combobox');
 
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'Plaza' } });
@@ -51,9 +51,43 @@ describe('PublicSearchForm', () => {
     expect(navigateMock).toHaveBeenCalledWith({ to: '/estadisticas/estaciones/101' });
   });
 
+  it('renders the station or district placeholder by default', () => {
+    render(<PublicSearchForm stations={STATIONS} />);
+    const input = screen.getByRole('combobox');
+    expect(input.getAttribute('placeholder')).toBe(
+      'Busca una estación o barrio por nombre o ID',
+    );
+    expect(screen.getByText('Buscar estación o barrio')).toBeTruthy();
+  });
+
+  it('uses unique ids and coherent combobox/listbox ARIA attributes', () => {
+    render(
+      <>
+        <PublicSearchForm stations={STATIONS} />
+        <PublicSearchForm stations={STATIONS} />
+      </>,
+    );
+    const inputs = screen.getAllByRole('combobox') as HTMLInputElement[];
+    expect(inputs).toHaveLength(2);
+    expect(inputs[0].id).not.toBe(inputs[1].id);
+    expect(document.querySelectorAll(`label[for="${inputs[0].id}"]`)).toHaveLength(1);
+    expect(document.querySelectorAll(`label[for="${inputs[1].id}"]`)).toHaveLength(1);
+
+    fireEvent.focus(inputs[0]);
+    fireEvent.change(inputs[0], { target: { value: 'Plaza' } });
+    const listbox = screen.getByRole('listbox');
+    expect(listbox.id).toBe(inputs[0].getAttribute('aria-controls'));
+    expect(inputs[0].getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.keyDown(inputs[0], { key: 'ArrowDown' });
+    const option = screen.getByRole('option', { name: /Plaza Aragón/ });
+    expect(option.id).toBe(inputs[0].getAttribute('aria-activedescendant'));
+    expect(option.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('suggests districts with a badge and navigates to the district page', () => {
     render(<PublicSearchForm stations={[]} districts={[{ name: 'Delicias', slug: 'delicias' }]} />);
-    const input = screen.getByRole('searchbox');
+    const input = screen.getByRole('combobox');
 
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'Del' } });

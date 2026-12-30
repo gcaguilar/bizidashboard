@@ -7,7 +7,8 @@ import {
 } from '@/lib/auth/developer-principal';
 import { recordSecurityEvent } from '@/lib/security/audit';
 import { readApiKey } from '@/lib/security/http';
-import { consumeRateLimit, getRateLimitHeaders } from '@/lib/security/rate-limit';
+import * as rateLimit from '@/lib/security/rate-limit';
+import type { RateLimitDecision } from '@/lib/security/rate-limit';
 import {
   validateApiKey,
   getApiKeyRateLimits,
@@ -120,11 +121,59 @@ async function isAccountKeyAllowedForCurrentCity(apiKeyInfo: ApiKeyInfo): Promis
   }
 }
 
+async function rejectRateLimited(
+  options: PublicApiAccessOptions,
+  decision: RateLimitDecision,
+): Promise<PublicApiAccessResult> {
+  const headers = rateLimit.getRateLimitHeaders(decision);
+  await recordSecurityEvent({
+    eventType: 'rate_limit_exceeded',
+    route: options.route,
+    requestId: options.requestId,
+    ip: options.clientIp,
+    userAgent: options.userAgent,
+    outcome: 'denied',
+    reasonCode: 'rate_limit',
+  });
+
+  return {
+    ok: false,
+    response: Response.json(
+      { error: 'Too many requests for this route.' },
+      {
+        status: 429,
+        headers: {
+          ...headers,
+          'Retry-After': String(decision.retryAfterSeconds),
+        },
+      }
+    ),
+  };
+}
+
 export async function enforcePublicApiAccess(
   options: PublicApiAccessOptions
 ): Promise<PublicApiAccessResult> {
   const providedKey = readApiKey(options.request.headers);
-  const candidateApiKey = await validateApiKey(providedKey);
+
+  // En rutas donde la clave es opcional, el limite anonimo por IP se aplica
+  // ANTES de validar credenciales: asi una clave inventada no fuerza consultas
+  // de validacion una vez agotado el cupo de la IP.
+  const anonymousRateOptions = {
+    namespace: `${options.namespace}:key`,
+    identifierParts: [options.clientIp],
+    limit: options.limit,
+    windowMs: options.windowMs,
+  };
+  let preAuthDecision: RateLimitDecision | null = null;
+  if (!options.requireApiKey) {
+    preAuthDecision = await rateLimit.consumeRateLimit(anonymousRateOptions);
+    if (!preAuthDecision.allowed && preAuthDecision.backend !== 'unavailable') {
+      return rejectRateLimited(options, preAuthDecision);
+    }
+  }
+
+  const candidateApiKey = providedKey ? await validateApiKey(providedKey) : null;
   const apiKeyInfo = candidateApiKey && await isAccountKeyAllowedForCurrentCity(candidateApiKey)
     ? candidateApiKey
     : null;
@@ -186,58 +235,45 @@ export async function enforcePublicApiAccess(
   // Each identified caller gets its own bucket: a key uses whatever limit it
   // was granted, an authenticated Auth0 user is keyed by their stable `sub`,
   // and anonymous callers share the route's per-IP allowance.
-  let rateLimits: { limit: number; windowMs: number };
-  let rateLimitKey: string;
-
+  let decision: RateLimitDecision;
   if (apiKeyInfo) {
-    rateLimits = getApiKeyRateLimits(apiKeyInfo);
-    rateLimitKey = apiKeyInfo.id;
+    const rateLimits = getApiKeyRateLimits(apiKeyInfo);
+    decision = await rateLimit.consumeRateLimit({
+      namespace: `${options.namespace}:key`,
+      identifierParts: [apiKeyInfo.id],
+      limit: rateLimits.limit,
+      windowMs: rateLimits.windowMs,
+    });
   } else if (principal) {
-    rateLimits = { limit: DEFAULT_RATE_LIMIT, windowMs: DEFAULT_RATE_WINDOW_MS };
-    rateLimitKey = getPrincipalRateLimitKey(principal);
+    decision = await rateLimit.consumeRateLimit({
+      namespace: `${options.namespace}:key`,
+      identifierParts: [getPrincipalRateLimitKey(principal)],
+      limit: DEFAULT_RATE_LIMIT,
+      windowMs: DEFAULT_RATE_WINDOW_MS,
+    });
+  } else if (preAuthDecision) {
+    decision = preAuthDecision;
   } else {
-    rateLimits = { limit: options.limit, windowMs: options.windowMs };
-    rateLimitKey = options.clientIp;
+    decision = await rateLimit.consumeRateLimit(anonymousRateOptions);
   }
 
-  const keyDecision = await consumeRateLimit({
-    namespace: `${options.namespace}:key`,
-    identifierParts: [rateLimitKey],
-    limit: rateLimits.limit,
-    windowMs: rateLimits.windowMs,
-  });
+  if (preAuthDecision && (apiKeyInfo || principal)) {
+    if (typeof rateLimit.releaseRateLimit === 'function') {
+      try {
+        await rateLimit.releaseRateLimit(anonymousRateOptions);
+      } catch {
+        // Devolver el cupo anonimo provisional es best-effort.
+      }
+    }
+  }
 
-  const headers = getRateLimitHeaders(keyDecision);
-
-  if (!keyDecision.allowed && keyDecision.backend !== 'unavailable') {
-    await recordSecurityEvent({
-      eventType: 'rate_limit_exceeded',
-      route: options.route,
-      requestId: options.requestId,
-      ip: options.clientIp,
-      userAgent: options.userAgent,
-      outcome: 'denied',
-      reasonCode: 'rate_limit',
-    });
-
-    return {
-      ok: false,
-      response: Response.json(
-        { error: 'Too many requests for this route.' },
-        {
-          status: 429,
-          headers: {
-            ...headers,
-            'Retry-After': String(keyDecision.retryAfterSeconds),
-          },
-        }
-      ),
-    };
+  if (!decision.allowed && decision.backend !== 'unavailable') {
+    return rejectRateLimited(options, decision);
   }
 
   return {
     ok: true,
-    headers,
+    headers: rateLimit.getRateLimitHeaders(decision),
     providedKey,
     apiKeyInfo,
     principal,

@@ -2,9 +2,11 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { searchGlobalContent } from '@/lib/global-search';
 import { inputValidator } from '@/server-functions/input-validator';
+import { DEFAULT_LOCALE, LOCALES } from '@/lib/i18n/locales';
 
 const GlobalSearchInputSchema = z.object({
   q: z.string().trim().max(200).default(''),
+  locale: z.enum(LOCALES).default(DEFAULT_LOCALE),
 }).prefault({});
 
 export type HeaderSearchResult = {
@@ -24,12 +26,12 @@ const MAX_RESULTS_PER_GROUP = 4;
  */
 export const searchHeaderContent = createServerFn({ method: 'GET' })
   .validator(inputValidator(GlobalSearchInputSchema))
-  .handler(async ({ data: { q } }): Promise<HeaderSearchResult[]> => {
+  .handler(async ({ data: { q, locale } }): Promise<HeaderSearchResult[]> => {
     if (q.length < 2) {
       return [];
     }
 
-    const response = await searchGlobalContent(q, MAX_RESULTS_PER_GROUP).catch(() => null);
+    const response = await searchGlobalContent(q, MAX_RESULTS_PER_GROUP, locale).catch(() => null);
     if (!response) {
       return [];
     }

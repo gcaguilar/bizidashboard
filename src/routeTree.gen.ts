@@ -61,6 +61,9 @@ import { Route as ApiRelayRouteImport } from './app/api/relay'
 import { Route as ApiVersionRouteImport } from './app/api/version'
 import { Route as BarriosDistrictSlugRouteImport } from './app/barrios/$districtSlug'
 import { Route as DashboardIndexRouteImport } from './app/dashboard/index'
+import { Route as DescubreIndexRouteImport } from './app/descubre/index'
+import { Route as DestinosIndexRouteImport } from './app/destinos/index'
+import { Route as DestinosSlugRouteImport } from './app/destinos/$slug'
 import { Route as EstacionesStationIdRouteImport } from './app/estaciones/$stationId'
 import { Route as EstadisticasIndexRouteImport } from './app/estadisticas/index'
 import { Route as EstadisticasBarriosRouteRouteImport } from './app/estadisticas/barrios/route'
@@ -70,6 +73,8 @@ import { Route as EstadisticasHorariosRouteImport } from './app/estadisticas/hor
 import { Route as EstadisticasMapaRouteImport } from './app/estadisticas/mapa'
 import { Route as EstadisticasRedistribucionRouteImport } from './app/estadisticas/redistribucion'
 import { Route as EstadisticasViajesRouteImport } from './app/estadisticas/viajes'
+import { Route as EventosIndexRouteImport } from './app/eventos/index'
+import { Route as EventosYearRouteImport } from './app/eventos.$year'
 import { Route as InformesIndexRouteImport } from './app/informes/index'
 import { Route as InformesMonthRouteImport } from './app/informes.$month'
 import { Route as ManifestWebmanifestRouteImport } from './app/manifest.webmanifest'
@@ -85,6 +90,7 @@ import { Route as ApiHealthReadyRouteImport } from './app/api/health/ready'
 import { Route as ApiHeatmapIndexRouteImport } from './app/api/heatmap/index'
 import { Route as ApiHistoryIndexRouteImport } from './app/api/history/index'
 import { Route as ApiMobilityIndexRouteImport } from './app/api/mobility/index'
+import { Route as ApiOgGrowthRouteImport } from './app/api/og/growth'
 import { Route as ApiOgNetworkRouteImport } from './app/api/og/network'
 import { Route as ApiOgStationRouteImport } from './app/api/og/station'
 import { Route as ApiPatternsIndexRouteImport } from './app/api/patterns/index'
@@ -106,10 +112,15 @@ import { Route as DashboardOperacionesIndexRouteImport } from './app/dashboard/o
 import { Route as DashboardRedistribucionIndexRouteImport } from './app/dashboard/redistribucion/index'
 import { Route as DashboardStatusIndexRouteImport } from './app/dashboard/status/index'
 import { Route as DashboardViewsModeRouteImport } from './app/dashboard/views/$mode'
+import { Route as EmbedBarrioSlugRouteImport } from './app/embed/barrio/$slug'
+import { Route as EmbedDescubrimientoSlugRouteImport } from './app/embed/descubrimiento/$slug'
+import { Route as EmbedEstacionIdRouteImport } from './app/embed/estacion/$id'
+import { Route as EmbedInformeMesRouteImport } from './app/embed/informe/$mes'
 import { Route as EstadisticasBarriosIndexRouteImport } from './app/estadisticas/barrios/index'
 import { Route as EstadisticasBarriosDistrictSlugRouteImport } from './app/estadisticas/barrios/$districtSlug'
 import { Route as EstadisticasEstacionesIndexRouteImport } from './app/estadisticas/estaciones/index'
 import { Route as EstadisticasEstacionesStationIdRouteImport } from './app/estadisticas/estaciones/$stationId'
+import { Route as EventosYearSlugRouteImport } from './app/eventos.$year.$slug'
 import { Route as ApiAuthAccessTokenIndexRouteImport } from './app/api/auth/access-token/index'
 import { Route as ApiAuthCallbackIndexRouteImport } from './app/api/auth/callback/index'
 import { Route as ApiAuthLoginIndexRouteImport } from './app/api/auth/login/index'
@@ -123,6 +134,8 @@ import { Route as ApiGeoSearchIndexRouteImport } from './app/api/geo/search/inde
 import { Route as ApiInstallRegisterIndexRouteImport } from './app/api/install/register/index'
 import { Route as ApiOpsSentryTestIndexRouteImport } from './app/api/ops/sentry-test/index'
 import { Route as ApiTokenRefreshIndexRouteImport } from './app/api/token/refresh/index'
+import { Route as CompararBarriosABRouteImport } from './app/comparar_.barrios.$a.$b'
+import { Route as DescubreYearMonthSlugRouteImport } from './app/descubre.$year.$month.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -390,6 +403,21 @@ const DashboardIndexRoute = DashboardIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DashboardRouteRoute,
 } as any)
+const DescubreIndexRoute = DescubreIndexRouteImport.update({
+  id: '/descubre/',
+  path: '/descubre/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DestinosIndexRoute = DestinosIndexRouteImport.update({
+  id: '/destinos/',
+  path: '/destinos/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DestinosSlugRoute = DestinosSlugRouteImport.update({
+  id: '/destinos/$slug',
+  path: '/destinos/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EstacionesStationIdRoute = EstacionesStationIdRouteImport.update({
   id: '/estaciones/$stationId',
   path: '/estaciones/$stationId',
@@ -437,6 +465,16 @@ const EstadisticasViajesRoute = EstadisticasViajesRouteImport.update({
   id: '/viajes',
   path: '/viajes',
   getParentRoute: () => EstadisticasRouteRoute,
+} as any)
+const EventosIndexRoute = EventosIndexRouteImport.update({
+  id: '/eventos/',
+  path: '/eventos/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventosYearRoute = EventosYearRouteImport.update({
+  id: '/eventos/$year',
+  path: '/eventos/$year',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const InformesIndexRoute = InformesIndexRouteImport.update({
   id: '/',
@@ -511,6 +549,11 @@ const ApiHistoryIndexRoute = ApiHistoryIndexRouteImport.update({
 const ApiMobilityIndexRoute = ApiMobilityIndexRouteImport.update({
   id: '/api/mobility/',
   path: '/api/mobility/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOgGrowthRoute = ApiOgGrowthRouteImport.update({
+  id: '/api/og/growth',
+  path: '/api/og/growth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOgNetworkRoute = ApiOgNetworkRouteImport.update({
@@ -625,6 +668,26 @@ const DashboardViewsModeRoute = DashboardViewsModeRouteImport.update({
   path: '/views/$mode',
   getParentRoute: () => DashboardRouteRoute,
 } as any)
+const EmbedBarrioSlugRoute = EmbedBarrioSlugRouteImport.update({
+  id: '/embed/barrio/$slug',
+  path: '/embed/barrio/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedDescubrimientoSlugRoute = EmbedDescubrimientoSlugRouteImport.update({
+  id: '/embed/descubrimiento/$slug',
+  path: '/embed/descubrimiento/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedEstacionIdRoute = EmbedEstacionIdRouteImport.update({
+  id: '/embed/estacion/$id',
+  path: '/embed/estacion/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedInformeMesRoute = EmbedInformeMesRouteImport.update({
+  id: '/embed/informe/$mes',
+  path: '/embed/informe/$mes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EstadisticasBarriosIndexRoute =
   EstadisticasBarriosIndexRouteImport.update({
     id: '/',
@@ -649,6 +712,11 @@ const EstadisticasEstacionesStationIdRoute =
     path: '/$stationId',
     getParentRoute: () => EstadisticasEstacionesRouteRoute,
   } as any)
+const EventosYearSlugRoute = EventosYearSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => EventosYearRoute,
+} as any)
 const ApiAuthAccessTokenIndexRoute = ApiAuthAccessTokenIndexRouteImport.update({
   id: '/api/auth/access-token/',
   path: '/api/auth/access-token/',
@@ -715,6 +783,16 @@ const ApiTokenRefreshIndexRoute = ApiTokenRefreshIndexRouteImport.update({
   path: '/api/token/refresh/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CompararBarriosABRoute = CompararBarriosABRouteImport.update({
+  id: '/comparar_/barrios/$a/$b',
+  path: '/comparar/barrios/$a/$b',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DescubreYearMonthSlugRoute = DescubreYearMonthSlugRouteImport.update({
+  id: '/descubre/$year/$month/$slug',
+  path: '/descubre/$year/$month/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -770,26 +848,37 @@ export interface FileRoutesByFullPath {
   '/api/relay': typeof ApiRelayRoute
   '/api/version': typeof ApiVersionRoute
   '/barrios/$districtSlug': typeof BarriosDistrictSlugRoute
+  '/destinos/$slug': typeof DestinosSlugRoute
   '/estaciones/$stationId': typeof EstacionesStationIdRoute
   '/estadisticas/evolucion': typeof EstadisticasEvolucionRoute
   '/estadisticas/horarios': typeof EstadisticasHorariosRoute
   '/estadisticas/mapa': typeof EstadisticasMapaRoute
   '/estadisticas/redistribucion': typeof EstadisticasRedistribucionRoute
   '/estadisticas/viajes': typeof EstadisticasViajesRoute
+  '/eventos/$year': typeof EventosYearRouteWithChildren
   '/informes/$month': typeof InformesMonthRoute
   '/manifest/webmanifest': typeof ManifestWebmanifestRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/descubre/': typeof DescubreIndexRoute
+  '/destinos/': typeof DestinosIndexRoute
   '/estadisticas/': typeof EstadisticasIndexRoute
+  '/eventos/': typeof EventosIndexRoute
   '/informes/': typeof InformesIndexRoute
   '/api/alerts/history': typeof ApiAlertsHistoryRouteRoute
   '/api/health/live': typeof ApiHealthLiveRoute
   '/api/health/ready': typeof ApiHealthReadyRoute
+  '/api/og/growth': typeof ApiOgGrowthRoute
   '/api/og/network': typeof ApiOgNetworkRoute
   '/api/og/station': typeof ApiOgStationRoute
   '/dashboard/estaciones/$stationId': typeof DashboardEstacionesStationIdRoute
   '/dashboard/views/$mode': typeof DashboardViewsModeRoute
+  '/embed/barrio/$slug': typeof EmbedBarrioSlugRoute
+  '/embed/descubrimiento/$slug': typeof EmbedDescubrimientoSlugRoute
+  '/embed/estacion/$id': typeof EmbedEstacionIdRoute
+  '/embed/informe/$mes': typeof EmbedInformeMesRoute
   '/estadisticas/barrios/$districtSlug': typeof EstadisticasBarriosDistrictSlugRoute
   '/estadisticas/estaciones/$stationId': typeof EstadisticasEstacionesStationIdRoute
+  '/eventos/$year/$slug': typeof EventosYearSlugRoute
   '/api/alerts/': typeof ApiAlertsIndexRoute
   '/api/app-versions/': typeof ApiAppVersionsIndexRoute
   '/api/collect/': typeof ApiCollectIndexRoute
@@ -818,6 +907,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/status/': typeof DashboardStatusIndexRoute
   '/estadisticas/barrios/': typeof EstadisticasBarriosIndexRoute
   '/estadisticas/estaciones/': typeof EstadisticasEstacionesIndexRoute
+  '/comparar/barrios/$a/$b': typeof CompararBarriosABRoute
+  '/descubre/$year/$month/$slug': typeof DescubreYearMonthSlugRoute
   '/api/auth/access-token/': typeof ApiAuthAccessTokenIndexRoute
   '/api/auth/callback/': typeof ApiAuthCallbackIndexRoute
   '/api/auth/login/': typeof ApiAuthLoginIndexRoute
@@ -881,26 +972,37 @@ export interface FileRoutesByTo {
   '/api/relay': typeof ApiRelayRoute
   '/api/version': typeof ApiVersionRoute
   '/barrios/$districtSlug': typeof BarriosDistrictSlugRoute
+  '/destinos/$slug': typeof DestinosSlugRoute
   '/estaciones/$stationId': typeof EstacionesStationIdRoute
   '/estadisticas/evolucion': typeof EstadisticasEvolucionRoute
   '/estadisticas/horarios': typeof EstadisticasHorariosRoute
   '/estadisticas/mapa': typeof EstadisticasMapaRoute
   '/estadisticas/redistribucion': typeof EstadisticasRedistribucionRoute
   '/estadisticas/viajes': typeof EstadisticasViajesRoute
+  '/eventos/$year': typeof EventosYearRouteWithChildren
   '/informes/$month': typeof InformesMonthRoute
   '/manifest/webmanifest': typeof ManifestWebmanifestRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/descubre': typeof DescubreIndexRoute
+  '/destinos': typeof DestinosIndexRoute
   '/estadisticas': typeof EstadisticasIndexRoute
+  '/eventos': typeof EventosIndexRoute
   '/informes': typeof InformesIndexRoute
   '/api/alerts/history': typeof ApiAlertsHistoryRouteRoute
   '/api/health/live': typeof ApiHealthLiveRoute
   '/api/health/ready': typeof ApiHealthReadyRoute
+  '/api/og/growth': typeof ApiOgGrowthRoute
   '/api/og/network': typeof ApiOgNetworkRoute
   '/api/og/station': typeof ApiOgStationRoute
   '/dashboard/estaciones/$stationId': typeof DashboardEstacionesStationIdRoute
   '/dashboard/views/$mode': typeof DashboardViewsModeRoute
+  '/embed/barrio/$slug': typeof EmbedBarrioSlugRoute
+  '/embed/descubrimiento/$slug': typeof EmbedDescubrimientoSlugRoute
+  '/embed/estacion/$id': typeof EmbedEstacionIdRoute
+  '/embed/informe/$mes': typeof EmbedInformeMesRoute
   '/estadisticas/barrios/$districtSlug': typeof EstadisticasBarriosDistrictSlugRoute
   '/estadisticas/estaciones/$stationId': typeof EstadisticasEstacionesStationIdRoute
+  '/eventos/$year/$slug': typeof EventosYearSlugRoute
   '/api/alerts': typeof ApiAlertsIndexRoute
   '/api/app-versions': typeof ApiAppVersionsIndexRoute
   '/api/collect': typeof ApiCollectIndexRoute
@@ -929,6 +1031,8 @@ export interface FileRoutesByTo {
   '/dashboard/status': typeof DashboardStatusIndexRoute
   '/estadisticas/barrios': typeof EstadisticasBarriosIndexRoute
   '/estadisticas/estaciones': typeof EstadisticasEstacionesIndexRoute
+  '/comparar/barrios/$a/$b': typeof CompararBarriosABRoute
+  '/descubre/$year/$month/$slug': typeof DescubreYearMonthSlugRoute
   '/api/auth/access-token': typeof ApiAuthAccessTokenIndexRoute
   '/api/auth/callback': typeof ApiAuthCallbackIndexRoute
   '/api/auth/login': typeof ApiAuthLoginIndexRoute
@@ -998,26 +1102,37 @@ export interface FileRoutesById {
   '/api/relay': typeof ApiRelayRoute
   '/api/version': typeof ApiVersionRoute
   '/barrios/$districtSlug': typeof BarriosDistrictSlugRoute
+  '/destinos/$slug': typeof DestinosSlugRoute
   '/estaciones/$stationId': typeof EstacionesStationIdRoute
   '/estadisticas/evolucion': typeof EstadisticasEvolucionRoute
   '/estadisticas/horarios': typeof EstadisticasHorariosRoute
   '/estadisticas/mapa': typeof EstadisticasMapaRoute
   '/estadisticas/redistribucion': typeof EstadisticasRedistribucionRoute
   '/estadisticas/viajes': typeof EstadisticasViajesRoute
+  '/eventos/$year': typeof EventosYearRouteWithChildren
   '/informes/$month': typeof InformesMonthRoute
   '/manifest/webmanifest': typeof ManifestWebmanifestRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/descubre/': typeof DescubreIndexRoute
+  '/destinos/': typeof DestinosIndexRoute
   '/estadisticas/': typeof EstadisticasIndexRoute
+  '/eventos/': typeof EventosIndexRoute
   '/informes/': typeof InformesIndexRoute
   '/api/alerts/history': typeof ApiAlertsHistoryRouteRoute
   '/api/health/live': typeof ApiHealthLiveRoute
   '/api/health/ready': typeof ApiHealthReadyRoute
+  '/api/og/growth': typeof ApiOgGrowthRoute
   '/api/og/network': typeof ApiOgNetworkRoute
   '/api/og/station': typeof ApiOgStationRoute
   '/dashboard/estaciones/$stationId': typeof DashboardEstacionesStationIdRoute
   '/dashboard/views/$mode': typeof DashboardViewsModeRoute
+  '/embed/barrio/$slug': typeof EmbedBarrioSlugRoute
+  '/embed/descubrimiento/$slug': typeof EmbedDescubrimientoSlugRoute
+  '/embed/estacion/$id': typeof EmbedEstacionIdRoute
+  '/embed/informe/$mes': typeof EmbedInformeMesRoute
   '/estadisticas/barrios/$districtSlug': typeof EstadisticasBarriosDistrictSlugRoute
   '/estadisticas/estaciones/$stationId': typeof EstadisticasEstacionesStationIdRoute
+  '/eventos/$year/$slug': typeof EventosYearSlugRoute
   '/api/alerts/': typeof ApiAlertsIndexRoute
   '/api/app-versions/': typeof ApiAppVersionsIndexRoute
   '/api/collect/': typeof ApiCollectIndexRoute
@@ -1046,6 +1161,8 @@ export interface FileRoutesById {
   '/dashboard/status/': typeof DashboardStatusIndexRoute
   '/estadisticas/barrios/': typeof EstadisticasBarriosIndexRoute
   '/estadisticas/estaciones/': typeof EstadisticasEstacionesIndexRoute
+  '/comparar_/barrios/$a/$b': typeof CompararBarriosABRoute
+  '/descubre/$year/$month/$slug': typeof DescubreYearMonthSlugRoute
   '/api/auth/access-token/': typeof ApiAuthAccessTokenIndexRoute
   '/api/auth/callback/': typeof ApiAuthCallbackIndexRoute
   '/api/auth/login/': typeof ApiAuthLoginIndexRoute
@@ -1116,26 +1233,37 @@ export interface FileRouteTypes {
     | '/api/relay'
     | '/api/version'
     | '/barrios/$districtSlug'
+    | '/destinos/$slug'
     | '/estaciones/$stationId'
     | '/estadisticas/evolucion'
     | '/estadisticas/horarios'
     | '/estadisticas/mapa'
     | '/estadisticas/redistribucion'
     | '/estadisticas/viajes'
+    | '/eventos/$year'
     | '/informes/$month'
     | '/manifest/webmanifest'
     | '/dashboard/'
+    | '/descubre/'
+    | '/destinos/'
     | '/estadisticas/'
+    | '/eventos/'
     | '/informes/'
     | '/api/alerts/history'
     | '/api/health/live'
     | '/api/health/ready'
+    | '/api/og/growth'
     | '/api/og/network'
     | '/api/og/station'
     | '/dashboard/estaciones/$stationId'
     | '/dashboard/views/$mode'
+    | '/embed/barrio/$slug'
+    | '/embed/descubrimiento/$slug'
+    | '/embed/estacion/$id'
+    | '/embed/informe/$mes'
     | '/estadisticas/barrios/$districtSlug'
     | '/estadisticas/estaciones/$stationId'
+    | '/eventos/$year/$slug'
     | '/api/alerts/'
     | '/api/app-versions/'
     | '/api/collect/'
@@ -1164,6 +1292,8 @@ export interface FileRouteTypes {
     | '/dashboard/status/'
     | '/estadisticas/barrios/'
     | '/estadisticas/estaciones/'
+    | '/comparar/barrios/$a/$b'
+    | '/descubre/$year/$month/$slug'
     | '/api/auth/access-token/'
     | '/api/auth/callback/'
     | '/api/auth/login/'
@@ -1227,26 +1357,37 @@ export interface FileRouteTypes {
     | '/api/relay'
     | '/api/version'
     | '/barrios/$districtSlug'
+    | '/destinos/$slug'
     | '/estaciones/$stationId'
     | '/estadisticas/evolucion'
     | '/estadisticas/horarios'
     | '/estadisticas/mapa'
     | '/estadisticas/redistribucion'
     | '/estadisticas/viajes'
+    | '/eventos/$year'
     | '/informes/$month'
     | '/manifest/webmanifest'
     | '/dashboard'
+    | '/descubre'
+    | '/destinos'
     | '/estadisticas'
+    | '/eventos'
     | '/informes'
     | '/api/alerts/history'
     | '/api/health/live'
     | '/api/health/ready'
+    | '/api/og/growth'
     | '/api/og/network'
     | '/api/og/station'
     | '/dashboard/estaciones/$stationId'
     | '/dashboard/views/$mode'
+    | '/embed/barrio/$slug'
+    | '/embed/descubrimiento/$slug'
+    | '/embed/estacion/$id'
+    | '/embed/informe/$mes'
     | '/estadisticas/barrios/$districtSlug'
     | '/estadisticas/estaciones/$stationId'
+    | '/eventos/$year/$slug'
     | '/api/alerts'
     | '/api/app-versions'
     | '/api/collect'
@@ -1275,6 +1416,8 @@ export interface FileRouteTypes {
     | '/dashboard/status'
     | '/estadisticas/barrios'
     | '/estadisticas/estaciones'
+    | '/comparar/barrios/$a/$b'
+    | '/descubre/$year/$month/$slug'
     | '/api/auth/access-token'
     | '/api/auth/callback'
     | '/api/auth/login'
@@ -1343,26 +1486,37 @@ export interface FileRouteTypes {
     | '/api/relay'
     | '/api/version'
     | '/barrios/$districtSlug'
+    | '/destinos/$slug'
     | '/estaciones/$stationId'
     | '/estadisticas/evolucion'
     | '/estadisticas/horarios'
     | '/estadisticas/mapa'
     | '/estadisticas/redistribucion'
     | '/estadisticas/viajes'
+    | '/eventos/$year'
     | '/informes/$month'
     | '/manifest/webmanifest'
     | '/dashboard/'
+    | '/descubre/'
+    | '/destinos/'
     | '/estadisticas/'
+    | '/eventos/'
     | '/informes/'
     | '/api/alerts/history'
     | '/api/health/live'
     | '/api/health/ready'
+    | '/api/og/growth'
     | '/api/og/network'
     | '/api/og/station'
     | '/dashboard/estaciones/$stationId'
     | '/dashboard/views/$mode'
+    | '/embed/barrio/$slug'
+    | '/embed/descubrimiento/$slug'
+    | '/embed/estacion/$id'
+    | '/embed/informe/$mes'
     | '/estadisticas/barrios/$districtSlug'
     | '/estadisticas/estaciones/$stationId'
+    | '/eventos/$year/$slug'
     | '/api/alerts/'
     | '/api/app-versions/'
     | '/api/collect/'
@@ -1391,6 +1545,8 @@ export interface FileRouteTypes {
     | '/dashboard/status/'
     | '/estadisticas/barrios/'
     | '/estadisticas/estaciones/'
+    | '/comparar_/barrios/$a/$b'
+    | '/descubre/$year/$month/$slug'
     | '/api/auth/access-token/'
     | '/api/auth/callback/'
     | '/api/auth/login/'
@@ -1458,13 +1614,23 @@ export interface RootRouteChildren {
   ApiRelayRoute: typeof ApiRelayRoute
   ApiVersionRoute: typeof ApiVersionRoute
   BarriosDistrictSlugRoute: typeof BarriosDistrictSlugRoute
+  DestinosSlugRoute: typeof DestinosSlugRoute
   EstacionesStationIdRoute: typeof EstacionesStationIdRoute
+  EventosYearRoute: typeof EventosYearRouteWithChildren
   ManifestWebmanifestRoute: typeof ManifestWebmanifestRoute
+  DescubreIndexRoute: typeof DescubreIndexRoute
+  DestinosIndexRoute: typeof DestinosIndexRoute
+  EventosIndexRoute: typeof EventosIndexRoute
   ApiAlertsHistoryRouteRoute: typeof ApiAlertsHistoryRouteRoute
   ApiHealthLiveRoute: typeof ApiHealthLiveRoute
   ApiHealthReadyRoute: typeof ApiHealthReadyRoute
+  ApiOgGrowthRoute: typeof ApiOgGrowthRoute
   ApiOgNetworkRoute: typeof ApiOgNetworkRoute
   ApiOgStationRoute: typeof ApiOgStationRoute
+  EmbedBarrioSlugRoute: typeof EmbedBarrioSlugRoute
+  EmbedDescubrimientoSlugRoute: typeof EmbedDescubrimientoSlugRoute
+  EmbedEstacionIdRoute: typeof EmbedEstacionIdRoute
+  EmbedInformeMesRoute: typeof EmbedInformeMesRoute
   ApiAlertsIndexRoute: typeof ApiAlertsIndexRoute
   ApiAppVersionsIndexRoute: typeof ApiAppVersionsIndexRoute
   ApiCollectIndexRoute: typeof ApiCollectIndexRoute
@@ -1481,6 +1647,8 @@ export interface RootRouteChildren {
   ApiReportsIndexRoute: typeof ApiReportsIndexRoute
   ApiStationsIndexRoute: typeof ApiStationsIndexRoute
   ApiStatusIndexRoute: typeof ApiStatusIndexRoute
+  CompararBarriosABRoute: typeof CompararBarriosABRoute
+  DescubreYearMonthSlugRoute: typeof DescubreYearMonthSlugRoute
   ApiAuthAccessTokenIndexRoute: typeof ApiAuthAccessTokenIndexRoute
   ApiAuthCallbackIndexRoute: typeof ApiAuthCallbackIndexRoute
   ApiAuthLoginIndexRoute: typeof ApiAuthLoginIndexRoute
@@ -1862,6 +2030,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardIndexRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
+    '/descubre/': {
+      id: '/descubre/'
+      path: '/descubre'
+      fullPath: '/descubre/'
+      preLoaderRoute: typeof DescubreIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/destinos/': {
+      id: '/destinos/'
+      path: '/destinos'
+      fullPath: '/destinos/'
+      preLoaderRoute: typeof DestinosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/destinos/$slug': {
+      id: '/destinos/$slug'
+      path: '/destinos/$slug'
+      fullPath: '/destinos/$slug'
+      preLoaderRoute: typeof DestinosSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/estaciones/$stationId': {
       id: '/estaciones/$stationId'
       path: '/estaciones/$stationId'
@@ -1924,6 +2113,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/estadisticas/viajes'
       preLoaderRoute: typeof EstadisticasViajesRouteImport
       parentRoute: typeof EstadisticasRouteRoute
+    }
+    '/eventos/': {
+      id: '/eventos/'
+      path: '/eventos'
+      fullPath: '/eventos/'
+      preLoaderRoute: typeof EventosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/eventos/$year': {
+      id: '/eventos/$year'
+      path: '/eventos/$year'
+      fullPath: '/eventos/$year'
+      preLoaderRoute: typeof EventosYearRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/informes/': {
       id: '/informes/'
@@ -2028,6 +2231,13 @@ declare module '@tanstack/react-router' {
       path: '/api/mobility'
       fullPath: '/api/mobility/'
       preLoaderRoute: typeof ApiMobilityIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/og/growth': {
+      id: '/api/og/growth'
+      path: '/api/og/growth'
+      fullPath: '/api/og/growth'
+      preLoaderRoute: typeof ApiOgGrowthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/og/network': {
@@ -2177,6 +2387,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardViewsModeRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
+    '/embed/barrio/$slug': {
+      id: '/embed/barrio/$slug'
+      path: '/embed/barrio/$slug'
+      fullPath: '/embed/barrio/$slug'
+      preLoaderRoute: typeof EmbedBarrioSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/descubrimiento/$slug': {
+      id: '/embed/descubrimiento/$slug'
+      path: '/embed/descubrimiento/$slug'
+      fullPath: '/embed/descubrimiento/$slug'
+      preLoaderRoute: typeof EmbedDescubrimientoSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/estacion/$id': {
+      id: '/embed/estacion/$id'
+      path: '/embed/estacion/$id'
+      fullPath: '/embed/estacion/$id'
+      preLoaderRoute: typeof EmbedEstacionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/informe/$mes': {
+      id: '/embed/informe/$mes'
+      path: '/embed/informe/$mes'
+      fullPath: '/embed/informe/$mes'
+      preLoaderRoute: typeof EmbedInformeMesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/estadisticas/barrios/': {
       id: '/estadisticas/barrios/'
       path: '/'
@@ -2204,6 +2442,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/estadisticas/estaciones/$stationId'
       preLoaderRoute: typeof EstadisticasEstacionesStationIdRouteImport
       parentRoute: typeof EstadisticasEstacionesRouteRoute
+    }
+    '/eventos/$year/$slug': {
+      id: '/eventos/$year/$slug'
+      path: '/$slug'
+      fullPath: '/eventos/$year/$slug'
+      preLoaderRoute: typeof EventosYearSlugRouteImport
+      parentRoute: typeof EventosYearRoute
     }
     '/api/auth/access-token/': {
       id: '/api/auth/access-token/'
@@ -2294,6 +2539,20 @@ declare module '@tanstack/react-router' {
       path: '/api/token/refresh'
       fullPath: '/api/token/refresh/'
       preLoaderRoute: typeof ApiTokenRefreshIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comparar_/barrios/$a/$b': {
+      id: '/comparar_/barrios/$a/$b'
+      path: '/comparar/barrios/$a/$b'
+      fullPath: '/comparar/barrios/$a/$b'
+      preLoaderRoute: typeof CompararBarriosABRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/descubre/$year/$month/$slug': {
+      id: '/descubre/$year/$month/$slug'
+      path: '/descubre/$year/$month/$slug'
+      fullPath: '/descubre/$year/$month/$slug'
+      preLoaderRoute: typeof DescubreYearMonthSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -2407,6 +2666,18 @@ const InformesRouteWithChildren = InformesRoute._addFileChildren(
   InformesRouteChildren,
 )
 
+interface EventosYearRouteChildren {
+  EventosYearSlugRoute: typeof EventosYearSlugRoute
+}
+
+const EventosYearRouteChildren: EventosYearRouteChildren = {
+  EventosYearSlugRoute: EventosYearSlugRoute,
+}
+
+const EventosYearRouteWithChildren = EventosYearRoute._addFileChildren(
+  EventosYearRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DashboardRouteRoute: DashboardRouteRouteWithChildren,
@@ -2460,13 +2731,23 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRelayRoute: ApiRelayRoute,
   ApiVersionRoute: ApiVersionRoute,
   BarriosDistrictSlugRoute: BarriosDistrictSlugRoute,
+  DestinosSlugRoute: DestinosSlugRoute,
   EstacionesStationIdRoute: EstacionesStationIdRoute,
+  EventosYearRoute: EventosYearRouteWithChildren,
   ManifestWebmanifestRoute: ManifestWebmanifestRoute,
+  DescubreIndexRoute: DescubreIndexRoute,
+  DestinosIndexRoute: DestinosIndexRoute,
+  EventosIndexRoute: EventosIndexRoute,
   ApiAlertsHistoryRouteRoute: ApiAlertsHistoryRouteRoute,
   ApiHealthLiveRoute: ApiHealthLiveRoute,
   ApiHealthReadyRoute: ApiHealthReadyRoute,
+  ApiOgGrowthRoute: ApiOgGrowthRoute,
   ApiOgNetworkRoute: ApiOgNetworkRoute,
   ApiOgStationRoute: ApiOgStationRoute,
+  EmbedBarrioSlugRoute: EmbedBarrioSlugRoute,
+  EmbedDescubrimientoSlugRoute: EmbedDescubrimientoSlugRoute,
+  EmbedEstacionIdRoute: EmbedEstacionIdRoute,
+  EmbedInformeMesRoute: EmbedInformeMesRoute,
   ApiAlertsIndexRoute: ApiAlertsIndexRoute,
   ApiAppVersionsIndexRoute: ApiAppVersionsIndexRoute,
   ApiCollectIndexRoute: ApiCollectIndexRoute,
@@ -2483,6 +2764,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiReportsIndexRoute: ApiReportsIndexRoute,
   ApiStationsIndexRoute: ApiStationsIndexRoute,
   ApiStatusIndexRoute: ApiStatusIndexRoute,
+  CompararBarriosABRoute: CompararBarriosABRoute,
+  DescubreYearMonthSlugRoute: DescubreYearMonthSlugRoute,
   ApiAuthAccessTokenIndexRoute: ApiAuthAccessTokenIndexRoute,
   ApiAuthCallbackIndexRoute: ApiAuthCallbackIndexRoute,
   ApiAuthLoginIndexRoute: ApiAuthLoginIndexRoute,

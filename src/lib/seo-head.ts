@@ -28,6 +28,8 @@ export type SeoHeadOptions = {
   socialImagePath?: string;
   /** Idioma de la página (por defecto español). Ver docs/i18n/english-version.md. */
   locale?: Locale;
+  /** Tipo Open Graph de la página (`website` por defecto; `article` para guías o análisis). */
+  ogType?: 'website' | 'article';
 };
 
 export const DEFAULT_ROBOTS =
@@ -47,6 +49,7 @@ export function buildSeoHead({
   extraMeta = [],
   socialImagePath = getOgImagePath(),
   locale = DEFAULT_LOCALE,
+  ogType = 'website',
 }: SeoHeadOptions): {
   meta: MetaEntry[];
   links: Array<{ rel: string; href: string; hreflang?: string }>;
@@ -67,7 +70,7 @@ export function buildSeoHead({
       { name: 'description', content: description },
       { property: 'og:title', content: resolvedSocialTitle },
       { property: 'og:description', content: resolvedSocialDescription },
-      { property: 'og:type', content: 'website' },
+      { property: 'og:type', content: ogType },
       { property: 'og:site_name', content: brand },
       ...(path ? buildOgLocaleMeta(path, locale) : [{ property: 'og:locale', content: OG_LOCALE[locale] }]),
       { property: 'og:image', content: socialImageUrl },

@@ -127,7 +127,17 @@ describe('resolveLocaleRedirect', () => {
   it('ignores everything that is not an /en path', () => {
     expect(resolveLocaleRedirect('/entrada')).toBeNull();
     expect(resolveLocaleRedirect('/metodologia')).toBeNull();
+    expect(resolveLocaleRedirect('/destinos')).toBeNull();
     expect(resolveLocaleRedirect('/')).toBeNull();
+  });
+
+  it('keeps translated destination URLs canonical and redirects their legacy case/slash variants', () => {
+    expect(resolveLocaleRedirect('/en/destinos')).toBeNull();
+    expect(resolveLocaleRedirect('/en/destinos/plaza-del-pilar')).toBeNull();
+    expect(resolveLocaleRedirect('/EN/destinos/')).toBe('/en/destinos');
+    expect(resolveLocaleRedirect('/en/destinos/plaza-del-pilar/')).toBe(
+      '/en/destinos/plaza-del-pilar',
+    );
   });
 });
 
@@ -135,6 +145,10 @@ describe('normalizeEnglishPublicHref', () => {
   it('drops the trailing slash of English translated URLs and keeps query/hash', () => {
     expect(normalizeEnglishPublicHref('/en/')).toBe('/en');
     expect(normalizeEnglishPublicHref('/en/metodologia/')).toBe('/en/metodologia');
+    expect(normalizeEnglishPublicHref('/en/destinos/')).toBe('/en/destinos');
+    expect(normalizeEnglishPublicHref('/en/destinos/plaza-del-pilar/')).toBe(
+      '/en/destinos/plaza-del-pilar',
+    );
     expect(normalizeEnglishPublicHref('/en/metodologia/?a=1#x')).toBe('/en/metodologia?a=1#x');
     expect(normalizeEnglishPublicHref('/en/?a=1')).toBe('/en?a=1');
   });

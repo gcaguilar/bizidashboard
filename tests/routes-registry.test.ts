@@ -2,6 +2,7 @@ import { serverHandlers } from '@tests/helpers/route-handlers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SITE_URL = 'https://datosbizi.com';
+vi.mock('@/lib/insights/catalog', () => ({ getCachedPublicInsights: async () => null }));
 const {
   fetchAvailableDataMonthsMock,
   fetchHistoryMetadataMock,
@@ -287,7 +288,7 @@ describe('route registry', () => {
     }
 
     for (const entry of getIndexablePublicRouteRegistry()) {
-      expect(urls.has(`${SITE_URL}${entry.href}`)).toBe(true);
+      expect(urls.has(`${SITE_URL}${entry.href}`)).toBe(entry.href !== appRoutes.insights());
     }
 
     expect(urls.has(`${SITE_URL}${appRoutes.reportMonth('2026-03')}`)).toBe(true);

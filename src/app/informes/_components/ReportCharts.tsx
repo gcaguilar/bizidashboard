@@ -17,14 +17,27 @@ import { MeasuredResponsiveContainer } from '@/app/dashboard/_components/Measure
 import { ChartWrapper } from '@/app/dashboard/_components/ChartWrapper';
 import { formatInteger, formatPercent } from '@/lib/format';
 import { getHeatColor } from '@/lib/heatmap-color';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { createReportTranslator, type ReportTranslator } from '@/lib/i18n/reports';
 import { formatMonthLabel } from '@/lib/months';
 import type { MonthlyReport, MonthlyReportTrends } from '@/lib/monthly-report';
 
 type ReportChartsProps = {
   report: MonthlyReport;
+  locale?: Locale;
 };
 
-const DAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+function dayLabels(t: ReportTranslator): string[] {
+  return [
+    t('report.weekday.short.mon'),
+    t('report.weekday.short.tue'),
+    t('report.weekday.short.wed'),
+    t('report.weekday.short.thu'),
+    t('report.weekday.short.fri'),
+    t('report.weekday.short.sat'),
+    t('report.weekday.short.sun'),
+  ];
+}
 
 function shortMonthLabel(monthKey: string): string {
   if (monthKey.length < 7) {
@@ -34,10 +47,18 @@ function shortMonthLabel(monthKey: string): string {
   return `${monthKey.slice(5, 7)}/${monthKey.slice(2, 4)}`;
 }
 
-function MonthlyTrendChart({ monthly }: { monthly: MonthlyReportTrends['monthly'] }) {
+function MonthlyTrendChart({
+  monthly,
+  locale,
+  t,
+}: {
+  monthly: MonthlyReportTrends['monthly'];
+  locale: Locale;
+  t: ReportTranslator;
+}) {
   const data = monthly.map((row) => ({
     label: shortMonthLabel(row.monthKey),
-    fullLabel: formatMonthLabel(row.monthKey),
+    fullLabel: formatMonthLabel(row.monthKey, locale),
     demandScore: Math.round(row.demandScore),
     avgOccupancy: row.avgOccupancy,
   }));
@@ -49,9 +70,12 @@ function MonthlyTrendChart({ monthly }: { monthly: MonthlyReportTrends['monthly'
         <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(234, 6, 21, 0.16)" vertical={false} />
           <XAxis dataKey="label" tick={{ fontSize: 11 }} minTickGap={8} />
-          <YAxis tick={{ fontSize: 11 }} width={46} tickFormatter={(value) => formatInteger(Number(value))} />
+          <YAxis tick={{ fontSize: 11 }} width={46} tickFormatter={(value) => formatInteger(Number(value), locale)} />
           <Tooltip
-            formatter={(value) => [formatInteger(Number(value)), 'Índice de actividad']}
+            formatter={(value) => [
+              formatInteger(Number(value), locale),
+              t('report.charts.monthly.tooltip'),
+            ]}
             labelFormatter={(_label, payload) =>
               (payload?.[0]?.payload as { fullLabel?: string } | undefined)?.fullLabel ?? ''
             }
@@ -64,7 +88,7 @@ function MonthlyTrendChart({ monthly }: { monthly: MonthlyReportTrends['monthly'
   );
 }
 
-function HourlyProfileChart({ hourly }: { hourly: MonthlyReportTrends['hourly'] }) {
+function HourlyProfileChart({ hourly, t }: { hourly: MonthlyReportTrends['hourly']; t: ReportTranslator }) {
   const byHour = new Map(hourly.map((row) => [row.hour, row]));
 
   const data = Array.from({ length: 24 }, (_, hour) => {
@@ -88,7 +112,9 @@ function HourlyProfileChart({ hourly }: { hourly: MonthlyReportTrends['hourly'] 
             domain={[0, 1]}
             tickFormatter={(value) => formatPercent(Number(value))}
           />
-          <Tooltip formatter={(value) => [formatPercent(Number(value)), 'Ocupación media']} />
+          <Tooltip
+            formatter={(value) => [formatPercent(Number(value)), t('report.charts.hourly.tooltip')]}
+          />
           <Line
             type="monotone"
             dataKey="occupancy"
@@ -104,7 +130,14 @@ function HourlyProfileChart({ hourly }: { hourly: MonthlyReportTrends['hourly'] 
   );
 }
 
-function NetworkHeatmapChart({ heatmap }: { heatmap: MonthlyReport['heatmap'] }) {
+function NetworkHeatmapChart({
+  heatmap,
+  t,
+}: {
+  heatmap: MonthlyReport['heatmap'];
+  t: ReportTranslator;
+}) {
+  const labels = dayLabels(t);
   const cellMap = useMemo(() => {
     const map = new Map<string, number>();
 
@@ -159,13 +192,16 @@ function NetworkHeatmapChart({ heatmap }: { heatmap: MonthlyReport['heatmap'] })
             domain={[-0.5, 6.5]}
             ticks={[0, 1, 2, 3, 4, 5, 6]}
             allowDecimals={false}
-            tickFormatter={(value) => DAY_LABELS[value] ?? 'Día'}
+            tickFormatter={(value) => labels[value] ?? t('report.charts.dayFallback')}
             tick={{ fontSize: 11 }}
             tickMargin={8}
             width={48}
           />
           <Tooltip
-            formatter={(value) => [value === null ? 'Sin datos' : formatPercent(Number(value)), 'Ocupación']}
+            formatter={(value) => [
+              value === null ? t('report.charts.heatmap.noData') : formatPercent(Number(value)),
+              t('report.charts.heatmap.tooltip'),
+            ]}
             labelFormatter={() => ''}
           />
           <Scatter
@@ -205,7 +241,8 @@ function NetworkHeatmapChart({ heatmap }: { heatmap: MonthlyReport['heatmap'] })
   );
 }
 
-export function ReportCharts({ report }: ReportChartsProps) {
+export function ReportCharts({ report, locale = DEFAULT_LOCALE }: ReportChartsProps) {
+  const t = createReportTranslator(locale);
   const hasMonthly = report.trends.monthly.length > 0;
   const hasHourly = report.trends.hourly.length > 0;
   const hasHeatmap = report.heatmap.length > 0;
@@ -225,16 +262,16 @@ export function ReportCharts({ report }: ReportChartsProps) {
   return (
     <section className="grid gap-4 xl:grid-cols-2">
       <article className="ui-section-card xl:col-span-2">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Evolución mes a mes</h2>
+        <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.charts.monthly.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Índice de actividad en los últimos meses. Ayuda a reconocer estacionalidad (curso escolar, verano, fiestas) y a comparar el mes con su entorno.
+          {t('report.charts.monthly.intro')}
         </p>
         <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--secondary)] p-3">
           {hasMonthly ? (
-            <MonthlyTrendChart monthly={report.trends.monthly} />
+            <MonthlyTrendChart monthly={report.trends.monthly} locale={locale} t={t} />
           ) : (
             <p className="flex h-[260px] items-center justify-center text-sm text-[var(--muted)]">
-              Todavía no hay serie mensual suficiente.
+              {t('report.charts.monthly.empty')}
             </p>
           )}
         </div>
@@ -244,32 +281,32 @@ export function ReportCharts({ report }: ReportChartsProps) {
       </article>
 
       <article className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Uso por hora del día</h2>
+        <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.charts.hourly.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Ocupación media de la red en cada franja horaria durante este mes.
+          {t('report.charts.hourly.intro')}
         </p>
         <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--secondary)] p-3">
           {hasHourly ? (
-            <HourlyProfileChart hourly={report.trends.hourly} />
+            <HourlyProfileChart hourly={report.trends.hourly} t={t} />
           ) : (
             <p className="flex h-[260px] items-center justify-center text-sm text-[var(--muted)]">
-              Sin histórico horario para este mes.
+              {t('report.charts.hourly.empty')}
             </p>
           )}
         </div>
       </article>
 
       <article className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Mapa de calor de la red</h2>
+        <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.charts.heatmap.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Ocupación media por día de la semana y hora. Cuanto más clara es la celda, mayor ocupación media (más estaciones llenas y menos huecos libres).
+          {t('report.charts.heatmap.intro')}
         </p>
         <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--secondary)] p-3">
           {hasHeatmap ? (
-            <NetworkHeatmapChart heatmap={report.heatmap} />
+            <NetworkHeatmapChart heatmap={report.heatmap} t={t} />
           ) : (
             <p className="flex h-[300px] items-center justify-center text-sm text-[var(--muted)]">
-              Sin datos suficientes para el mapa de calor.
+              {t('report.charts.heatmap.empty')}
             </p>
           )}
         </div>

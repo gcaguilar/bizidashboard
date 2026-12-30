@@ -1,18 +1,31 @@
-import { activityIndexUnits } from '@/lib/product-copy';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { createReportTranslator } from '@/lib/i18n/reports';
 import type { MonthlyReport } from '@/lib/monthly-report';
+import { getActivityIndexUnits } from '@/lib/product-copy';
 
 type ReportConclusionsProps = {
   report: MonthlyReport;
+  locale?: Locale;
 };
 
-export function ReportConclusions({ report }: ReportConclusionsProps) {
+export function ReportConclusions({ report, locale = DEFAULT_LOCALE }: ReportConclusionsProps) {
   const { recommendations, highlights, weekdayWeekendProfile, monthlyConclusions } = report;
+  const t = createReportTranslator(locale);
+  const activityIndexUnits = getActivityIndexUnits(locale);
 
   const weekPattern =
     weekdayWeekendProfile.dominantPeriod === 'weekday'
-      ? `Entre semana hay más actividad media por día (${weekdayWeekendProfile.weekday.avgDemand.toFixed(1)} ${activityIndexUnits.perDay}) que en fin de semana (${weekdayWeekendProfile.weekend.avgDemand.toFixed(1)} ${activityIndexUnits.perDay}).`
+      ? t('report.conclusions.weekPattern.weekday', {
+          weekday: weekdayWeekendProfile.weekday.avgDemand.toFixed(1),
+          weekend: weekdayWeekendProfile.weekend.avgDemand.toFixed(1),
+          unit: activityIndexUnits.perDay,
+        })
       : weekdayWeekendProfile.dominantPeriod === 'weekend'
-        ? `En fin de semana hay más actividad media por día (${weekdayWeekendProfile.weekend.avgDemand.toFixed(1)} ${activityIndexUnits.perDay}) que entre semana (${weekdayWeekendProfile.weekday.avgDemand.toFixed(1)} ${activityIndexUnits.perDay}).`
+        ? t('report.conclusions.weekPattern.weekend', {
+            weekday: weekdayWeekendProfile.weekday.avgDemand.toFixed(1),
+            weekend: weekdayWeekendProfile.weekend.avgDemand.toFixed(1),
+            unit: activityIndexUnits.perDay,
+          })
         : null;
 
   // Primero las conclusiones concretas del mes (franja, barrio, día atípico),
@@ -26,13 +39,13 @@ export function ReportConclusions({ report }: ReportConclusionsProps) {
   return (
     <section className="grid gap-4 xl:grid-cols-2">
       <article className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Conclusiones prácticas</h2>
+        <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.conclusions.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Lecturas pensadas para planificar mejor los trayectos, no solo para leer cifras.
+          {t('report.conclusions.intro')}
         </p>
 
         {conclusions.length === 0 ? (
-          <p className="mt-4 text-sm text-[var(--muted)]">Todavía no hay conclusiones para este mes.</p>
+          <p className="mt-4 text-sm text-[var(--muted)]">{t('report.conclusions.empty')}</p>
         ) : (
           <ol className="mt-4 space-y-3 text-sm text-[var(--muted)]">
             {conclusions.map((conclusion, index) => (
@@ -51,9 +64,9 @@ export function ReportConclusions({ report }: ReportConclusionsProps) {
       </article>
 
       <article className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Hallazgos del mes</h2>
+        <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.conclusions.highlightsTitle')}</h2>
         {highlights.length === 0 ? (
-          <p className="mt-4 text-sm text-[var(--muted)]">Sin hallazgos destacados para este mes.</p>
+          <p className="mt-4 text-sm text-[var(--muted)]">{t('report.conclusions.highlightsEmpty')}</p>
         ) : (
           <div className="mt-4 space-y-3">
             {highlights.map((item) => (

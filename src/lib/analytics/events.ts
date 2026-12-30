@@ -799,6 +799,8 @@ function normalizeRouteKey(pathname: string): string {
 }
 
 export function resolveRouteKeyFromPathname(pathname: string | null | undefined): string {
+  // Los CTA pueden pasar un href localizado con filtros o fragmento.
+  pathname = pathname?.split(/[?#]/, 1)[0]?.replace(/^\/en(?=\/|$)/, '').replace(/\/+$/, '');
   if (!pathname || pathname === '/') {
     return 'home';
   }
@@ -851,12 +853,20 @@ export function resolveRouteKeyFromPathname(pathname: string | null | undefined)
     return 'monthly_report';
   }
 
-  if (pathname.startsWith('/estaciones/')) {
+  if (pathname.startsWith('/estadisticas/estaciones/')) {
     return 'station_detail';
   }
 
-  if (pathname.startsWith('/barrios/')) {
+  if (pathname === '/estaciones' || pathname.startsWith('/estaciones/')) {
+    return pathname === '/estaciones' ? 'stats_estaciones' : 'station_detail';
+  }
+
+  if (pathname.startsWith('/estadisticas/barrios/')) {
     return 'district_detail';
+  }
+
+  if (pathname === '/barrios' || pathname.startsWith('/barrios/')) {
+    return pathname === '/barrios' ? 'stats_barrios' : 'district_detail';
   }
 
   if (pathname === '/estado') {
@@ -874,6 +884,9 @@ export function resolveRouteKeyFromPathname(pathname: string | null | undefined)
   if (pathname === '/comparar') {
     return 'compare';
   }
+  if (pathname.startsWith('/comparar/barrios/')) {
+    return 'district_comparison';
+  }
 
   if (pathname === '/mapa-estaciones-bizi-zaragoza') {
     return 'utility_landing';
@@ -881,6 +894,34 @@ export function resolveRouteKeyFromPathname(pathname: string | null | undefined)
 
   if (pathname === '/estadisticas-bizi-zaragoza') {
     return 'insights_landing';
+  }
+
+  if (pathname === '/destinos') {
+    return 'destinations';
+  }
+
+  if (pathname.startsWith('/destinos/')) {
+    return 'destination_detail';
+  }
+
+  if (pathname === '/descubre') {
+    return 'insights';
+  }
+
+  if (pathname.startsWith('/descubre/')) {
+    return 'insight_detail';
+  }
+
+  if (pathname === '/eventos') {
+    return 'events';
+  }
+
+  if (/^\/eventos\/\d{4}$/.test(pathname)) {
+    return 'events_year';
+  }
+
+  if (pathname.startsWith('/eventos/')) {
+    return 'event_detail';
   }
 
   return normalizeRouteKey(pathname);

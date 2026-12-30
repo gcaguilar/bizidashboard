@@ -1074,7 +1074,6 @@ function buildBands(
   return BAND_DEFINITIONS.map((definition) => {
     let avgBikes = 0;
     let avgAnchors = 0;
-    let occupancyWeighted = 0;
     let emptyWeighted = 0;
     let fullWeighted = 0;
     let sampleCount = 0;
@@ -1086,7 +1085,6 @@ function buildBands(
       }
       avgBikes += aggregate.avgBikes;
       avgAnchors += aggregate.avgAnchors;
-      occupancyWeighted += aggregate.occupancy * aggregate.sampleCount;
       emptyWeighted += aggregate.emptyShare * aggregate.sampleCount;
       fullWeighted += aggregate.fullShare * aggregate.sampleCount;
       sampleCount += aggregate.sampleCount;

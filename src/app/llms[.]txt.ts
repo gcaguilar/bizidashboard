@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { appRoutes } from '@/lib/routes'
 import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site'
 import { getInstanceConfig } from '@/lib/instance-config'
+import { isGrowthCity } from '@/lib/growth-city'
 import { localizePathname } from '@/lib/i18n/locales'
 
 export function buildLlmsTxt(): string {
@@ -28,6 +29,13 @@ export function buildLlmsTxt(): string {
     `- ${siteUrl}${appRoutes.statsEstaciones()} - Estaciones y disponibilidad`,
     `- ${siteUrl}${appRoutes.districtLanding()} - Barrios de ${city}`,
     `- ${siteUrl}${appRoutes.reports()} - Informes mensuales`,
+    ...(isGrowthCity()
+      ? [
+          `- ${siteUrl}${appRoutes.destinations()} - Destinos de la ciudad con estaciones cercanas`,
+          `- ${siteUrl}${appRoutes.events()} - Calendario de festivos y acontecimientos con fuentes`,
+        ]
+      : []),
+    `- ${siteUrl}${appRoutes.insights()} - Descubrimientos automáticos sobre los datos`,
     `- ${siteUrl}${appRoutes.methodology()} - Metodología y límites de los datos`,
     `- ${siteUrl}${appRoutes.status()} - Frescura y cobertura de los datos`,
     `- ${siteUrl}${appRoutes.developers()} - API y datos abiertos`,
@@ -40,7 +48,19 @@ export function buildLlmsTxt(): string {
     '## English version',
     `- ${siteUrl}${localizePathname(appRoutes.home(), 'en')} - Live status of the network (English)`,
     `- ${siteUrl}${localizePathname(appRoutes.methodology(), 'en')} - Methodology and data limits (English)`,
-    `- ${siteUrl}/en/estadisticas/estaciones/{id} - Station sheets (English); other pages are Spanish only`,
+    `- ${siteUrl}${localizePathname(appRoutes.destinations(), 'en')} - Destinations and nearby stations (English)`,
+    `- ${siteUrl}/en/destinos/{slug} - Destination sheets (English)`,
+    `- ${siteUrl}/en/estadisticas/estaciones/{id} - Station sheets (English)`,
+    `- ${siteUrl}/en/estadisticas/barrios - District directory and comparison (English)`,
+    `- ${siteUrl}/en/estadisticas/barrios/{slug} - District sheets (English)`,
+    `- ${siteUrl}/en/eventos - Public events calendar and analysis (English)`,
+    `- ${siteUrl}/en/eventos/{year} - Yearly events (English)`,
+    `- ${siteUrl}/en/eventos/{year}/{slug} - Event sheets (English)`,
+    `- ${siteUrl}/en/informes - Monthly report archive (English)`,
+    `- ${siteUrl}/en/informes/{month} - Monthly report sheets (English)`,
+    `- ${siteUrl}/en/descubre - Automatic insights (English)`,
+    `- ${siteUrl}/en/descubre/{year}/{month}/{slug} - Insight sheets (English)`,
+    `- ${siteUrl}/en/metodologia - Methodology and data limits (English); other pages remain Spanish only`,
     '',
     '## Índices y distribución',
     `- ${siteUrl}/sitemap.xml`,

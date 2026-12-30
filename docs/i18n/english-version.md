@@ -18,7 +18,9 @@ central dictionary; whatever is not translated falls back to Spanish.
 ## URL strategy
 
 - English lives under the `/en` prefix: `/en`, `/en/metodologia`,
-  `/en/estadisticas/estaciones/:id`. The slugs stay Spanish on purpose
+  `/en/estadisticas/estaciones/:id`, `/en/destinos`, `/en/estadisticas/barrios`,
+  `/en/eventos`, `/en/informes`, `/en/descubre` and `/en/comparar/barrios/:a/:b`.
+  The slugs stay Spanish on purpose
   (no localized slugs: no redirect maps, no duplicated route registry).
 - Implemented with the TanStack Router `rewrite` option
   (`src/lib/i18n/locale-rewrite.ts`): `input` strips `/en` before matching and
@@ -96,6 +98,18 @@ strings are the source of truth and moved verbatim from the components;
 Translated: i18n infrastructure, home page shell (hero, links, FAQ, SEO meta),
 header and footer (navigation labels, aria labels, footer texts), station
 sheet body and meta, methodology page static copy.
+
+## Translated route families (2026-12-30)
+
+- Home (`/en`), methodology, station sheets, destinations, district hub/sheets and
+  permanent district comparison, events hub/year/sheets, reports archive/sheets,
+  insights hub/sheets. Editorial copy uses per-area dictionaries and fallbacks.
+- Report CSV/JSON/PDF API endpoints remain Spanish unless generated client-side from
+  the English page; unknown manual report narratives and old archived insight text
+  without English fields fall back honestly to their original Spanish.
+- Search hub `/explorar`, `/comparar` interactive hub, press, legacy acquisition
+  landings and dashboard remain Spanish-only. Links from English pages keep their
+  canonical Spanish path for untranslated routes.
 
 ## Not translated yet (falls back to Spanish)
 

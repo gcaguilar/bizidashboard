@@ -181,6 +181,21 @@ function range(e: Period) {
 
 const searchable = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+type PressEvent = Period & { cityEventPath?: string | null };
+
+function CityEventLink({ event }: { event: PressEvent }) {
+  if (!event.cityEventPath) return null;
+  return (
+    <a
+      className="text-xs underline"
+      href={event.cityEventPath}
+      aria-label={`Ver ficha del acontecimiento: ${event.label}`}
+    >
+      Ver ficha del acontecimiento
+    </a>
+  );
+}
+
 export function PressHistory({
   picked,
   setPicked,
@@ -201,7 +216,7 @@ export function PressHistory({
   const stats = data?.stats;
   const daily = stats?.daily ?? [];
   const date = picked || daily.at(-1)?.date || today;
-  const events = data?.events ?? [];
+  const events: PressEvent[] = data?.events ?? [];
   const term = searchable(search.trim());
   const visible = events.filter(
     (e) =>
@@ -311,6 +326,11 @@ export function PressHistory({
                   >
                     {range(e)} · {e.category} · {e.label}
                   </button>{' '}
+                  {e.cityEventPath ? (
+                    <>
+                      <CityEventLink event={e} />{' '}
+                    </>
+                  ) : null}
                   <span className="text-[var(--muted)]">
                     (<EventSource event={e} />)
                   </span>
@@ -356,6 +376,12 @@ export function PressHistory({
                       {date} · {e.label}
                     </strong>{' '}
                     (<EventSource event={e} />)
+                    {e.cityEventPath ? (
+                      <>
+                        {' '}
+                        · <CityEventLink event={e} />
+                      </>
+                    ) : null}
                   </p>
                 ))}
               {!selected ? (
@@ -393,6 +419,12 @@ export function PressHistory({
                 .map((e) => (
                   <p key={e.from} className="text-sm">
                     {e.label} · {range(e)} · <EventSource event={e} />
+                    {e.cityEventPath ? (
+                      <>
+                        {' '}
+                        · <CityEventLink event={e} />
+                      </>
+                    ) : null}
                   </p>
                 ))}
               {!!missing.length && <p className="text-sm">Sin datos: {missing.join(' · ')}</p>}

@@ -10,6 +10,8 @@ vi.mock('@/server-functions/metodologia', () => ({
 import { Route as HomeRoute } from '@/app/index';
 import { Route as MethodologyRoute } from '@/app/metodologia';
 import { Route as StationRoute } from '@/app/estadisticas/estaciones/$stationId';
+import { Route as DestinationsRoute } from '@/app/destinos/index';
+import { Route as DestinationRoute } from '@/app/destinos/$slug';
 import type { Locale } from '@/lib/i18n/locales';
 import { buildOgLocaleMeta, localizeStructuredData } from '@/lib/i18n/seo';
 import {
@@ -39,6 +41,23 @@ const TRANSLATED_HEADS: Array<{ name: string; head: (locale: Locale) => Head }> 
       headOf(StationRoute)({
         params: { stationId: '101' },
         loaderData: { summary: { station: { name: 'Plaza España' } } },
+        match: { context: { locale } },
+      }),
+  },
+  {
+    name: 'destinations',
+    head: (locale) =>
+      headOf(DestinationsRoute)({
+        loaderData: undefined,
+        match: { context: { locale } },
+      }),
+  },
+  {
+    name: 'destination',
+    head: (locale) =>
+      headOf(DestinationRoute)({
+        params: { slug: 'plaza-del-pilar' },
+        loaderData: undefined,
         match: { context: { locale } },
       }),
   },
@@ -99,6 +118,16 @@ describe('sitemap alternates', () => {
       { hreflang: 'x-default', href: `${site}/metodologia` },
     ]);
     expect(buildSitemapAlternates('/en', site).map((link) => link.href)).toEqual([`${site}/`, `${site}/en`, `${site}/`]);
+    expect(buildSitemapAlternates('/destinos', site)).toEqual([
+      { hreflang: 'es', href: `${site}/destinos` },
+      { hreflang: 'en', href: `${site}/en/destinos` },
+      { hreflang: 'x-default', href: `${site}/destinos` },
+    ]);
+    expect(buildSitemapAlternates('/destinos/plaza-del-pilar', site)).toEqual([
+      { hreflang: 'es', href: `${site}/destinos/plaza-del-pilar` },
+      { hreflang: 'en', href: `${site}/en/destinos/plaza-del-pilar` },
+      { hreflang: 'x-default', href: `${site}/destinos/plaza-del-pilar` },
+    ]);
   });
 
   it('adds nothing to routes without an English version', () => {

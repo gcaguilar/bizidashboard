@@ -8,13 +8,14 @@ import { NetworkBriefingViewTracker } from '@/app/dashboard/_components/NetworkB
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { appRoutes } from '@/lib/routes';
-import { buildLocaleAlternates, buildOgLocaleMeta, localizedUrl } from '@/lib/i18n/seo';
+import { buildSeoHead } from '@/lib/seo-head';
+import { localizedUrl } from '@/lib/i18n/seo';
 import { translate } from '@/lib/i18n/messages';
+import { localizeInsight } from '@/lib/i18n/insights';
 import { useT } from '@/lib/i18n/use-locale';
 import type { Locale } from '@/lib/i18n/locales';
+import type { Insight } from '@/lib/insights/types';
 import {
-  DEFAULT_SOCIAL_IMAGE_HEIGHT,
-  DEFAULT_SOCIAL_IMAGE_WIDTH,
   getBrandName,
   getCityName,
   getDefaultSocialImagePath,
@@ -69,9 +70,29 @@ function getHomeSeoCopy(locale: Locale) {
       };
 }
 
-/** La home en español mantiene su canonical sin barra final. */
+/** La raíz canónica lleva barra final, igual que la entrada `/` del sitemap. */
 function getHomeUrl(locale: Locale): string {
-  return locale === 'es' ? getSiteUrl() : localizedUrl('/', locale);
+  return localizedUrl('/', locale);
+}
+
+/** Copy del destacado en el idioma activo; si falta la traducción, cae al texto base. */
+function getFeaturedInsightCopy(insight: Insight, locale: Locale) {
+  const fallback = {
+    title: insight.title,
+    summary: insight.summary,
+    coverage: insight.coverage.label,
+  };
+
+  if (locale === 'es') {
+    return fallback;
+  }
+
+  const localized = localizeInsight(insight, locale);
+  return {
+    title: localized.title?.trim() ? localized.title : fallback.title,
+    summary: localized.summary?.trim() ? localized.summary : fallback.summary,
+    coverage: localized.coverageLabel?.trim() ? localized.coverageLabel : fallback.coverage,
+  };
 }
 
 export const Route = createFileRoute('/')({
@@ -81,39 +102,14 @@ export const Route = createFileRoute('/')({
   head: ({ match }) => {
     const locale = match.context.locale;
     const { title, description } = getHomeSeoCopy(locale);
-    const url = getHomeUrl(locale);
-    const socialImagePath = getDefaultSocialImagePath();
-    return {
-      meta: [
-        { title },
-        { charSet: 'utf-8' },
-        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: description },
-        { property: 'og:title', content: title },
-        { property: 'og:description', content: description },
-        { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: getBrandName() },
-        ...buildOgLocaleMeta('/', locale),
-        { property: 'og:image', content: `${getSiteUrl()}${socialImagePath}` },
-        { property: 'og:image:type', content: 'image/png' },
-        { property: 'og:image:width', content: String(DEFAULT_SOCIAL_IMAGE_WIDTH) },
-        { property: 'og:image:height', content: String(DEFAULT_SOCIAL_IMAGE_HEIGHT) },
-        { property: 'og:image:alt', content: `${getBrandName()} · ${getCityName()}` },
-        { property: 'og:url', content: url },
-        { name: 'robots', content: 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' },
-        { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:image', content: `${getSiteUrl()}${socialImagePath}` },
-        { name: 'twitter:image:alt', content: `${getBrandName()} · ${getCityName()}` },
-        { name: 'twitter:title', content: title },
-        { name: 'twitter:description', content: description },
-      ],
-      links: [
-        { rel: 'canonical', href: url },
-        ...buildLocaleAlternates('/').map((link) =>
-          link.hreflang === 'en' ? link : { ...link, href: getSiteUrl() },
-        ),
-      ],
-    };
+    return buildSeoHead({
+      title,
+      description,
+      path: '/',
+      locale,
+      socialImagePath: getDefaultSocialImagePath(),
+      ogType: 'website',
+    });
   },
   loader: ({ context }: { context: { locale: Locale } }) => getHomePageData({ data: { locale: context.locale } }),
   component: Home,
@@ -132,11 +128,16 @@ function Home() {
     health,
     topCriticalDistricts,
     districts,
+    featuredInsight,
+    featuredInsightMonthKey,
   } = Route.useLoaderData();
   const { locale, t } = useT();
   const cityParams = { city: getCityName() };
   const HOME_FAQ = getHomeFaq(locale);
   const seoCopy = getHomeSeoCopy(locale);
+  const featuredInsightCopy = featuredInsight
+    ? getFeaturedInsightCopy(featuredInsight, locale)
+    : null;
 
   return (
     <PageShell>
@@ -217,6 +218,48 @@ function Home() {
       />
       <NetworkBriefingViewTracker />
       <PublicPageViewTracker routeKey="home" pageType="home" template="home" />
+
+      {featuredInsight && featuredInsightMonthKey && featuredInsightCopy ? (
+        <section className="ui-section-card" aria-labelledby="home-insight-title">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
+            {t('home.insight.kicker')}
+          </p>
+          <h2 id="home-insight-title" className="mt-2 text-xl font-black text-[var(--foreground)]">
+            {featuredInsightCopy.title}
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{featuredInsightCopy.summary}</p>
+          <p className="mt-2 text-xs text-[var(--muted)]">
+            {t('home.insight.period', {
+              period: `${featuredInsight.periodStart.slice(0, 10)} → ${featuredInsight.periodEnd.slice(0, 10)}`,
+            })}
+            {' · '}
+            {t('home.insight.coverage', { coverage: featuredInsightCopy.coverage })}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <TrackedLink
+              className="ui-primary-button"
+              href={appRoutes.insight(
+                featuredInsightMonthKey.slice(0, 4),
+                featuredInsightMonthKey.slice(5, 7),
+                featuredInsight.slug,
+              )}
+              ctaEvent={{
+                source: 'home_featured_insight',
+                ctaId: 'open_insight',
+                destination: 'insight_detail',
+                sourceRole: 'home',
+                destinationRole: 'detail',
+                transitionKind: 'within_public',
+              }}
+            >
+              {t('home.insight.more')}
+            </TrackedLink>
+            <TrackedLink className="ui-inline-action" href={appRoutes.insights()}>
+              {t('home.explore.city.link.insights')}
+            </TrackedLink>
+          </div>
+        </section>
+      ) : null}
 
       <HomeLiveSection
         stationsTotal={activeStationsCount}

@@ -1021,7 +1021,7 @@ async function buildWhereBikesContent(
   };
 }
 
-function buildHowItWorksContent(config: SeoPageConfig, nowIso: string): SeoLandingContent {
+function buildHowItWorksContent(nowIso: string): SeoLandingContent {
   const { cityName, systemName, brandName } = getInstanceConfig();
 
   return {
@@ -1062,7 +1062,7 @@ function buildHowItWorksContent(config: SeoPageConfig, nowIso: string): SeoLandi
   };
 }
 
-function buildWhichAppContent(config: SeoPageConfig, nowIso: string): SeoLandingContent {
+function buildWhichAppContent(nowIso: string): SeoLandingContent {
   const { cityName, systemName } = getInstanceConfig();
 
   return {
@@ -1148,9 +1148,9 @@ async function buildSeoLandingContent(
     case 'donde-hay-bici':
       return buildWhereBikesContent(config, sources);
     case 'como-funciona':
-      return buildHowItWorksContent(config, nowIso);
+      return buildHowItWorksContent(nowIso);
     case 'que-app-usar-bici-publica':
-      return buildWhichAppContent(config, nowIso);
+      return buildWhichAppContent(nowIso);
     default:
       return fallbackContent(config, nowIso);
   }
