@@ -563,6 +563,8 @@ export function mapNetworkHealth(health: NetworkHealth): SocialNetworkContext {
     label: health.label,
     description: health.description,
     criticalStationsCount: nonNegative(health.criticalStationsCount),
+    emptyStationsCount: nonNegative(health.emptyStationsCount),
+    fullStationsCount: nonNegative(health.fullStationsCount),
     totalStations: nonNegative(health.totalStations),
     unavailableShare: clampShare(health.unavailableShare),
   };

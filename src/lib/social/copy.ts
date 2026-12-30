@@ -431,12 +431,14 @@ export function pluralize(count: number, singular: string, plural: string): stri
   return count === 1 ? singular : plural;
 }
 
-/** Horas sin bicis o sin huecos con su tasa, en lenguaje llano. */
+/** Horas vacías (sin bicis) y llenas (sin huecos) con su tasa, en lenguaje llano. */
 export function formatFrictionFact(emptyHours: number, fullHours: number, totalHours: number): string {
-  const frictionHours = Math.max(0, emptyHours) + Math.max(0, fullHours);
+  const empty = Math.max(0, emptyHours);
+  const full = Math.max(0, fullHours);
+  const frictionHours = empty + full;
   const rate = totalHours > 0 ? frictionHours / totalHours : 0;
 
-  return `${formatInteger(frictionHours)} h sin bicis o sin huecos · ${formatPercent(rate)} de las horas`;
+  return `${formatInteger(empty)} h vacías (sin bicis) y ${formatInteger(full)} h llenas (sin huecos) · ${formatPercent(rate)} de las horas`;
 }
 
 /** Variacion porcentual con signo y sin inventar decimales. */

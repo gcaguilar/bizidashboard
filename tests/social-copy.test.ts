@@ -31,14 +31,14 @@ describe('social copy guardrails', () => {
       hook: 'Zaragoza en bici · semana del 19 al 25 de octubre',
       facts: [
         { label: 'Distrito con más uso', value: 'Centro' },
-        { label: 'Horas sin bicis o sin huecos', value: formatFrictionFact(4, 2, 20) },
+        { label: 'Horas vacías y llenas', value: formatFrictionFact(4, 2, 20) },
       ],
       context: 'La red cerró la semana con pocas bicis en dos distritos.',
       cta: 'Explora tu barrio en localhost:3000',
     });
 
     expect(caption).toContain('más uso');
-    expect(caption).toContain('sin bicis o sin huecos');
+    expect(caption).toContain('4 h vacías (sin bicis) y 2 h llenas (sin huecos)');
     expect(caption).not.toMatch(JARGON_TERM);
     expect(withoutDisclaimer(caption)).not.toMatch(TRAVEL_TERM);
     expect(caption).toContain(getSocialFeedDisclaimer());
@@ -149,7 +149,7 @@ describe('social copy guardrails', () => {
       headline: '3 estaciones que suelen vaciarse, sin bicis',
       facts: [
         { label: 'Estaciones sin bicis', value: 'Plaza España (Centro, 0 bicis)' },
-        { label: 'En toda la red', value: '12 de 276 estaciones sin bicis o sin huecos' },
+        { label: 'En toda la red', value: '7 sin bicis y 5 sin huecos de 276 estaciones' },
       ],
       dataWindow: '07:00–08:30',
       cause: { label: 'Fiestas del Pilar' },

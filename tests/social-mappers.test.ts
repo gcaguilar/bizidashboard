@@ -495,6 +495,8 @@ describe('network and cause mapping', () => {
       description: '2 de 10 estaciones sin bicis o huecos (20%).',
       unavailableShare: 0.2,
       criticalStationsCount: 2,
+      emptyStationsCount: 1,
+      fullStationsCount: 1,
       totalStations: 10,
     };
 
@@ -503,6 +505,8 @@ describe('network and cause mapping', () => {
       label: 'Red con tensión',
       description: '2 de 10 estaciones sin bicis o huecos (20%).',
       criticalStationsCount: 2,
+      emptyStationsCount: 1,
+      fullStationsCount: 1,
       totalStations: 10,
       unavailableShare: 0.2,
     });

@@ -24,6 +24,8 @@ const network: SocialNetworkContext = {
   level: 'yellow',
   label: 'Afectaciones moderadas',
   criticalStationsCount: 12,
+  emptyStationsCount: 7,
+  fullStationsCount: 5,
   totalStations: 276,
   unavailableShare: 0.043,
 };
@@ -111,7 +113,7 @@ describe('morning story', () => {
     expect(story?.facts.map((fact) => fact.label)).not.toContain('Distritos con más uso');
     expect(story?.bars).toBeUndefined();
     expect(story?.facts.find((fact) => fact.label === 'En toda la red')?.value).toBe(
-      '12 de 276 estaciones sin bicis o sin huecos'
+      '7 sin bicis y 5 sin huecos de 276 estaciones'
     );
     expect(story?.facts[0]?.value).toBe('Plaza España · Independencia');
     expect(story?.accent).toBe('#b91c1c');
@@ -1081,7 +1083,7 @@ describe('weekly carousel', () => {
       value: '150 puntos por estación',
     });
     expect(carousel?.slides[2]?.headline).toBe('El uso en Centro sube un 20%');
-    expect(carousel?.slides[3]?.headline).toBe('Delicias: más horas sin bicis o huecos');
+    expect(carousel?.slides[3]?.headline).toBe('Delicias: 18 h sin bicis y 10 h sin huecos');
     expect(carousel?.slides[4]?.facts[0]?.label).toBe('Qué son los puntos de actividad');
     expect(carousel?.slides[4]?.facts[1]?.value).toContain('localhost:3000');
   });
@@ -1096,15 +1098,19 @@ describe('weekly carousel', () => {
     });
 
     expect(carousel?.slides).toHaveLength(6);
-    expect(carousel?.slides[3]?.headline).toBe('Delicias: más horas sin bicis o huecos');
+    expect(carousel?.slides[3]?.headline).toBe('Delicias: 18 h sin bicis y 10 h sin huecos');
     expect(carousel?.slides[4]?.kicker).toBe('Barrio del día');
     expect(carousel?.slides[4]?.headline).toBe('Este lunes miramos a Universidad');
     expect(carousel?.slides[4]?.facts).toEqual([
       { label: 'Estaciones del barrio', value: '6' },
       { label: 'Uso medio por estación', value: '100 puntos' },
       {
-        label: 'Horas sin bicis o sin huecos',
-        value: '3 de 30 h · 10%',
+        label: 'Horas vacías (sin bicis)',
+        value: '2 de 30 h · 7%',
+      },
+      {
+        label: 'Horas llenas (sin huecos)',
+        value: '1 de 30 h · 3%',
       },
     ]);
     // La CTA sigue cerrando el carrusel.
@@ -1242,10 +1248,11 @@ describe('weekly feature story', () => {
     expect(story?.slot).toBe('feature');
     expect(story?.family).toBe('feature-story');
     expect(story?.kicker).toBe('Estación del día · última semana completa');
-    expect(story?.headline).toBe('Plaza España: muchas horas sin bicis o sin huecos');
+    expect(story?.headline).toBe('Plaza España: muchas horas sin bicis');
     expect(story?.facts).toEqual([
       { label: 'Uso esta semana', value: '1200 puntos' },
-      { label: 'Horas sin bicis o sin huecos', value: '35 de 100 h · 35%' },
+      { label: 'Horas vacías (sin bicis)', value: '30 de 100 h · 30%' },
+      { label: 'Horas llenas (sin huecos)', value: '5 de 100 h · 5%' },
       { label: 'Ahora mismo', value: '0 bicis y 5 huecos' },
     ]);
     expect(story?.metadata).toEqual({ theme: 'station', stationIds: ['s1'] });
@@ -1272,7 +1279,7 @@ describe('weekly feature story', () => {
     expect(story?.headline).toBe('Los puntos de actividad, en una frase');
     expect(story?.facts[2]).toEqual({
       label: 'La red esta semana',
-      value: '3 estaciones · 55 h sin bicis o sin huecos',
+      value: '3 estaciones · 40 h sin bicis · 15 h sin huecos',
     });
     expect(story?.metadata).toEqual({ theme: 'explainer' });
   });
@@ -1300,6 +1307,32 @@ describe('weekly feature story', () => {
     });
   });
 
+  it('builds a record from the month in progress without falling back to the previous month', () => {
+    const report = monthlyReport({
+      monthKey: '2026-12',
+      coverage: {
+        ...monthlyReport().coverage,
+        monthKey: '2026-12',
+        startAt: '2026-12-01T00:00:00.000Z',
+        endAt: '2026-12-31T22:59:59.999Z',
+        coveredDays: 30,
+        expectedDays: 31,
+        isClosed: false,
+        isComplete: false,
+        label: 'mes en curso',
+      },
+    });
+
+    const story = buildFeatureStory({
+      ...base,
+      dateKey: '2026-12-30',
+      theme: 'record',
+      report,
+    });
+
+    expect(story?.headline).toBe('Los récords de diciembre de 2026');
+  });
+
   it('answers the weekday myth with the report profile', () => {
     const story = buildFeatureStory({
       ...base,
@@ -1322,7 +1355,8 @@ describe('weekly feature story', () => {
     expect(story?.facts).toEqual([
       { label: 'Estaciones en la red', value: '3' },
       { label: 'Puntos de actividad', value: '2700 en la semana' },
-      { label: 'Horas sin bicis o sin huecos', value: '55 de 300 h · 18%' },
+      { label: 'Horas vacías (sin bicis)', value: '40 de 300 h · 13%' },
+      { label: 'Horas llenas (sin huecos)', value: '15 de 300 h · 5%' },
     ]);
     expect(story?.metadata).toEqual({ theme: 'network' });
   });
@@ -1544,8 +1578,12 @@ describe('monthly carousel', () => {
         value: 'Plaza España · 88,5 puntos de actividad/día',
       },
       {
-        label: 'Más horas sin bicis o sin huecos',
-        value: 'Plaza España · 30%',
+        label: 'Horas vacías (sin bicis)',
+        value: 'Plaza España · 10 de 40 h · 25%',
+      },
+      {
+        label: 'Horas llenas (sin huecos)',
+        value: 'Plaza España · 2 de 40 h · 5%',
       },
     ]);
     expect(carousel?.slides[4]?.kicker).toBe('Barrios del mes');
@@ -1554,8 +1592,8 @@ describe('monthly carousel', () => {
       { label: 'Barrio con más uso por estación', value: 'Santa Isabel · 125 puntos' },
       { label: 'Barrio con menos uso por estación', value: 'Casablanca · 83 puntos' },
       {
-        label: 'Mayor proporción de horas sin bicis o sin huecos',
-        value: 'Casablanca · 32%',
+        label: 'Mayor proporción de horas vacías o llenas',
+        value: 'Casablanca · 20% sin bicis · 12% sin huecos',
       },
     ]);
     expect(carousel?.slides[4]?.bars).toEqual([
@@ -1598,6 +1636,37 @@ describe('monthly carousel', () => {
       label: 'Barrio con más uso por estación',
       value: 'Actur · 160 puntos',
     });
+  });
+
+  it('paginates every district into as many slides as needed without dropping any barrio', () => {
+    const report = monthlyReport();
+    report.districts.undersupplied = [];
+    report.districts.all = Array.from({ length: 12 }, (_, index) => ({
+      district: `Barrio ${String(index + 1).padStart(2, '0')}`,
+      demandScore: 1200 - index * 50,
+      avgOccupancy: 0.5,
+      stations: 10,
+      emptyHours: 0,
+      fullHours: 0,
+      totalHours: 100,
+      frictionRate: 0,
+    }));
+
+    const carousel = buildMonthlyCarousel({ report });
+    const barrioSlides =
+      carousel?.slides.filter((entry) => entry.kicker === 'Barrios del mes') ?? [];
+    const bars = barrioSlides.flatMap((entry) => entry.bars ?? []);
+
+    expect(barrioSlides).toHaveLength(3);
+    expect(barrioSlides.every((entry) => (entry.bars?.length ?? 0) <= 5)).toBe(true);
+    expect(bars).toHaveLength(12);
+    expect(bars.map((bar) => bar.label)).toEqual(
+      report.districts.all.map((entry) => entry.district)
+    );
+    expect(carousel?.metadata?.districtNames).toEqual(
+      report.districts.all.map((entry) => entry.district)
+    );
+    expect(carousel?.slides.at(-1)?.kicker).toBe('Informe completo');
   });
 
   it('never paints months after the report month in the trend bars', () => {

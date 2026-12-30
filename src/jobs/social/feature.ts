@@ -16,7 +16,7 @@ import { logger } from '@/lib/logger';
 import { buildMonthlyReport } from '@/lib/monthly-report';
 import {
   getFeatureTheme,
-  getPreviousMonthKey,
+  getMonthKey,
   getPreviousWeekRange,
   getSlotDateKey,
 } from '@/lib/social/data';
@@ -51,7 +51,9 @@ export async function runFeatureSlot(
   }
 
   const needsReport = theme === 'record' || theme === 'myth';
-  const monthKey = needsReport ? getPreviousMonthKey(now, config.timezone) : null;
+  // La pieza semanal habla del mes en curso: si en diciembre se usara el mes
+  // anterior, los récords y el mito de la semana contarían noviembre.
+  const monthKey = needsReport ? getMonthKey(now, config.timezone) : null;
 
   if (needsReport && !monthKey) {
     logger.info('social.feature_data_unavailable', {

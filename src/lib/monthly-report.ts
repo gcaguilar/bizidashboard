@@ -193,10 +193,20 @@ function buildPracticalConclusions(input: {
   const hardestDistrict = input.undersupplied[0];
 
   if (hardestDistrict) {
+    const emptyRate =
+      hardestDistrict.totalHours > 0
+        ? hardestDistrict.emptyHours / hardestDistrict.totalHours
+        : 0;
+    const fullRate =
+      hardestDistrict.totalHours > 0
+        ? hardestDistrict.fullHours / hardestDistrict.totalHours
+        : 0;
     conclusions.push(
-      `El barrio con más horas sin bicis o sin huecos es ${hardestDistrict.district}: ${formatPercent(
-        hardestDistrict.frictionRate
-      )} de las horas observadas tuvo estaciones vacías o sin huecos.`
+      `El barrio con más horas con estaciones vacías o llenas es ${hardestDistrict.district}: ${formatPercent(
+        emptyRate
+      )} de las horas hubo estaciones vacías (sin bicis) y ${formatPercent(
+        fullRate
+      )} llenas (sin huecos).`
     );
   }
 

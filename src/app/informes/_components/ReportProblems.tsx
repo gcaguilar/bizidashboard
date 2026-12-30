@@ -24,7 +24,7 @@ export function ReportProblems({ report }: ReportProblemsProps) {
       <article className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">Estaciones que más fallan</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Más horas acumuladas sin bicis o sin huecos durante el mes.
+          Más horas acumuladas con estaciones vacías (sin bicis) o llenas (sin huecos) durante el mes.
         </p>
         {worstFriction.length === 0 ? (
           <p className="mt-4 text-sm text-[var(--muted)]">Sin episodios de fricción destacables este mes.</p>
@@ -50,7 +50,7 @@ export function ReportProblems({ report }: ReportProblemsProps) {
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--muted)]">
                   {spot.district ? `${spot.district} · ` : ''}
-                  {spot.emptyHours} h vacía · {spot.fullHours} h llena · {formatPercent(spot.frictionRate)} del tiempo
+                  {spot.emptyHours} h vacía (sin bicis) · {spot.fullHours} h llena (sin huecos) · {formatPercent(spot.frictionRate)} del tiempo
                 </p>
               </li>
             ))}
@@ -61,7 +61,7 @@ export function ReportProblems({ report }: ReportProblemsProps) {
       <article className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">Dónde cuesta más encontrar bici o hueco por la mañana</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Estaciones con más horas sin bicis o sin huecos entre las 07:00 y las 10:00.
+          Estaciones con más horas vacías (sin bicis) o llenas (sin huecos) entre las 07:00 y las 10:00.
         </p>
         {worstMorning.length === 0 ? (
           <p className="mt-4 text-sm text-[var(--muted)]">Sin problemas matinales destacables este mes.</p>
@@ -99,7 +99,7 @@ export function ReportProblems({ report }: ReportProblemsProps) {
       <article className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">Rachas más largas sin servicio</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Duración de los periodos continuos más largos sin bicis o sin anclajes.
+          Duración de los periodos continuos más largos sin bicis (vacías) o sin huecos (llenas).
         </p>
         {longestEpisodes.length === 0 ? (
           <p className="mt-4 text-sm text-[var(--muted)]">Sin rachas críticas registradas este mes.</p>
@@ -125,7 +125,7 @@ export function ReportProblems({ report }: ReportProblemsProps) {
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--muted)]">
                   {spot.district ? `${spot.district} · ` : ''}
-                  racha más larga sin bicis {minutesLabel(spot.maxEmptyEpisodeMinutes)} · sin huecos {minutesLabel(spot.maxFullEpisodeMinutes)} · {spot.episodeCount} episodios
+                  racha más larga vacía (sin bicis) {minutesLabel(spot.maxEmptyEpisodeMinutes)} · llena (sin huecos) {minutesLabel(spot.maxFullEpisodeMinutes)} · {spot.episodeCount} episodios
                 </p>
               </li>
             ))}

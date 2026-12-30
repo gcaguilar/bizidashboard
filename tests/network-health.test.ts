@@ -56,6 +56,8 @@ describe('network health', () => {
     expect(health.label).toBe('Red en estado óptimo');
     expect(health.unavailableShare).toBe(0.1);
     expect(health.criticalStationsCount).toBe(2);
+    expect(health.emptyStationsCount).toBe(2);
+    expect(health.fullStationsCount).toBe(2);
     expect(health.totalStations).toBe(20);
     expect(health.description).toBe('2 de 20 estaciones sin bicis o sin huecos libres (10%)');
   });

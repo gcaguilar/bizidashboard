@@ -133,6 +133,9 @@ describe('buildMonthlyReport assembly', () => {
       'Bajo',
     ]);
     expect(report.monthlyConclusions[0]).toContain('Alto');
+    expect(report.monthlyConclusions[0]).toContain(
+      '40% de las horas hubo estaciones vacías (sin bicis) y 40% llenas (sin huecos)'
+    );
     expect(report.monthlyConclusions[0]).not.toContain('Bajo');
   });
 

@@ -23,6 +23,10 @@ export type NetworkHealth = {
   /** 0..1; proporción de estaciones sin bicis o sin huecos libres; 0 cuando no hay estaciones. */
   unavailableShare: number;
   criticalStationsCount: number;
+  /** Estaciones que ahora mismo no tienen bicis (vacías). */
+  emptyStationsCount: number;
+  /** Estaciones que ahora mismo no tienen huecos libres (llenas). */
+  fullStationsCount: number;
   totalStations: number;
 };
 
@@ -84,6 +88,8 @@ export function buildNetworkHealth(input: {
   const locale = input.locale ?? DEFAULT_LOCALE;
   const totalStations = input.stations.length;
   const criticalStationsCount = input.stations.filter(hasNoAvailability).length;
+  const emptyStationsCount = input.stations.filter((station) => station.bikesAvailable <= 0).length;
+  const fullStationsCount = input.stations.filter((station) => station.anchorsFree <= 0).length;
 
   if (totalStations === 0) {
     return {
@@ -92,6 +98,8 @@ export function buildNetworkHealth(input: {
       description: translate(locale, 'network.health.unknown.description'),
       unavailableShare: 0,
       criticalStationsCount: 0,
+      emptyStationsCount: 0,
+      fullStationsCount: 0,
       totalStations: 0,
     };
   }
@@ -137,6 +145,8 @@ export function buildNetworkHealth(input: {
     description,
     unavailableShare,
     criticalStationsCount,
+    emptyStationsCount,
+    fullStationsCount,
     totalStations,
   };
 }

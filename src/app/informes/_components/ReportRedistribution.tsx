@@ -16,13 +16,19 @@ type ReportRedistributionProps = {
  */
 export function ReportRedistribution({ report }: ReportRedistributionProps) {
   const { redistribution } = report;
+  const frictionHours = redistribution.emptyHours + redistribution.fullHours;
+  const emptyRate =
+    frictionHours > 0 ? (redistribution.emptyHours / frictionHours) * redistribution.networkFrictionRate : 0;
+  const fullRate =
+    frictionHours > 0 ? (redistribution.fullHours / frictionHours) * redistribution.networkFrictionRate : 0;
 
   return (
     <section className="ui-section-card">
       <h2 className="text-xl font-black text-[var(--foreground)]">Eficacia de la redistribución</h2>
       <p className="mt-1 text-sm text-[var(--muted)]">
-        {formatPercent(redistribution.networkFrictionRate)} de las horas de la red fueron sin bicis o sin huecos,
-        con {formatInteger(redistribution.rotation)} {activityIndexUnits.total}.
+        {formatPercent(redistribution.networkFrictionRate)} de las horas de la red tuvieron estaciones vacías o
+        llenas: {formatPercent(emptyRate)} vacías (sin bicis) y {formatPercent(fullRate)} llenas (sin huecos), con{' '}
+        {formatInteger(redistribution.rotation)} {activityIndexUnits.total}.
       </p>
       <p className="mt-1 text-xs text-[var(--muted)]">{redistribution.note}</p>
 

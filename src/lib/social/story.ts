@@ -130,14 +130,33 @@ function networkFact(network: SocialNetworkContext): SocialStoryFact | null {
     return null;
   }
 
-  const critical = Math.max(0, network.criticalStationsCount);
+  const empty = Math.max(0, network.emptyStationsCount);
+  const full = Math.max(0, network.fullStationsCount);
 
   return {
     label: 'En toda la red',
     value:
-      critical === 0
+      empty === 0 && full === 0
         ? 'Ninguna estación sin bicis ni sin huecos'
-        : `${formatInteger(critical)} de ${formatInteger(network.totalStations)} estaciones sin bicis o sin huecos`,
+        : `${formatInteger(empty)} sin bicis y ${formatInteger(full)} sin huecos de ${formatInteger(network.totalStations)} estaciones`,
+  };
+}
+
+/** Horas de un tipo de incidencia con su peso sobre las horas observadas. */
+function availabilityHoursFact(
+  kind: 'empty' | 'full',
+  hours: number,
+  totalHours: number,
+  prefix?: string
+): SocialStoryFact {
+  const safeHours = Math.max(0, hours);
+  const safeTotal = Math.max(0, totalHours);
+  const rate = safeTotal > 0 ? safeHours / safeTotal : 0;
+  const detail = `${formatInteger(safeHours)} de ${formatInteger(safeTotal)} h · ${formatPercent(rate)}`;
+
+  return {
+    label: kind === 'empty' ? 'Horas vacías (sin bicis)' : 'Horas llenas (sin huecos)',
+    value: prefix ? `${normalize(prefix)} · ${detail}` : detail,
   };
 }
 
@@ -1289,10 +1308,9 @@ function buildFeatureStationStory(
       compareText(left.station.name, right.station.name)
   )[0]!;
 
-  const frictionHours = picked.emptyHours + picked.fullHours;
   const headline =
     picked.frictionRate >= 0.2
-      ? `${normalize(picked.station.name)}: muchas horas sin bicis o sin huecos`
+      ? `${normalize(picked.station.name)}: muchas horas ${picked.emptyHours >= picked.fullHours ? 'sin bicis' : 'sin huecos'}`
       : `${normalize(picked.station.name)}: una estación con mucho uso`;
 
   return featureStory({
@@ -1304,10 +1322,8 @@ function buildFeatureStationStory(
         label: 'Uso esta semana',
         value: `${formatInteger(picked.activityIndex)} puntos`,
       },
-      {
-        label: 'Horas sin bicis o sin huecos',
-        value: `${formatInteger(frictionHours)} de ${formatInteger(picked.totalHours)} h · ${formatPercent(picked.frictionRate)}`,
-      },
+      availabilityHoursFact('empty', picked.emptyHours, picked.totalHours),
+      availabilityHoursFact('full', picked.fullHours, picked.totalHours),
       {
         label: 'Ahora mismo',
         value: `${formatInteger(picked.station.bikesAvailable)} bicis y ${formatInteger(picked.station.anchorsFree)} huecos`,
@@ -1325,8 +1341,12 @@ function buildFeatureExplainerStory(
     return null;
   }
 
-  const frictionHours = (input.friction ?? []).reduce(
-    (total, row) => total + Math.max(0, row.emptyHours) + Math.max(0, row.fullHours),
+  const emptyHours = (input.friction ?? []).reduce(
+    (total, row) => total + Math.max(0, row.emptyHours),
+    0
+  );
+  const fullHours = (input.friction ?? []).reduce(
+    (total, row) => total + Math.max(0, row.fullHours),
     0
   );
 
@@ -1345,7 +1365,7 @@ function buildFeatureExplainerStory(
       },
       {
         label: 'La red esta semana',
-        value: `${formatInteger(input.stations.length)} estaciones · ${formatInteger(frictionHours)} h sin bicis o sin huecos`,
+        value: `${formatInteger(input.stations.length)} estaciones · ${formatInteger(emptyHours)} h sin bicis · ${formatInteger(fullHours)} h sin huecos`,
       },
     ],
     districtNames: [],
@@ -1354,7 +1374,9 @@ function buildFeatureExplainerStory(
 
 function buildFeatureRecordStory(input: SocialFeatureStoryInput): SocialStory | null {
   const report = input.report;
-  if (!report?.hasReport || !report.coverage?.isComplete) {
+  // La pieza semanal puede resumir el mes en curso en cuanto tiene cobertura;
+  // no espera a que el mes esté cerrado para no publicar el mes anterior.
+  if (!report?.hasReport || (report.coverage?.coveredDays ?? 0) <= 0) {
     return null;
   }
 
@@ -1403,7 +1425,7 @@ function buildFeatureRecordStory(input: SocialFeatureStoryInput): SocialStory | 
 
 function buildFeatureMythStory(input: SocialFeatureStoryInput): SocialStory | null {
   const report = input.report;
-  if (!report?.hasReport) {
+  if (!report?.hasReport || (report.coverage?.coveredDays ?? 0) <= 0) {
     return null;
   }
 
@@ -1437,12 +1459,9 @@ function buildFeatureNetworkStory(input: SocialFeatureStoryInput): SocialStory |
   }
 
   const activity = rows.reduce((total, entry) => total + entry.activityIndex, 0);
-  const frictionHours = rows.reduce(
-    (total, entry) => total + entry.emptyHours + entry.fullHours,
-    0
-  );
+  const emptyHours = rows.reduce((total, entry) => total + entry.emptyHours, 0);
+  const fullHours = rows.reduce((total, entry) => total + entry.fullHours, 0);
   const totalHours = rows.reduce((total, entry) => total + entry.totalHours, 0);
-  const frictionRate = totalHours > 0 ? frictionHours / totalHours : 0;
 
   return featureStory({
     dateKey: input.dateKey,
@@ -1457,10 +1476,8 @@ function buildFeatureNetworkStory(input: SocialFeatureStoryInput): SocialStory |
         label: 'Puntos de actividad',
         value: `${formatInteger(activity)} en la semana`,
       },
-      {
-        label: 'Horas sin bicis o sin huecos',
-        value: `${formatInteger(frictionHours)} de ${formatInteger(totalHours)} h · ${formatPercent(frictionRate)}`,
-      },
+      availabilityHoursFact('empty', emptyHours, totalHours),
+      availabilityHoursFact('full', fullHours, totalHours),
     ],
     bars: featureStationBars(rows),
   });
@@ -1581,10 +1598,8 @@ export function buildWeeklyCarousel(input: SocialWeeklyCarouselInput): SocialCar
 
   const frictionFacts: SocialStoryFact[] = friction
     ? [
-        {
-          label: 'Horas sin bicis o sin huecos',
-          value: `${formatInteger(friction.emptyHours + friction.fullHours)} de ${formatInteger(friction.totalHours)} h · ${formatPercent(friction.frictionRate)}`,
-        },
+        availabilityHoursFact('empty', friction.emptyHours, friction.totalHours),
+        availabilityHoursFact('full', friction.fullHours, friction.totalHours),
         {
           label: 'Estaciones del distrito',
           value: formatInteger(friction.stationCount),
@@ -1605,11 +1620,11 @@ export function buildWeeklyCarousel(input: SocialWeeklyCarouselInput): SocialCar
           value: `${formatInteger(activityPerStation(spotlight))} puntos`,
         },
         spotlight.totalHours > 0
-          ? {
-              label: 'Horas sin bicis o sin huecos',
-              value: `${formatInteger(spotlight.emptyHours + spotlight.fullHours)} de ${formatInteger(spotlight.totalHours)} h · ${formatPercent(spotlight.frictionRate)}`,
-            }
+          ? availabilityHoursFact('empty', spotlight.emptyHours, spotlight.totalHours)
           : { label: 'Disponibilidad', value: 'Sin horas críticas registradas' },
+        spotlight.totalHours > 0
+          ? availabilityHoursFact('full', spotlight.fullHours, spotlight.totalHours)
+          : null,
       ])
     : [];
 
@@ -1647,9 +1662,9 @@ export function buildWeeklyCarousel(input: SocialWeeklyCarouselInput): SocialCar
       barsLabel: 'Puntos de actividad',
     }),
     slide(
-      'Sin bicis o sin huecos',
+      'Vacías y llenas',
       friction
-        ? `${normalize(friction.district)}: más horas sin bicis o huecos`
+        ? `${normalize(friction.district)}: ${formatInteger(friction.emptyHours)} h sin bicis y ${formatInteger(friction.fullHours)} h sin huecos`
         : 'Sin horas críticas registradas',
       frictionFacts,
       ACCENT_AMBER
@@ -1693,8 +1708,8 @@ export function buildWeeklyCarousel(input: SocialWeeklyCarouselInput): SocialCar
       : null,
     friction
       ? {
-          label: 'Más horas sin bicis o sin huecos',
-          value: `${normalize(friction.district)} · ${formatPercent(friction.frictionRate)}`,
+          label: 'Horas vacías y llenas',
+          value: `${normalize(friction.district)} · ${formatInteger(friction.emptyHours)} h sin bicis y ${formatInteger(friction.fullHours)} h sin huecos`,
         }
       : null,
   ]);
@@ -1832,10 +1847,14 @@ function monthlyDistrictsByStation(report: MonthlyReport): MonthlyDistrict[] {
     );
 }
 
+/** Barrios que caben en una lamina sin que el render recorte las barras. */
+const MONTHLY_DISTRICT_BARS_PER_SLIDE = 5;
+
 /**
- * Carrusel mensual de 5 laminas a partir del `MonthlyReport` ya construido. No
- * recalcula el informe; solo lee campos existentes. Devuelve `null` si el
- * informe no esta disponible o no cubre ningun dia.
+ * Carrusel mensual a partir del `MonthlyReport` ya construido. No recalcula el
+ * informe; solo lee campos existentes. Devuelve `null` si el informe no esta
+ * disponible o no cubre ningun dia. Los barrios se reparten en tantas laminas
+ * como haga falta para listarlos todos.
  */
 export function buildMonthlyCarousel(input: SocialMonthlyCarouselInput): SocialCarousel | null {
   const { report } = input;
@@ -1916,24 +1935,41 @@ export function buildMonthlyCarousel(input: SocialMonthlyCarouselInput): SocialC
         }
       : null,
     worstFriction
-      ? {
-          label: 'Más horas sin bicis o sin huecos',
-          value: `${normalize(worstFriction.stationName)} · ${formatPercent(worstFriction.frictionRate)}`,
-        }
+      ? availabilityHoursFact(
+          'empty',
+          worstFriction.emptyHours,
+          worstFriction.totalHours,
+          worstFriction.stationName
+        )
+      : null,
+    worstFriction
+      ? availabilityHoursFact(
+          'full',
+          worstFriction.fullHours,
+          worstFriction.totalHours,
+          worstFriction.stationName
+        )
       : null,
   ]);
 
-  // Los rankings del informe no se limitan al primer barrio: esta lamina da
+  // Los rankings del informe no se limitan al primer barrio: las laminas dan
   // contexto territorial para que el post no parezca la historia de un solo
   // distrito. Se mide por estacion para que un barrio grande no gane solo por
-  // tener mas estaciones.
+  // tener mas estaciones. El render pinta como maximo 5 barras por lamina, asi
+  // que los barrios se reparten en varias laminas en vez de recortarse.
   const districtBars: SocialBar[] = districtsByStation
-    .slice(0, 5)
     .map((district) => ({
       label: normalize(district.district),
       value: Math.round(districtUsePerStation(district)),
     }))
     .filter((bar) => Number.isFinite(bar.value) && bar.value > 0);
+
+  const districtBarPages: SocialBar[][] = [];
+  for (let index = 0; index < districtBars.length; index += MONTHLY_DISTRICT_BARS_PER_SLIDE) {
+    districtBarPages.push(
+      districtBars.slice(index, index + MONTHLY_DISTRICT_BARS_PER_SLIDE)
+    );
+  }
 
   const barrioFacts: SocialStoryFact[] = compactFacts([
     topDistrict
@@ -1950,16 +1986,53 @@ export function buildMonthlyCarousel(input: SocialMonthlyCarouselInput): SocialC
       : null,
     undersupplied
       ? {
-          label: 'Mayor proporción de horas sin bicis o sin huecos',
-          value: `${normalize(undersupplied.district)} · ${formatPercent(undersupplied.frictionRate)}`,
+          label: 'Mayor proporción de horas vacías o llenas',
+          value: `${normalize(undersupplied.district)} · ${formatPercent(
+            undersupplied.totalHours > 0
+              ? undersupplied.emptyHours / undersupplied.totalHours
+              : 0
+          )} sin bicis · ${formatPercent(
+            undersupplied.totalHours > 0
+              ? undersupplied.fullHours / undersupplied.totalHours
+              : 0
+          )} sin huecos`,
         }
       : null,
   ]);
 
   const shownDistrictNames = [
-    ...districtsByStation.slice(0, 5).map((entry) => entry.district),
+    ...districtsByStation.map((entry) => entry.district),
     ...(undersupplied ? [undersupplied.district] : []),
   ];
+
+  const barrioSlides: SocialCarouselSlide[] =
+    districtBarPages.length > 0
+      ? districtBarPages.map((bars, pageIndex) =>
+          slide(
+            'Barrios del mes',
+            'El uso por barrio, estación a estación',
+            pageIndex === 0 ? barrioFacts : [],
+            ACCENT_BLUE,
+            {
+              bars,
+              barsLabel: 'Puntos de actividad por estación',
+            }
+          )
+        )
+      : barrioFacts.length > 0
+        ? [
+            slide(
+              'Barrios del mes',
+              'El uso por barrio, estación a estación',
+              barrioFacts,
+              ACCENT_BLUE,
+              {
+                bars: [],
+                barsLabel: 'Puntos de actividad por estación',
+              }
+            ),
+          ]
+        : [];
 
   const slides: SocialCarouselSlide[] = [
     slide(
@@ -1993,20 +2066,7 @@ export function buildMonthlyCarousel(input: SocialMonthlyCarouselInput): SocialC
         : [{ label: 'Estaciones', value: 'Sin estaciones destacadas este mes' }],
       ACCENT_TEAL
     ),
-    ...(barrioFacts.length > 0 || districtBars.length > 0
-      ? [
-          slide(
-            'Barrios del mes',
-            'El uso por barrio, estación a estación',
-            barrioFacts,
-            ACCENT_BLUE,
-            {
-              bars: districtBars,
-              barsLabel: 'Puntos de actividad por estación',
-            }
-          ),
-        ]
-      : []),
+    ...barrioSlides,
     slide(
       'Informe completo',
       'Lee el informe completo',

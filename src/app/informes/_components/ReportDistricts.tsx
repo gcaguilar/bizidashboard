@@ -14,11 +14,13 @@ function DistrictList({
   districts,
   metric,
   metricLabel,
+  detail,
   tone,
 }: {
   districts: DistrictMonthSummary[];
   metric: (district: DistrictMonthSummary) => number;
   metricLabel: (district: DistrictMonthSummary) => string;
+  detail?: (district: DistrictMonthSummary) => string;
   tone: 'primary' | 'muted' | 'warning';
 }) {
   const max = maxOf(districts, metric);
@@ -46,6 +48,9 @@ function DistrictList({
           <p className="mt-1 text-[11px] text-[var(--muted)]">
             {district.stations} estaciones · ocupación media {formatPercent(district.avgOccupancy)}
           </p>
+          {detail ? (
+            <p className="mt-0.5 text-[11px] text-[var(--muted)]">{detail(district)}</p>
+          ) : null}
         </div>
       ))}
     </div>
@@ -82,12 +87,18 @@ export function ReportDistricts({ report }: ReportDistrictsProps) {
       <article className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">Barrios con más desabastecimiento</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Proporción de horas con estaciones vacías o sin huecos sobre el total observado.
+          Porcentaje de horas con estaciones vacías (sin bicis) o llenas (sin huecos) sobre el
+          total observado.
         </p>
         <DistrictList
           districts={undersupplied}
           metric={(district) => district.frictionRate}
-          metricLabel={(district) => `${formatPercent(district.frictionRate)} de horas problema`}
+          metricLabel={(district) => `${formatPercent(district.frictionRate)} de horas con incidencias`}
+          detail={(district) => {
+            const emptyRate = district.totalHours > 0 ? district.emptyHours / district.totalHours : 0;
+            const fullRate = district.totalHours > 0 ? district.fullHours / district.totalHours : 0;
+            return `${formatPercent(emptyRate)} vacías (sin bicis) · ${formatPercent(fullRate)} llenas (sin huecos)`;
+          }}
           tone="warning"
         />
       </article>

@@ -222,6 +222,10 @@ export type SocialNetworkContext = {
   label: string;
   description?: string;
   criticalStationsCount: number;
+  /** Estaciones vacías ahora mismo (sin bicis). */
+  emptyStationsCount: number;
+  /** Estaciones llenas ahora mismo (sin huecos libres). */
+  fullStationsCount: number;
   totalStations: number;
   unavailableShare?: number;
 };
