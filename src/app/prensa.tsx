@@ -231,9 +231,14 @@ function PrensaPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: toJsonLdScript({
-            '@context':'https://schema.org',
+            '@context': 'https://schema.org',
             ...buildBreadcrumbStructuredData(breadcrumbs),
-            itemListElement:breadcrumbs.map(({label,href},i)=>({'@type':'ListItem',position:i+1,name:label,item:siteUrl+href})),
+            itemListElement: breadcrumbs.map(({ label, href }, i) => ({
+              '@type': 'ListItem',
+              position: i + 1,
+              name: label,
+              item: siteUrl + href,
+            })),
           }),
         }}
       />

@@ -46,7 +46,11 @@ export function ArchiveView({
   fecha,
   loadedAt,
   onChange,
+  children,
+  monthly,
 }: {
+  children?: React.ReactNode;
+  monthly?: boolean;
   mode: Mode;
   fecha?: string;
   loadedAt: string;
@@ -92,15 +96,18 @@ export function ArchiveView({
           </>
         }
       />
-      <PressHistory
-        mode={mode}
-        loadedAt={loadedAt}
-        picked={fecha ?? ''}
-        setPicked={(date) => {
-          pressAction('archive_date_selected');
-          onChange(date);
-        }}
-      />
+      {children}
+      {!monthly && (
+        <PressHistory
+          mode={mode}
+          loadedAt={loadedAt}
+          picked={fecha ?? ''}
+          setPicked={(date) => {
+            pressAction('archive_date_selected');
+            onChange(date);
+          }}
+        />
+      )}
       <a className="ui-inline-action" href={appRoutes.methodology()}>
         Metodología y cobertura
       </a>

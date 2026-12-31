@@ -271,7 +271,7 @@ function buildRedistribution(
   };
 }
 
-function buildDistrictSummaries(
+export function buildDistrictSummaries(
   stationMetrics: MonthlyStationMetricRow[],
   stations: Array<{ id: string; lat: number; lon: number }>,
   districts: DistrictCollection | null

@@ -282,7 +282,10 @@ export function PressHistory({
         data: mode ? { year, mode, date: picked, full: expanded } : year,
       }),
     staleTime: 600000,
-    placeholderData: (previous, query) => query?.queryKey[1] === year && query.queryKey[3] === picked ? previous : undefined,
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === year && query.queryKey[3] === picked
+        ? previous
+        : undefined,
     initialData,
   });
   const stats = data?.stats;
@@ -301,7 +304,7 @@ export function PressHistory({
   useEffect(() => {
     if (mode === 'archive' && selected && mean !== null)
       pressAction('archive_comparison_view');
-  }, [mode, selected?.date, mean]);
+  }, [mode, selected, mean]);
   const source = `Fuente: ${instance.brandName} · GBFS de ${instance.systemName} ${instance.cityName} · Extracción: ${stats?.generated ?? ''}`;
   const reports =
     mode && mode !== 'special'
@@ -380,17 +383,6 @@ export function PressHistory({
             <>
               <a href={appRoutes.statsEstaciones()}>Estaciones por periodo</a>
               <a href={appRoutes.statsBarrios()}>Barrios</a>
-              <label>
-                Informe de actividad y horas sin servicio{' '}
-                <input
-                  type="month"
-                  max={today.slice(0, 7)}
-                  onChange={(e) => {
-                    if (e.target.value && e.target.validity.valid)
-                      location.assign(appRoutes.reportMonth(e.target.value));
-                  }}
-                />
-              </label>
             </>
           )}
           {!stats && (
@@ -597,7 +589,9 @@ export function PressHistory({
           {data ? (
             <details
               open={!mode || expanded}
-              onToggle={(e) => {if(mode) setExpanded(e.currentTarget.open)}}
+              onToggle={(e) => {
+                if (mode) setExpanded(e.currentTarget.open);
+              }}
             >
               <summary className="ui-inline-action">
                 Buscar acontecimiento

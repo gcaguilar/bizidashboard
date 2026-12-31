@@ -12,10 +12,18 @@ export function validatePressInsight(
   function reject(code: string, message: string) {
     issues.push({ code, severity: 'error', message });
   }
-  if (!c.isComplete || coverage !== 1 || !(c.sampleCount > 0))
+  if (
+    !Number.isFinite(c.sampleCount) ||
+    !c.isComplete ||
+    coverage !== 1 ||
+    !(c.sampleCount > 0)
+  )
     reject('coverage', 'Cobertura insuficiente');
   if (
     !i.slug.trim() ||
+    !i.cityId ||
+    !i.title.trim() ||
+    !i.summary.trim() ||
     !i.methodologyVersion ||
     !i.methodology ||
     !i.indexable ||
@@ -49,6 +57,13 @@ export function validatePressInsight(
     (i.metric.includes('activity_index') && i.unit !== 'index')
   )
     reject('units', 'Unidades incompatibles');
+  if (
+    i.variationKind === 'ratio' &&
+    i.variation !== null &&
+    (!Number.isFinite(i.variation) ||
+      Math.abs(i.variation - (i.value / Number(i.baselineValue) - 1)) > 0.01)
+  )
+    reject('ratio', 'La variación no coincide con la referencia');
   if (i.type === 'unusual_day' || i.type === 'event_impact') {
     const day = i.slug.match(/\d{4}-\d{2}-\d{2}/)?.[0];
     if (
