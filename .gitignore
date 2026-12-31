@@ -77,6 +77,9 @@ trace.json.gz
 docs/
 !docs/
 docs/*
+!docs/redesign/
+docs/redesign/*
+!docs/redesign/*.md
 !docs/home-redesign/
 docs/home-redesign/**/report.json
 !docs/product/
