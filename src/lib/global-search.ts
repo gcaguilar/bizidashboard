@@ -13,7 +13,11 @@ import { openApiDocument } from '@/lib/openapi-document';
 import { getCachedPublicInsights } from '@/lib/insights/catalog';
 import { isGrowthCity } from '@/lib/growth-city';
 import { INSIGHT_TYPE_LABELS } from '@/lib/insights/copy';
-import { PUBLIC_SEARCHABLE_PAGE_ITEMS } from '@/lib/public-navigation';
+import { getInstanceConfig } from '@/lib/instance-config';
+import {
+  PUBLIC_SEARCHABLE_PAGE_ITEMS,
+  isPublicNavItemVisible,
+} from '@/lib/public-navigation';
 import { appRoutes } from '@/lib/routes';
 import { getDistrictSeoRows } from '@/lib/seo-districts';
 import { getSeoPageConfig, PRIMARY_SEO_PAGE_SLUGS } from '@/lib/seo-pages';
@@ -284,11 +288,15 @@ function buildGlobalSearchEntries(
   const systemName = getSystemName();
   const cityName = getCityName();
 
+  const instance = getInstanceConfig();
+  const isPageVisible = (item: (typeof PUBLIC_SEARCHABLE_PAGE_ITEMS)[number]) =>
+    isPublicNavItemVisible(item, instance) &&
+    (growthCity || (item.id !== 'destinations' && item.id !== 'events'));
+  const visiblePageItems = PUBLIC_SEARCHABLE_PAGE_ITEMS.filter(isPageVisible);
+  const visiblePageHrefs = new Set(visiblePageItems.map((item) => item.href));
+
   const pageEntries: GlobalSearchEntry[] = [
-    ...PUBLIC_SEARCHABLE_PAGE_ITEMS.filter(
-      (item) =>
-        growthCity || (item.id !== 'destinations' && item.id !== 'events'),
-    ).map((item) => {
+    ...visiblePageItems.map((item) => {
       const label = translateNavLabel(locale, item);
       const descriptionKey: MessageKey =
         item.id === 'help'
@@ -321,17 +329,8 @@ function buildGlobalSearchEntries(
       };
     }),
     {
-      id: 'page:biciradar',
-      group: 'pages',
-      title: t('search.result.biciradar.title'),
-      description: t('search.result.biciradar.description'),
-      href: appRoutes.biciradar(),
-      badge: t('search.badge.biciradar'),
-      keywords: ['biciradar', 'app', 'movil', 'descarga', 'download'],
-    },
-    {
       id: 'page:utility-landing',
-      group: 'pages',
+      group: 'pages' as const,
       title: t('search.result.utility.title', { system: systemName, city: cityName }),
       description: t('search.result.utility.description'),
       href: appRoutes.utilityLanding(),
@@ -343,48 +342,37 @@ function buildGlobalSearchEntries(
         'stations real time',
       ],
     },
-    {
-      id: 'page:insights-landing',
-      group: 'pages',
-      title: t('search.result.insightsLanding.title', { system: systemName, city: cityName }),
-      description: t('search.result.insightsLanding.description'),
-      href: appRoutes.insightsLanding(),
-      badge: t('search.badge.acquisition'),
-      keywords: [
-        `estadisticas bizi ${cityName.toLowerCase()}`,
-        'ranking bizi',
-        'informes bizi',
-        'statistics',
-        'ranking',
-      ],
-    },
-    {
-      id: 'page:compare-stations',
-      group: 'pages',
-      title: t('search.result.compareStations.title'),
-      description: t('search.result.compareStations.description'),
-      href: appRoutes.compare({ dimension: 'stations' }),
-      badge: t('search.badge.compare'),
-      keywords: ['comparar estaciones', 'station vs station', 'comparador', 'compare stations'],
-    },
-    {
-      id: 'page:compare-districts',
-      group: 'pages',
-      title: t('search.result.compareDistricts.title'),
-      description: t('search.result.compareDistricts.description'),
-      href: appRoutes.compare({ dimension: 'districts' }),
-      badge: t('search.badge.compare'),
-      keywords: ['comparar barrios', 'distritos', 'comparador barrios', 'compare districts'],
-    },
-    {
-      id: 'page:compare-periods',
-      group: 'pages',
-      title: t('search.result.comparePeriods.title'),
-      description: t('search.result.comparePeriods.description'),
-      href: appRoutes.compare({ dimension: 'periods' }),
-      badge: t('search.badge.compare'),
-      keywords: ['periodos', 'mes vs mes', 'año vs año', 'hora vs hora', 'compare periods'],
-    },
+    ...(visiblePageHrefs.has(appRoutes.compare())
+      ? [
+          {
+            id: 'page:compare-stations',
+            group: 'pages' as const,
+            title: t('search.result.compareStations.title'),
+            description: t('search.result.compareStations.description'),
+            href: appRoutes.compare({ dimension: 'stations' }),
+            badge: t('search.badge.compare'),
+            keywords: ['comparar estaciones', 'station vs station', 'comparador', 'compare stations'],
+          },
+          {
+            id: 'page:compare-districts',
+            group: 'pages' as const,
+            title: t('search.result.compareDistricts.title'),
+            description: t('search.result.compareDistricts.description'),
+            href: appRoutes.compare({ dimension: 'districts' }),
+            badge: t('search.badge.compare'),
+            keywords: ['comparar barrios', 'distritos', 'comparador barrios', 'compare districts'],
+          },
+          {
+            id: 'page:compare-periods',
+            group: 'pages' as const,
+            title: t('search.result.comparePeriods.title'),
+            description: t('search.result.comparePeriods.description'),
+            href: appRoutes.compare({ dimension: 'periods' }),
+            badge: t('search.badge.compare'),
+            keywords: ['periodos', 'mes vs mes', 'año vs año', 'hora vs hora', 'compare periods'],
+          },
+        ]
+      : []),
     ...PRIMARY_SEO_PAGE_SLUGS.map((slug) => {
       const page = getSeoPageConfig(slug);
 
@@ -398,7 +386,10 @@ function buildGlobalSearchEntries(
         keywords: [page.slug, page.metadataTitle, ...page.keywords],
       };
     }),
-  ];
+  ].filter(
+    (entry, index, entries) =>
+      entries.findIndex((candidate) => candidate.href === entry.href) === index
+  );
 
   const stationEntries: GlobalSearchEntry[] = stations.stations.map((station) => ({
     id: `station:${station.id}`,

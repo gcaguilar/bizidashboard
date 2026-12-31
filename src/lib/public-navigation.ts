@@ -40,65 +40,107 @@ export type PublicNavItem = {
   ctaId: string;
 };
 
-/** Cabecera: solo los tres destinos principales; lo demás va en "Más" y en el pie. */
-export const PUBLIC_MAIN_NAV_ITEMS: PublicNavItem[] = [
-  { id: 'network', label: 'Rendimiento de red', href: appRoutes.dashboard(), ctaId: 'network' },
-  { id: 'analysis', label: 'Análisis e informes', href: appRoutes.reports(), ctaId: 'analysis_reports' },
-  { id: 'biciradar', label: 'BiciRadar', href: appRoutes.biciradar(), ctaId: 'biciradar' },
-];
+export type PublicNavGroupId = 'moving' | 'explore' | 'analyze' | 'openData';
 
-export const PUBLIC_MORE_NAV_ITEMS: PublicNavItem[] = [
-  { id: 'planner', label: 'Planificar trayecto', href: appRoutes.planner(), ctaId: 'planner' },
-  { id: 'data', label: 'Datos y API', href: appRoutes.developers(), ctaId: 'data_api' },
-  { id: 'methodology', label: 'Metodología', href: appRoutes.methodology(), ctaId: 'methodology' },
-  { id: 'about', label: 'Sobre', href: appRoutes.about(), ctaId: 'about' },
-  { id: 'mcp', label: 'Conector MCP', href: appRoutes.mcp(), ctaId: 'mcp' },
-];
+export type PublicNavGroup = {
+  id: PublicNavGroupId;
+  label: string;
+  labelKey: MessageKey;
+  items: PublicNavItem[];
+};
 
-/** Destinos secundarios: no van en la cabecera, solo en el pie y en el buscador. */
-export const PUBLIC_FOOTER_ONLY_NAV_ITEMS: PublicNavItem[] = [
-  { id: 'summary', label: 'Resumen', href: appRoutes.home(), ctaId: 'summary' },
-  { id: 'redistribucion', label: 'Redistribución', href: appRoutes.dashboardRedistribucion(), ctaId: 'redistribucion' },
-  { id: 'compare', label: 'Comparar', href: appRoutes.compare(), ctaId: 'compare' },
-];
+type PublicNavVisibilityConfig = {
+  id?: string;
+  features: {
+    biciradarPromo: boolean;
+    mcp: boolean;
+  };
+  districts: unknown;
+};
+
+const growthCity = isGrowthCity();
 
 /**
- * Landings de estadísticas pensadas para descubrimiento y SEO. Cada una acaba
- * llevando a una herramienta del dashboard, así que no van en la cabecera: solo
- * en el pie de página y en el buscador.
+ * Navegación pública agrupada por intención. Las rutas viven en appRoutes y la
+ * visibilidad por instancia se resuelve con getVisiblePublicNavGroups().
  */
-export const PUBLIC_STATS_NAV_ITEMS: PublicNavItem[] = [
+export const PUBLIC_NAV_GROUPS: PublicNavGroup[] = [
+  {
+    id: 'moving',
+    label: 'Moverme',
+    labelKey: 'nav.group.moving',
+    items: [
+      { id: 'map', label: 'Mapa', href: appRoutes.dashboard(), ctaId: 'network' },
+      { id: 'stats-estaciones', label: 'Estaciones', href: appRoutes.statsEstaciones(), ctaId: 'stats_estaciones' },
+      ...(growthCity
+        ? [{ id: 'destinations', label: 'Destinos', href: appRoutes.destinations(), ctaId: 'destinations' }]
+        : []),
+      { id: 'planner', label: 'Planificar', href: appRoutes.planner(), ctaId: 'planner' },
+      { id: 'biciradar', label: 'BiciRadar', href: appRoutes.biciradar(), ctaId: 'biciradar' },
+    ],
+  },
+  {
+    id: 'explore',
+    label: 'Explorar',
+    labelKey: 'nav.group.explore',
+    items: [
+      { id: 'barrios', label: 'Barrios', href: appRoutes.statsBarrios(), ctaId: 'barrios' },
+      { id: 'horarios', label: 'Horarios', href: appRoutes.statsHorarios(), ctaId: 'horarios' },
+      { id: 'stats-evolucion', label: 'Evolución', href: appRoutes.statsEvolucion(), ctaId: 'stats_evolucion' },
+      { id: 'insights', label: 'Descubrimientos', href: appRoutes.insights(), ctaId: 'insights' },
+      ...(growthCity
+        ? [{ id: 'events', label: 'Acontecimientos', href: appRoutes.events(), ctaId: 'events' }]
+        : []),
+    ],
+  },
+  {
+    id: 'analyze',
+    label: 'Analizar',
+    labelKey: 'nav.group.analyze',
+    items: [
+      { id: 'reports', label: 'Informes', href: appRoutes.reports(), ctaId: 'analysis_reports' },
+      { id: 'compare', label: 'Comparador', href: appRoutes.compare(), ctaId: 'compare' },
+      { id: 'redistribucion', label: 'Redistribución', href: appRoutes.statsRedistribucion(), ctaId: 'redistribucion_landing' },
+      { id: 'status', label: 'Estado', href: appRoutes.status(), ctaId: 'status' },
+      { id: 'actividad', label: 'Actividad', href: appRoutes.statsViajes(), ctaId: 'viajes' },
+    ],
+  },
+  {
+    id: 'openData',
+    label: 'Datos abiertos',
+    labelKey: 'nav.group.openData',
+    items: [
+      { id: 'data', label: 'API', href: appRoutes.developers(), ctaId: 'data_api' },
+      { id: 'methodology', label: 'Metodología', href: appRoutes.methodology(), ctaId: 'methodology' },
+      { id: 'prensa', label: 'Prensa', href: appRoutes.prensa(), ctaId: 'prensa' },
+      { id: 'about', label: 'Sobre', href: appRoutes.about(), ctaId: 'about' },
+      { id: 'contacto', label: 'Contacto', href: appRoutes.contacto(), ctaId: 'contacto' },
+      { id: 'mcp', label: 'Conector MCP', href: appRoutes.mcp(), ctaId: 'mcp' },
+    ],
+  },
+];
+
+export const FOOTER_NAV_SECTIONS: PublicNavGroup[] = PUBLIC_NAV_GROUPS;
+
+/** Hubs de descubrimiento: no van en los grupos, pero sí en pie y buscador. */
+export const PUBLIC_HUB_NAV_ITEMS: PublicNavItem[] = [
   { id: 'stats', label: 'Estadísticas', href: appRoutes.statsHub(), ctaId: 'stats' },
-  { id: 'stats-estaciones', label: 'Estaciones', href: appRoutes.statsEstaciones(), ctaId: 'stats_estaciones' },
-  { id: 'barrios', label: 'Barrios', href: appRoutes.statsBarrios(), ctaId: 'barrios' },
-  { id: 'horarios', label: 'Horarios', href: appRoutes.statsHorarios(), ctaId: 'horarios' },
-  { id: 'viajes', label: 'Viajes', href: appRoutes.statsViajes(), ctaId: 'viajes' },
-  { id: 'redistribucion-landing', label: 'Redistribución', href: appRoutes.statsRedistribucion(), ctaId: 'redistribucion_landing' },
-  { id: 'stats-evolucion', label: 'Evolución', href: appRoutes.statsEvolucion(), ctaId: 'stats_evolucion' },
-  ...(isGrowthCity()
-    ? [{ id: 'destinations', label: 'Destinos', href: appRoutes.destinations(), ctaId: 'destinations' }]
-    : []),
-  { id: 'insights', label: 'Descubrimientos', href: appRoutes.insights(), ctaId: 'insights' },
-  ...(isGrowthCity()
-    ? [{ id: 'events', label: 'Acontecimientos', href: appRoutes.events(), ctaId: 'events' }]
-    : []),
+  { id: 'explore', label: 'Explorar', href: appRoutes.exploreHub(), ctaId: 'explore' },
 ];
 
 export const FOOTER_LEGAL_ITEMS: PublicNavItem[] = [
   { id: 'faq', label: 'Preguntas frecuentes', href: appRoutes.faq(), ctaId: 'faq' },
-  { id: 'prensa', label: 'Prensa', href: appRoutes.prensa(), ctaId: 'prensa' },
-  { id: 'contacto', label: 'Contacto', href: appRoutes.contacto(), ctaId: 'contacto' },
   { id: 'privacidad', label: 'Privacidad', href: appRoutes.privacidad(), ctaId: 'privacidad' },
   { id: 'aviso-legal', label: 'Aviso legal', href: appRoutes.avisoLegal(), ctaId: 'aviso_legal' },
 ];
 
-/** Etiquetas de migas que no coinciden con un destino de la cabecera ("Resumen", "Análisis e informes"). */
+/** Etiquetas de migas que no coinciden con un destino de la cabecera. */
 export const BREADCRUMB_HOME_LABEL = 'Inicio';
 export const BREADCRUMB_REPORTS_LABEL = 'Informes';
 
 /** Etiqueta y ruta de un destino de navegación pública, para reutilizarlas en migas. */
 export function findPublicNavItem(id: string): PublicNavItem {
-  const item = [...PUBLIC_STATS_NAV_ITEMS, ...PUBLIC_MAIN_NAV_ITEMS, ...PUBLIC_MORE_NAV_ITEMS, ...PUBLIC_FOOTER_ONLY_NAV_ITEMS].find(
+  const item = [...PUBLIC_NAV_ITEMS, ...PUBLIC_HUB_NAV_ITEMS, ...FOOTER_LEGAL_ITEMS].find(
     (candidate) => candidate.id === id
   );
   if (!item) {
@@ -107,35 +149,45 @@ export function findPublicNavItem(id: string): PublicNavItem {
   return item;
 }
 
-function pickNavItems(items: PublicNavItem[], ids: string[]): PublicNavItem[] {
-  return ids.map((id) => {
-    const item = items.find((candidate) => candidate.id === id);
-    if (!item) {
-      throw new Error(`Unknown public navigation item: ${id}`);
-    }
-    return item;
-  });
+export function isPublicNavItemVisible(
+  item: PublicNavItem,
+  config: PublicNavVisibilityConfig
+): boolean {
+  if (item.id === 'biciradar') return Boolean(config.features.biciradarPromo);
+  if (item.id === 'mcp') return Boolean(config.features.mcp);
+  if (item.id === 'barrios') return Boolean(config.districts);
+  if (item.id === 'destinations' || item.id === 'events') {
+    return config.id ? isGrowthCity({ id: config.id }) : isGrowthCity();
+  }
+  return true;
 }
 
-const ALL_HEADER_NAV_ITEMS = [...PUBLIC_MAIN_NAV_ITEMS, ...PUBLIC_MORE_NAV_ITEMS];
-const ALL_NAV_ITEMS = [...ALL_HEADER_NAV_ITEMS, ...PUBLIC_FOOTER_ONLY_NAV_ITEMS];
+export function getVisiblePublicNavGroups(
+  config: PublicNavVisibilityConfig,
+  groups: PublicNavGroup[] = PUBLIC_NAV_GROUPS
+): PublicNavGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => isPublicNavItemVisible(item, config)),
+    }))
+    .filter((group) => group.items.length > 0);
+}
 
-export const FOOTER_NAV_GROUPS: PublicNavItem[][] = [
-  pickNavItems(ALL_NAV_ITEMS, ['network', 'analysis', 'redistribucion', 'compare', 'biciradar', 'planner']),
-  PUBLIC_STATS_NAV_ITEMS,
-  pickNavItems(ALL_NAV_ITEMS, ['data', 'methodology', 'about', 'mcp']),
-];
+/** Navegación de la cabecera (escritorio y móvil), aplanada. */
+export const PUBLIC_NAV_ITEMS: PublicNavItem[] = PUBLIC_NAV_GROUPS.flatMap((group) => group.items);
 
-/** Navegación de la cabecera (escritorio y móvil). */
-export const PUBLIC_NAV_ITEMS: PublicNavItem[] = ALL_HEADER_NAV_ITEMS;
+/** Compatibilidad: grupos planos para consumidores previos del pie. */
+export const FOOTER_NAV_GROUPS: PublicNavItem[][] = FOOTER_NAV_SECTIONS.map((group) => group.items);
+
+/** Compatibilidad con tests/consumidores previos que esperaban el catálogo de estadísticas. */
+export const PUBLIC_STATS_NAV_ITEMS: PublicNavItem[] = [...PUBLIC_NAV_ITEMS, ...PUBLIC_HUB_NAV_ITEMS];
 
 /** Páginas que el buscador debe poder devolver aunque no estén en la cabecera. */
 export const PUBLIC_SEARCHABLE_PAGE_ITEMS: PublicNavItem[] = [
   ...PUBLIC_NAV_ITEMS,
-  ...PUBLIC_FOOTER_ONLY_NAV_ITEMS,
-  ...PUBLIC_STATS_NAV_ITEMS,
-  { id: 'explore', label: 'Explorar análisis', href: appRoutes.exploreHub(), ctaId: 'explore' },
-];
+  ...PUBLIC_HUB_NAV_ITEMS,
+].filter((item, index, items) => items.findIndex((candidate) => candidate.href === item.href) === index);
 
 export function getExploreHubSections(options?: {
   latestMonth?: string | null;

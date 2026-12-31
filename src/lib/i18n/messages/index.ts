@@ -2,6 +2,7 @@ import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { getInstanceConfig } from '@/lib/instance-config';
 import { consentMessages } from './consent';
 import { homeMessages } from './home';
+import { interiorMessages } from './interior';
 import { methodologyMessages } from './methodology';
 import { navMessages } from './nav';
 import { networkMessages } from './network';
@@ -16,6 +17,7 @@ import { themeMessages } from './theme';
 const spanish = {
   ...consentMessages.es,
   ...homeMessages.es,
+  ...interiorMessages.es,
   ...methodologyMessages.es,
   ...navMessages.es,
   ...networkMessages.es,
@@ -29,6 +31,7 @@ export type MessageKey = keyof typeof spanish;
 const english: Partial<Record<MessageKey, string>> = {
   ...consentMessages.en,
   ...homeMessages.en,
+  ...interiorMessages.en,
   ...methodologyMessages.en,
   ...navMessages.en,
   ...networkMessages.en,

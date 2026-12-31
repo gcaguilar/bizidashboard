@@ -44,10 +44,13 @@ describe('public UX regressions', () => {
 
   it('keeps the statistics hub sections unique', () => {
     const source = readSource('src/app/estadisticas/index.tsx');
-    const matches = source.match(/Quiero entender el sistema/g) ?? [];
+    const copy = readSource('src/lib/i18n/stats.ts');
+    const matches = copy.match(/Quiero entender el sistema/g) ?? [];
     expect(matches).toHaveLength(0);
-    expect(source).toContain('Quiero analizar uso y problemas');
-    expect(source).toContain('Quiero ver evolución');
+    expect(source).toContain('statsHub.analyze.title');
+    expect(source).toContain('statsHub.evolution.title');
+    expect(copy).toContain('Quiero analizar uso y problemas');
+    expect(copy).toContain('Quiero ver evolución');
   });
 
   it('monthly report page renders real metrics when a month has data', () => {
@@ -59,7 +62,7 @@ describe('public UX regressions', () => {
 
   it('about page is user-focused and not tech-stack oriented', () => {
     const source = readSource('src/app/about.tsx');
-    expect(source).toContain('datos claros sobre {system} {city}');
+    expect(source).toContain('datos claros sobre ${system} ${city}');
     expect(source).not.toMatch(/TanStack Start|TanStack Router|TanStack Query|Prisma|Sentry/);
   });
 
@@ -82,30 +85,36 @@ describe('public UX regressions', () => {
     expect(source).not.toMatch(/getPublicNavItem/);
     expect(source).not.toMatch(/PUBLIC_PRIMARY_NAV_ITEMS/);
     expect(source).not.toMatch(/PUBLIC_UTILITY_NAV_ITEMS/);
-    expect(source).toMatch(/PUBLIC_MAIN_NAV_ITEMS/);
-    expect(source).toMatch(/PUBLIC_MORE_NAV_ITEMS/);
+    expect(source).toMatch(/PUBLIC_NAV_GROUPS/);
+    expect(source).toMatch(/FOOTER_NAV_SECTIONS/);
     expect(source).toMatch(/FOOTER_NAV_GROUPS/);
     expect(source).toMatch(/getExploreHubSections/);
     expect(source).toMatch(/PUBLIC_NAV_ITEMS/);
+    expect(source).toMatch(/PUBLIC_HUB_NAV_ITEMS/);
   });
 
-  it('header exposes BiciRadar as a primary product and Redistribución as an analysis link', () => {
+  it('header exposes BiciRadar as a primary product and Redistribución as the public landing', () => {
     const source = readSource('src/lib/public-navigation.ts');
     expect(source).toContain('appRoutes.biciradar()');
-    expect(source).toContain('appRoutes.dashboardRedistribucion()');
+    expect(source).toContain('appRoutes.statsRedistribucion()');
+    expect(source).not.toContain('appRoutes.dashboardRedistribucion()');
     expect(source).toContain("label: 'BiciRadar'");
   });
 
-  it('keeps SEO stats landings out of the header and in the footer and search', () => {
+  it('keeps the hubs in the footer and search while grouping public destinations', () => {
     const source = readSource('src/lib/public-navigation.ts');
-    const header = source.slice(
-      source.indexOf('export const PUBLIC_MAIN_NAV_ITEMS'),
-      source.indexOf('export const PUBLIC_STATS_NAV_ITEMS')
-    );
-    for (const route of ['statsHub', 'statsBarrios', 'statsHorarios', 'statsViajes', 'statsRedistribucion', 'exploreHub']) {
-      expect(header).not.toContain(`appRoutes.${route}()`);
-      expect(source).toContain(`appRoutes.${route}()`);
+    for (const route of [
+      'statsBarrios',
+      'statsHorarios',
+      'statsViajes',
+      'statsRedistribucion',
+      'statsEvolucion',
+      'statsHub',
+      'exploreHub',
+    ]) {
+      expect(source, route).toContain(`appRoutes.${route}()`);
     }
+    expect(source).toContain('PUBLIC_HUB_NAV_ITEMS');
     expect(source).toContain('PUBLIC_SEARCHABLE_PAGE_ITEMS');
   });
 
@@ -205,12 +214,13 @@ describe('public UX regressions', () => {
     const footer = readSource('src/components/Footer.tsx');
     const publicNavigation = readSource('src/lib/public-navigation.ts');
 
-    expect(header).toContain('PUBLIC_MAIN_NAV_ITEMS');
+    expect(header).toContain('getVisiblePublicNavGroups');
     expect(header).toContain('TrackedLink');
     expect(header).not.toMatch(/href:\s*['"]\//);
     expect(header).not.toMatch(/<a\s+[^>]*href=['"]\//);
 
-    expect(footer).toContain('FOOTER_NAV_GROUPS');
+    expect(footer).toContain('FOOTER_NAV_SECTIONS');
+    expect(footer).toContain('PUBLIC_HUB_NAV_ITEMS');
     expect(footer).toContain('TrackedLink');
     expect(footer).not.toMatch(/href:\s*['"]\//);
     expect(publicNavigation).toContain('appRoutes.');
@@ -219,7 +229,7 @@ describe('public UX regressions', () => {
   it('about page stays on the main design system', () => {
     const source = readSource('src/app/about.tsx');
     expect(source).not.toMatch(/island-|display-title|sea-/);
-    expect(source).toContain('ui-page-hero');
+    expect(source).toContain('<InteriorHeader');
     expect(source).toContain('ui-section-card');
   });
 
@@ -256,16 +266,21 @@ describe('public UX regressions', () => {
 
     expect(readSource('src/app/index.tsx')).toContain("t('home.hero.networkStatus')");
     expect(MESSAGE_CATALOGS.es['home.hero.networkStatus']).toBe('Ver estado de la red');
-    expect(readSource('src/app/estadisticas/index.tsx')).toContain('Mapa avanzado');
+    expect(readSource('src/app/estadisticas/index.tsx')).toContain('statsHub.needs.map.title');
+    expect(readSource('src/lib/i18n/stats.ts')).toContain('Mapa avanzado');
   });
 
-  it('public nav uses observatory groups instead of ambiguous exploration wording', () => {
+  it('public nav uses the four approved groups and item labels', () => {
     const publicNavigation = readSource('src/lib/public-navigation.ts');
 
-    expect(publicNavigation).toContain("label: 'Resumen'");
-    expect(publicNavigation).toContain("label: 'Rendimiento de red'");
-    expect(publicNavigation).toContain("label: 'Análisis e informes'");
-    expect(publicNavigation).toContain("label: 'Datos y API'");
+    expect(publicNavigation).toContain("label: 'Moverme'");
+    expect(publicNavigation).toContain("label: 'Explorar'");
+    expect(publicNavigation).toContain("label: 'Analizar'");
+    expect(publicNavigation).toContain("label: 'Datos abiertos'");
+    expect(publicNavigation).toContain("label: 'Mapa'");
+    expect(publicNavigation).toContain("label: 'Comparador'");
+    expect(publicNavigation).toContain("label: 'Actividad'");
+    expect(publicNavigation).toContain("label: 'API'");
     expect(publicNavigation).toContain("label: 'Redistribución'");
     expect(publicNavigation).not.toContain("label: 'Panel avanzado'");
     expect(publicNavigation).not.toContain("label: 'Dashboard'");
@@ -278,7 +293,8 @@ describe('public UX regressions', () => {
     expect(routes).not.toContain("label: 'Dashboard'");
     expect(publicNavigation).not.toMatch(/label: 'Dashboard'|Dashboard >/);
     expect(publicNavigation).toContain("label: 'BiciRadar'");
-    expect(publicNavigation).toContain("label: 'Rendimiento de red'");
+    expect(publicNavigation).toContain("label: 'Mapa'");
+    expect(publicNavigation).toContain("href: appRoutes.dashboard()");
   });
 
   it('explore destination labels distinguish dashboard tools from public pages', () => {
@@ -289,9 +305,10 @@ describe('public UX regressions', () => {
     expect(source).not.toContain("destinationLabel: 'Dashboard >");
   });
 
-  it('redistribution navigation points to the functional statistics page', () => {
+  it('redistribution navigation points to the public statistics landing', () => {
     const source = readSource('src/lib/public-navigation.ts');
     expect(source).toContain("href: appRoutes.statsRedistribucion()");
+    expect(source).not.toContain("href: appRoutes.dashboardRedistribucion()");
     expect(source).not.toContain("href: appRoutes.seoPage('redistribucion')");
   });
 
