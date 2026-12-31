@@ -16,6 +16,8 @@ export type StationPredictionRow = {
   horizonMinutes: number;
   timeLabel: string;
   bikes: number;
+  /** Huecos libres previstos, si el modelo los ha calculado. */
+  anchors: number | null;
   low: number;
   high: number;
   confidence: PredictionConfidenceLevel;
@@ -96,6 +98,11 @@ export function buildStationPredictionView(input: {
       continue;
     }
     const bikes = clamp(Math.round(point.predictedBikesAvailable), 0, capacity);
+    const anchors =
+      typeof point.predictedAnchorsFree === 'number' &&
+      Number.isFinite(point.predictedAnchorsFree)
+        ? clamp(Math.round(point.predictedAnchorsFree), 0, capacity)
+        : null;
     // Rango calibrado con backtest si existe; si no, heurística por confianza.
     const measuredHalfWidth =
       point.rangeHalfWidth !== undefined && Number.isFinite(point.rangeHalfWidth)
@@ -113,6 +120,7 @@ export function buildStationPredictionView(input: {
       horizonMinutes: point.horizonMinutes,
       timeLabel,
       bikes,
+      anchors,
       low,
       high,
       confidence,

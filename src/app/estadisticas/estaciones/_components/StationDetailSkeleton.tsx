@@ -1,8 +1,10 @@
 import { PageShell } from '@/components/layout/page-shell';
+import { useT } from '@/lib/i18n/use-locale';
 
 export function StationDetailSkeleton() {
+  const { t } = useT();
   return (
-    <PageShell>
+    <PageShell aria-busy="true">
       <div className="mx-auto mb-4 w-full max-w-[1280px]">
         <div className="flex gap-2 text-xs text-[var(--muted)]">
           <div className="h-3 w-24 animate-pulse rounded bg-[var(--border)]" />
@@ -17,7 +19,7 @@ export function StationDetailSkeleton() {
         <div className="mt-2 h-8 w-64 animate-pulse rounded bg-[var(--border)]" />
         <div className="mt-3 h-3 w-96 animate-pulse rounded bg-[var(--border)]" />
       </header>
-      <p className="mt-6 text-center text-sm text-[var(--muted)]">Preparando datos de la estación...</p>
+      <p role="status" className="mt-6 text-center text-sm text-[var(--muted)]">{t('station.loading.text')}</p>
       <section className="mt-4 grid gap-4 sm:grid-cols-3">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="ui-section-card animate-pulse">

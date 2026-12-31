@@ -20,6 +20,8 @@ function SpanLine({ label, spans, fallback }: { label: string; spans: HourSpan[]
   );
 }
 
+const DAY_TYPES = [DayType.WEEKDAY, DayType.WEEKEND] as const;
+
 export function StationBestTime({ patterns, peakHours }: StationBestTimeProps) {
   const { locale, t } = useT();
   const COPY = getStationBestTimeCopy(locale);
@@ -46,30 +48,39 @@ export function StationBestTime({ patterns, peakHours }: StationBestTimeProps) {
             ? {}
             : { title: COPY.emptyTitle, description: COPY.emptyDescription })}
         />
-      ) : (
-        <>
-          {dataState !== 'ok' ? (
-            <DataStateNotice
-              className="mt-4"
-              compact
-              locale={locale}
-              state={dataState}
-              subject={COPY.subject}
-            />
-          ) : null}
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {view.byDayType.map((entry) => (
-              <div key={entry.dayType} className="ui-surface-block">
-                <p className="text-sm font-semibold text-[var(--foreground)]">{dayTypeLabel(entry.dayType)}</p>
-                <SpanLine label={COPY.noBikesLabel} spans={entry.noBikes} fallback={COPY.noIssues} />
-                <SpanLine label={COPY.noAnchorsLabel} spans={entry.noAnchors} fallback={COPY.noIssues} />
-                <SpanLine label={COPY.betterLabel} spans={entry.better} fallback={COPY.noBetter} />
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-[11px] text-[var(--muted)]">{COPY.note}</p>
-        </>
-      )}
+      ) : dataState !== 'ok' ? (
+        <DataStateNotice
+          className="mt-4"
+          compact
+          locale={locale}
+          state={dataState}
+          subject={COPY.subject}
+        />
+      ) : null}
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        {DAY_TYPES.map((dayType) => {
+          const entry = view.byDayType.find((item) => item.dayType === dayType);
+          return (
+            <div key={dayType} className="ui-surface-block">
+              <p className="text-sm font-semibold text-[var(--foreground)]">
+                {dayTypeLabel(dayType)}
+              </p>
+              {entry ? (
+                <>
+                  <SpanLine label={COPY.noBikesLabel} spans={entry.noBikes} fallback={COPY.noIssues} />
+                  <SpanLine label={COPY.noAnchorsLabel} spans={entry.noAnchors} fallback={COPY.noIssues} />
+                  <SpanLine label={COPY.betterLabel} spans={entry.better} fallback={COPY.noBetter} />
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-[var(--muted)]">{COPY.dayEmpty}</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {view.state !== 'empty' ? (
+        <p className="mt-3 text-[11px] text-[var(--muted)]">{COPY.note}</p>
+      ) : null}
     </section>
   );
 }

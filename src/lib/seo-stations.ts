@@ -13,6 +13,8 @@ import type {
   StationSnapshot,
 } from '@/lib/api-types';
 import { buildStationDistrictMap } from '@/lib/districts';
+import type { Insight } from '@/lib/insights/types';
+import { distanceMeters } from '@/lib/nearest-station';
 import { fetchDistrictCollection } from '@/lib/districts.server';
 import {
   getEmptyStationPredictions,
@@ -51,15 +53,42 @@ type StationListSnapshot = Pick<
   'id' | 'name' | 'bikesAvailable' | 'anchorsFree' | 'capacity' | 'lat' | 'lon'
 >;
 
+/** Estación de la ficha con la hora de su última observación. */
+export type StationPageStation = StationListSnapshot & Pick<StationSnapshot, 'recordedAt'>;
+
 /** Lo que la ficha pinta de su propia estación; el resto del ranking no viaja al HTML. */
 export type StationPageSummary = Pick<
   StationSeoSummary,
   'districtSlug' | 'currentOccupancy' | 'cityAverageOccupancy'
-> & { station: StationListSnapshot };
+> & { station: StationPageStation };
 
-/** Alternativa cercana en la ficha: solo nombre y disponibilidad actual. */
+/** Alternativa cercana en la ficha (forma histórica conservada por compatibilidad). */
 export type RelatedStationSummary = {
   station: Pick<StationSnapshot, 'id' | 'name' | 'bikesAvailable' | 'anchorsFree'>;
+};
+
+/** Alternativa cercana a la ficha, ordenada por distancia en línea recta. */
+export type NearbyStationSummary = {
+  station: Pick<
+    StationSnapshot,
+    'id' | 'name' | 'bikesAvailable' | 'anchorsFree' | 'capacity' | 'lat' | 'lon'
+  >;
+  distanceMeters: number;
+};
+
+/** Fiabilidad operativa ya calculada en el ranking de disponibilidad. */
+export type StationReliabilitySummary = {
+  windowStart: string | null;
+  windowEnd: string | null;
+  totalHours: number | null;
+  emptyShare: number | null;
+  fullShare: number | null;
+};
+
+/** Descubrimiento público relacionado con la estación o su barrio. */
+export type StationRelatedInsight = {
+  monthKey: string;
+  insight: Insight;
 };
 
 /** Fila del directorio de estaciones: lo justo para filtrar, ordenar y pintar tarjetas. */
@@ -69,9 +98,9 @@ export type StationDirectoryRow = Pick<StationSeoSummary, 'currentOccupancy'> & 
 };
 
 export function toStationPageSummary(row: StationSeoSummary): StationPageSummary {
-  const { id, name, bikesAvailable, anchorsFree, capacity, lat, lon } = row.station;
+  const { id, name, bikesAvailable, anchorsFree, capacity, lat, lon, recordedAt } = row.station;
   return {
-    station: { id, name, bikesAvailable, anchorsFree, capacity, lat, lon },
+    station: { id, name, bikesAvailable, anchorsFree, capacity, lat, lon, recordedAt },
     districtSlug: row.districtSlug,
     currentOccupancy: row.currentOccupancy,
     cityAverageOccupancy: row.cityAverageOccupancy,
@@ -81,6 +110,17 @@ export function toStationPageSummary(row: StationSeoSummary): StationPageSummary
 export function toRelatedStationSummary(row: StationSeoSummary): RelatedStationSummary {
   const { id, name, bikesAvailable, anchorsFree } = row.station;
   return { station: { id, name, bikesAvailable, anchorsFree } };
+}
+
+export function toNearbyStationSummary(
+  row: StationSeoSummary,
+  distance: number
+): NearbyStationSummary {
+  const { id, name, bikesAvailable, anchorsFree, capacity, lat, lon } = row.station;
+  return {
+    station: { id, name, bikesAvailable, anchorsFree, capacity, lat, lon },
+    distanceMeters: distance,
+  };
 }
 
 export function toStationDirectoryRow(row: StationSeoSummary): StationDirectoryRow {
@@ -103,7 +143,7 @@ export type StationSeoPageData = {
   patterns: StationPatternRow[];
   heatmap: HeatmapCell[];
   predictions: StationPredictionsResponse;
-  relatedStations: RelatedStationSummary[];
+  relatedStations: NearbyStationSummary[];
   highOccupancySlots: StationPatternRow[];
   lowOccupancySlots: StationPatternRow[];
   /** Barrio de la estación, o null si no tiene. */
@@ -113,6 +153,12 @@ export type StationSeoPageData = {
   districtPeerMetrics: StationComparisonMetrics[];
   /** Horas punta de llenado de la estación (para "Mejor hora para ir"). */
   peakHours: PeakFullHourSlot[];
+  /** Ventana y porcentajes de disponibilidad ya calculados para el ranking. */
+  reliability: StationReliabilitySummary;
+  /** Descubrimientos públicos reales de la estación o de su barrio. */
+  relatedInsights: StationRelatedInsight[];
+  /** Decisión de indexabilidad de la ficha según la política SEO central. */
+  indexable: boolean;
 };
 
 function buildSummaryComparisonMetrics(row: StationSeoSummary): StationComparisonMetrics {
@@ -121,6 +167,61 @@ function buildSummaryComparisonMetrics(row: StationSeoSummary): StationCompariso
     turnover: row.turnover,
     availability: row.availability,
   });
+}
+
+function buildReliabilitySummary(
+  row: StationSeoSummary,
+  metrics: StationComparisonMetrics
+): StationReliabilitySummary {
+  const availability = row.availability;
+  const turnover = row.turnover;
+  const totalHours = Number(availability?.totalHours);
+  return {
+    windowStart: availability?.windowStart ?? turnover?.windowStart ?? null,
+    windowEnd: availability?.windowEnd ?? turnover?.windowEnd ?? null,
+    totalHours: Number.isFinite(totalHours) && totalHours > 0 ? totalHours : null,
+    emptyShare: metrics.emptyShare,
+    fullShare: metrics.fullShare,
+  };
+}
+
+async function resolveRelatedInsights(
+  stationId: string,
+  districtSlug: string | null
+): Promise<StationRelatedInsight[]> {
+  try {
+    const { getCachedPublicInsights } = await import('@/lib/insights/catalog');
+    const catalog = await getCachedPublicInsights();
+    if (!catalog) {
+      return [];
+    }
+
+    const stationMatches = catalog.insights.filter(
+      (insight) =>
+        insight.indexable &&
+        insight.status === 'published' &&
+        ((insight.entityType === 'station' && insight.entityId === stationId) ||
+          insight.related?.some(
+            (related) => related.kind === 'station' && related.id === stationId
+          ))
+    );
+    const districtMatches =
+      districtSlug === null
+        ? []
+        : catalog.insights.filter(
+            (insight) =>
+              insight.indexable &&
+              insight.status === 'published' &&
+              insight.districtSlug === districtSlug &&
+              !stationMatches.includes(insight)
+          );
+
+    return [...stationMatches, ...districtMatches]
+      .slice(0, 3)
+      .map((insight) => ({ monthKey: catalog.targetMonthKey, insight }));
+  } catch {
+    return [];
+  }
 }
 
 function toOccupancy(station: StationSnapshot): number {
@@ -335,22 +436,31 @@ export const getStationSeoPageData = cache(
       return null;
     }
 
-    const [patterns, heatmap, predictions] = await Promise.all([
+    const [patterns, heatmap, predictions, relatedInsights] = await Promise.all([
       fetchPatterns(stationId).catch(() => []),
       fetchHeatmap(stationId).catch(() => []),
       getStationPredictions(stationId).catch(() => null),
+      resolveRelatedInsights(stationId, summary.districtSlug),
     ]);
 
-    const relatedStations = rows
-      .filter(
-        (row) =>
-          row.station.id !== stationId &&
-          row.districtSlug !== null &&
-          row.districtSlug === summary.districtSlug &&
-          row.indexability.indexable
-      )
-      .slice(0, 4)
-      .map(toRelatedStationSummary);
+    const origin = { lat: summary.station.lat, lon: summary.station.lon };
+    const hasOrigin = Number.isFinite(origin.lat) && Number.isFinite(origin.lon);
+    const relatedStations = hasOrigin
+      ? rows
+          .filter((row) => row.station.id !== stationId)
+          .map((row) => ({
+            row,
+            distanceMeters: distanceMeters(origin, row.station),
+          }))
+          .filter((entry) => Number.isFinite(entry.distanceMeters))
+          .sort(
+            (left, right) =>
+              left.distanceMeters - right.distanceMeters ||
+              left.row.station.name.localeCompare(right.row.station.name, 'es')
+          )
+          .slice(0, 4)
+          .map((entry) => toNearbyStationSummary(entry.row, entry.distanceMeters))
+      : [];
 
     const districtPeerMetrics =
       summary.districtSlug === null
@@ -358,11 +468,12 @@ export const getStationSeoPageData = cache(
         : rows
             .filter((row) => row.station.id !== stationId && row.districtSlug === summary.districtSlug)
             .map(buildSummaryComparisonMetrics);
+    const stationMetrics = buildSummaryComparisonMetrics(summary);
 
     return {
       summary: toStationPageSummary(summary),
       districtName: summary.districtName,
-      stationMetrics: buildSummaryComparisonMetrics(summary),
+      stationMetrics,
       districtPeerMetrics,
       peakHours: summary.peakHours,
       patterns,
@@ -371,6 +482,9 @@ export const getStationSeoPageData = cache(
       relatedStations,
       highOccupancySlots: sortPatternRows(patterns, 'desc').slice(0, 3),
       lowOccupancySlots: sortPatternRows(patterns, 'asc').slice(0, 3),
+      reliability: buildReliabilitySummary(summary, stationMetrics),
+      relatedInsights,
+      indexable: summary.indexability.indexable,
     };
   }
 );

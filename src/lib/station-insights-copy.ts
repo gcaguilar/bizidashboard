@@ -55,6 +55,7 @@ export function getStationBestTimeCopy(locale: Locale = DEFAULT_LOCALE) {
     betterLabel: translate(locale, 'station.insights.bestTime.better'),
     noIssues: translate(locale, 'station.insights.bestTime.noIssues'),
     noBetter: translate(locale, 'station.insights.bestTime.noBetter'),
+    dayEmpty: translate(locale, 'station.insights.bestTime.dayEmpty'),
   };
 }
 

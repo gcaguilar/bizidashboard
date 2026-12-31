@@ -62,6 +62,49 @@ export const stationMessages = defineArea({
     'station.stat.anchors': 'Huecos libres',
     'station.stat.capacity': 'Capacidad',
     'station.stat.occupancy': 'Ocupación',
+    'station.current.heading': 'Estado actual',
+    'station.current.updated': 'Última observación: {time}',
+    'station.current.updatedUnknown': 'Hora de observación no disponible',
+    'station.current.progressLabel': 'Ocupación de la estación: {percent}',
+    'station.hero.stationNumber': 'Nº {number}',
+    'station.action.directions': 'Cómo llegar',
+    'station.action.compare': 'Comparar',
+    'station.map.title': 'Mapa local',
+    'station.map.intro':
+      'Posición relativa de esta estación y sus alternativas cercanas. Esquema sin escala.',
+    'station.map.aria':
+      'Mapa local de {name} con {count} alternativas cercanas',
+    'station.map.stationLabel': 'Estación seleccionada',
+    'station.map.noCoords':
+      'No hay coordenadas disponibles para dibujar el mapa local.',
+    'station.map.openOsm': 'Ver en OpenStreetMap',
+    'station.related.distance': 'a {distance} en línea recta',
+    'station.related.emptyTitle': 'Sin alternativas cercanas',
+    'station.related.emptyBody':
+      'No hay otras estaciones con coordenadas disponibles para mostrar alternativas.',
+    'station.related.emptyStationHint':
+      'Esta estación está vacía ahora. Estas alternativas muestran su disponibilidad actual.',
+    'station.related.fullStationHint':
+      'Esta estación está llena ahora. Estas alternativas muestran su disponibilidad actual.',
+    'station.district.title': 'Barrio',
+    'station.district.body':
+      'Esta estación forma parte de {district}. Consulta el contexto del barrio y su comparación con la ciudad.',
+    'station.district.none':
+      'Esta estación no tiene un barrio asignado en el catálogo actual.',
+    'station.reliability.heading': 'Fiabilidad',
+    'station.reliability.subject': 'la fiabilidad de esta estación',
+    'station.reliability.period': 'Periodo: {period}',
+    'station.reliability.emptyTitle': 'Sin datos de fiabilidad',
+    'station.reliability.emptyDescription':
+      'Todavía no hay histórico de disponibilidad suficiente para esta estación.',
+    'station.reliability.noData': 'Sin datos',
+    'station.reliability.partialDescription':
+      'Solo hay parte de los indicadores de disponibilidad para esta estación.',
+    'station.reliability.hours': '{hours} h observadas',
+    'station.reliability.note':
+      'Calculado con el histórico de disponibilidad de la estación en la ventana indicada. No es una predicción.',
+    'station.discoveries.title': 'Descubrimientos relacionados',
+    'station.loading.text': 'Preparando datos de la estación...',
     'station.alert.empty': '⚠️ Esta estación está vacía ahora. No encontrarás bicis disponibles.',
     'station.alert.full': '⚠️ Esta estación está llena ahora. No podrás dejar bicicleta.',
     'station.alert.good': '✅ Buena opción: {bikes} bicis y {anchors} huecos libres.',
@@ -92,6 +135,7 @@ export const stationMessages = defineArea({
     'station.prediction.accuracyUnmeasuredTitle': 'Precisión aún no medida',
     'station.prediction.accuracyUnmeasuredDescription':
       'Todavía no hay histórico suficiente para comprobar cuánto acierta esta predicción en esta estación.',
+    'station.prediction.anchors': 'Huecos libres previstos: {anchors}',
     'station.prediction.adviceFillsSoon':
       'Puede llenarse pronto. Busca una alternativa si necesitas dejar bici.',
     'station.prediction.adviceEmptiesSoon':
@@ -137,6 +181,7 @@ export const stationMessages = defineArea({
     'station.insights.bestTime.better': 'Suele haber bicis y huecos',
     'station.insights.bestTime.noIssues': 'Sin franjas problemáticas en el histórico',
     'station.insights.bestTime.noBetter': 'Sin franjas claramente mejores en el histórico',
+    'station.insights.bestTime.dayEmpty': 'Sin datos suficientes para este tipo de día.',
     'status.citizen.balanced.label': 'Equilibrio',
     'status.citizen.balanced.description': '3 o más bicis y 3 o más huecos',
     'status.citizen.low.label': 'Poca disponibilidad',
@@ -246,6 +291,49 @@ export const stationMessages = defineArea({
     'station.stat.anchors': 'Free docks',
     'station.stat.capacity': 'Capacity',
     'station.stat.occupancy': 'Occupancy',
+    'station.current.heading': 'Current status',
+    'station.current.updated': 'Last observation: {time}',
+    'station.current.updatedUnknown': 'Observation time unavailable',
+    'station.current.progressLabel': 'Station occupancy: {percent}',
+    'station.hero.stationNumber': 'No. {number}',
+    'station.action.directions': 'Directions',
+    'station.action.compare': 'Compare',
+    'station.map.title': 'Local map',
+    'station.map.intro':
+      'Relative position of this station and its nearby alternatives. Not to scale.',
+    'station.map.aria':
+      'Local map of {name} with {count} nearby alternatives',
+    'station.map.stationLabel': 'Selected station',
+    'station.map.noCoords':
+      'There are no coordinates available to draw the local map.',
+    'station.map.openOsm': 'View on OpenStreetMap',
+    'station.related.distance': 'about {distance} as the crow flies',
+    'station.related.emptyTitle': 'No nearby alternatives',
+    'station.related.emptyBody':
+      'There are no other stations with coordinates available to show alternatives.',
+    'station.related.emptyStationHint':
+      'This station is empty right now. These alternatives show their current availability.',
+    'station.related.fullStationHint':
+      'This station is full right now. These alternatives show their current availability.',
+    'station.district.title': 'District',
+    'station.district.body':
+      'This station belongs to {district}. Check the district context and how it compares with the city.',
+    'station.district.none':
+      'This station has no district assigned in the current catalogue.',
+    'station.reliability.heading': 'Reliability',
+    'station.reliability.subject': 'this station\'s reliability',
+    'station.reliability.period': 'Period: {period}',
+    'station.reliability.emptyTitle': 'No reliability data',
+    'station.reliability.emptyDescription':
+      'There is not enough availability history for this station yet.',
+    'station.reliability.noData': 'No data',
+    'station.reliability.partialDescription':
+      'Only part of the availability indicators are available for this station.',
+    'station.reliability.hours': '{hours} observed hours',
+    'station.reliability.note':
+      'Calculated from the station\'s historical availability over the stated window. It is not a forecast.',
+    'station.discoveries.title': 'Related discoveries',
+    'station.loading.text': 'Preparing station data...',
     'station.alert.empty': '⚠️ This station is empty right now. You will not find any bikes.',
     'station.alert.full': '⚠️ This station is full right now. You will not be able to return a bike.',
     'station.alert.good': '✅ Good option: {bikes} bikes and {anchors} free docks.',
@@ -276,6 +364,7 @@ export const stationMessages = defineArea({
     'station.prediction.accuracyUnmeasuredTitle': 'Accuracy not measured yet',
     'station.prediction.accuracyUnmeasuredDescription':
       'There is not enough history yet to check how accurate this prediction is for this station.',
+    'station.prediction.anchors': 'Predicted free docks: {anchors}',
     'station.prediction.adviceFillsSoon':
       'It may fill up soon. Look for an alternative if you need to return a bike.',
     'station.prediction.adviceEmptiesSoon':
@@ -321,6 +410,7 @@ export const stationMessages = defineArea({
     'station.insights.bestTime.better': 'Usually has bikes and free docks',
     'station.insights.bestTime.noIssues': 'No problematic windows in the history',
     'station.insights.bestTime.noBetter': 'No clearly better windows in the history',
+    'station.insights.bestTime.dayEmpty': 'Not enough data for this type of day.',
     'status.citizen.balanced.label': 'Balanced',
     'status.citizen.balanced.description': '3 or more bikes and 3 or more free docks',
     'status.citizen.low.label': 'Low availability',
