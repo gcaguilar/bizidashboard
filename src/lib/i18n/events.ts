@@ -152,6 +152,23 @@ export const eventMessages = defineArea({
       'Calendario de festivos y acontecimientos de {city} en {year}.',
     'event.year.ld.itemListName': 'Eventos y festivos de {city} en {year}',
 
+    'event.year.explorer.title': 'Explorar el calendario de {year}',
+    'event.year.view.label': 'Vista',
+    'event.year.view.calendar': 'Calendario',
+    'event.year.view.chronology': 'Cronología',
+    'event.year.filter.label': 'Categoría',
+    'event.year.filter.all': 'Todas',
+    'event.year.filter.empty': 'No hay entradas de esta categoría en {year}.',
+    'event.year.calendar.caption': 'Calendario de {month}',
+    'event.year.calendar.dayWithEvents': '{date}: {events}',
+    'event.year.calendar.legend': 'Leyenda del calendario',
+    'event.year.temporal.future': 'Futuro',
+    'event.year.temporal.ongoing': 'En curso',
+    'event.year.chronology.label': 'Cronología de {year}',
+    'event.year.card.verified': 'Fecha verificada',
+    'event.year.card.verifiedOn': 'Verificada el {date}',
+    'event.year.card.source': 'Fuente',
+
     'event.detail.seo.notFoundTitle': 'Evento no encontrado | {brand}',
     'event.detail.seo.notFoundDescription':
       'No hemos encontrado este acontecimiento en el calendario de {city}. Consulta los eventos publicados y sus fuentes.',
@@ -275,6 +292,30 @@ export const eventMessages = defineArea({
     'event.detail.reports.body':
       'Consulta el contexto completo del mes en el archivo de informes mensuales.',
     'event.detail.related.title': 'Eventos relacionados',
+
+    'event.detail.chart.tableTitle': 'Ver tabla de la comparación',
+    'event.detail.chart.tableCaption': 'Actividad diaria media del evento y de días equivalentes',
+    'event.detail.chart.period': 'Periodo',
+    'event.detail.chart.value': 'Valor',
+    'event.detail.hourly.tableTitle': 'Ver tabla de datos horarios',
+    'event.detail.hourly.tableCaption': 'Actividad estimada media por hora: evento y línea base',
+    'event.detail.hourly.table.hour': 'Hora',
+    'event.detail.hourly.table.event': 'Evento',
+    'event.detail.hourly.table.baseline': 'Línea base',
+    'event.detail.hourly.table.delta': 'Diferencia',
+    'event.detail.analysis.districts.open': 'Abrir ficha del barrio {name}',
+    'event.detail.timelapse.title': 'Timelapse de la red',
+    'event.detail.timelapse.body':
+      'Abre la evolución diaria existente en el fotograma de cada día del acontecimiento. El día seleccionado viaja en la URL con el parámetro date (YYYY-MM-DD) del contrato actual de /estadisticas/evolucion; es una observación histórica y no una predicción.',
+    'event.detail.timelapse.dayLabel': 'Abrir {date} en el timelapse',
+    'event.detail.timelapse.open': 'Abrir el timelapse de la red',
+    'event.detail.timelapse.unavailable':
+      'El acontecimiento aún no ha terminado o está cancelado; no se enlaza un día concreto ni se muestran resultados futuros.',
+    'event.detail.press.title': 'Prensa y archivo',
+    'event.detail.press.body':
+      'Consulta el archivo de prensa municipal y los informes mensuales relacionados con el periodo del acontecimiento.',
+    'event.detail.press.open': 'Abrir archivo de prensa',
+    'event.detail.press.openDate': 'Abrir prensa del {date}',
 
     'event.analysis.limit.causality':
       'La comparación describe coincidencias temporales y no demuestra causalidad.',
@@ -460,6 +501,23 @@ export const eventMessages = defineArea({
       'Calendar of holidays and events in {city} in {year}.',
     'event.year.ld.itemListName': 'Events and public holidays in {city} in {year}',
 
+    'event.year.explorer.title': 'Explore the {year} calendar',
+    'event.year.view.label': 'View',
+    'event.year.view.calendar': 'Calendar',
+    'event.year.view.chronology': 'Chronology',
+    'event.year.filter.label': 'Category',
+    'event.year.filter.all': 'All',
+    'event.year.filter.empty': 'There are no entries in this category for {year}.',
+    'event.year.calendar.caption': 'Calendar for {month}',
+    'event.year.calendar.dayWithEvents': '{date}: {events}',
+    'event.year.calendar.legend': 'Calendar legend',
+    'event.year.temporal.future': 'Future',
+    'event.year.temporal.ongoing': 'Ongoing',
+    'event.year.chronology.label': 'Chronology of {year}',
+    'event.year.card.verified': 'Date verified',
+    'event.year.card.verifiedOn': 'Verified on {date}',
+    'event.year.card.source': 'Source',
+
     'event.detail.seo.notFoundTitle': 'Event not found | {brand}',
     'event.detail.seo.notFoundDescription':
       'We could not find this event in the {city} calendar. Check the published events and their sources.',
@@ -582,6 +640,30 @@ export const eventMessages = defineArea({
     'event.detail.reports.body':
       'Browse the full context of the month in the monthly reports archive.',
     'event.detail.related.title': 'Related events',
+
+    'event.detail.chart.tableTitle': 'View comparison table',
+    'event.detail.chart.tableCaption': 'Average daily activity for the event and equivalent days',
+    'event.detail.chart.period': 'Period',
+    'event.detail.chart.value': 'Value',
+    'event.detail.hourly.tableTitle': 'View hourly data table',
+    'event.detail.hourly.tableCaption': 'Estimated average activity by hour: event and baseline',
+    'event.detail.hourly.table.hour': 'Hour',
+    'event.detail.hourly.table.event': 'Event',
+    'event.detail.hourly.table.baseline': 'Baseline',
+    'event.detail.hourly.table.delta': 'Difference',
+    'event.detail.analysis.districts.open': 'Open district page for {name}',
+    'event.detail.timelapse.title': 'Network timelapse',
+    'event.detail.timelapse.body':
+      'Open the existing daily evolution at the frame for each day of the event. The selected day travels in the URL through the date parameter (YYYY-MM-DD) of the current /estadisticas/evolucion contract; it is a historical observation, not a forecast.',
+    'event.detail.timelapse.dayLabel': 'Open {date} in the timelapse',
+    'event.detail.timelapse.open': 'Open the network timelapse',
+    'event.detail.timelapse.unavailable':
+      'The event has not finished yet or is cancelled; no specific day is linked and no future results are shown.',
+    'event.detail.press.title': 'Press and archive',
+    'event.detail.press.body':
+      'Browse the municipal press archive and the monthly reports related to the event period.',
+    'event.detail.press.open': 'Open press archive',
+    'event.detail.press.openDate': 'Open press for {date}',
 
     'event.analysis.limit.causality':
       'The comparison describes temporal coincidences and does not prove causality.',

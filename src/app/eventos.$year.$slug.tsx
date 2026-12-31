@@ -3,10 +3,16 @@ import { ActivityIndexHint } from '@/app/_components/ActivityIndexHint';
 import { DataStateNotice } from '@/app/_components/DataStateNotice';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
 import { ShareButton } from '@/app/_components/ShareButton';
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { EventSource } from '@/components/EventSource';
+import { EventSourceLink } from '@/app/eventos/_components/EventSourceLink';
+import { EventComparisonBars, EventHourlyDistribution } from '@/app/eventos/_components/EventComparisonChart';
+import {
+  buildEventEvolutionHref,
+  buildEventPressHref,
+} from '@/app/eventos/_components/event-view-model';
 import { PageShell } from '@/components/layout/page-shell';
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import {
   formatCityEventDate,
@@ -15,15 +21,10 @@ import {
   getCityEventYearPath,
   isValidCityEventSlug,
   parseCityEventYear,
-  type CityEvent,
 } from '@/lib/city-events';
-import type {
-  CityEventAnalysis,
-  CityEventHourlyAnalysis,
-} from '@/lib/city-event-analysis';
+import type { CityEventAnalysis } from '@/lib/city-event-analysis';
 import {
   formatDecimal,
-  formatHourRange,
   formatRatioDelta,
 } from '@/lib/format';
 import {
@@ -45,6 +46,7 @@ import { isCityEventPubliclyIndexable } from '@/lib/growth-indexability';
 import { growthOgPath } from '@/lib/growth-og';
 import { formatMonthLabel } from '@/lib/months';
 import { getActivityIndexUnits } from '@/lib/product-copy';
+import { slugifyDistrictName } from '@/lib/district-slug';
 import { appRoutes } from '@/lib/routes';
 import { RouteErrorReporter } from '@/lib/route-error-reporting';
 import { buildSeoHead } from '@/lib/seo-head';
@@ -292,187 +294,6 @@ function getStatusCopy(
   };
 }
 
-function ComparisonBars({
-  comparison,
-  locale,
-  t,
-}: {
-  comparison: NonNullable<CityEventAnalysis['comparison']>;
-  locale: Locale;
-  t: EventTranslator;
-}) {
-  const maxValue = Math.max(
-    comparison.eventDailyAverage,
-    comparison.baselineDailyAverage,
-    1,
-  );
-  const eventWidth = Math.max(
-    0,
-    Math.min(100, (comparison.eventDailyAverage / maxValue) * 100),
-  );
-  const baselineWidth = Math.max(
-    0,
-    Math.min(100, (comparison.baselineDailyAverage / maxValue) * 100),
-  );
-
-  return (
-    <div
-      className="space-y-3"
-      role="img"
-      aria-label={t('event.detail.chart.aria', {
-        event: formatDecimal(comparison.eventDailyAverage, locale),
-        baseline: formatDecimal(comparison.baselineDailyAverage, locale),
-      })}
-    >
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--muted)]">
-          <span>{t('event.detail.chart.eventAverage')}</span>
-          <span>{formatDecimal(comparison.eventDailyAverage, locale)}</span>
-        </div>
-        <div className="mt-1 h-3 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
-          <div
-            className="h-full rounded-full bg-[var(--primary)]"
-            style={{ width: `${eventWidth}%` }}
-          />
-        </div>
-      </div>
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--muted)]">
-          <span>{t('event.detail.chart.baselineAverage')}</span>
-          <span>{formatDecimal(comparison.baselineDailyAverage, locale)}</span>
-        </div>
-        <div className="mt-1 h-3 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
-          <div
-            className="h-full rounded-full bg-[var(--muted)]"
-            style={{ width: `${baselineWidth}%` }}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function HourlyDistribution({
-  hourly,
-  locale,
-  t,
-}: {
-  hourly: CityEventHourlyAnalysis;
-  locale: Locale;
-  t: EventTranslator;
-}) {
-  const maxValue = Math.max(
-    0,
-    ...hourly.points.flatMap((point) => [
-      point.eventDemandAverage ?? 0,
-      point.baselineDemandAverage ?? 0,
-    ]),
-  );
-  const scaleMax = maxValue > 0 ? maxValue : 1;
-
-  return (
-    <section className="ui-section-card" aria-labelledby="event-hourly-heading">
-      <h2 id="event-hourly-heading" className="text-xl font-black text-[var(--foreground)]">
-        {t('event.detail.hourly.title')}
-      </h2>
-      <p className="text-sm leading-6 text-[var(--muted)]">
-        {t('event.detail.hourly.body', { hours: hourly.hoursCompared })}
-      </p>
-      <div className="overflow-x-auto">
-        <div
-          className="flex min-w-[680px] items-end gap-1"
-          role="img"
-          aria-label={t('event.detail.hourly.aria', { hours: hourly.hoursCompared })}
-        >
-          {hourly.points.map((point) => {
-            const eventHeight =
-              point.eventDemandAverage === null
-                ? 0
-                : Math.max(2, (point.eventDemandAverage / scaleMax) * 100);
-            const baselineHeight =
-              point.baselineDemandAverage === null
-                ? 0
-                : Math.max(2, (point.baselineDemandAverage / scaleMax) * 100);
-            return (
-              <div key={point.hour} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                <div className="flex h-28 w-full items-end justify-center gap-0.5">
-                  <div
-                    className="w-1/2 max-w-[8px] rounded-t bg-[var(--primary)]"
-                    style={{ height: `${eventHeight}%` }}
-                    title={t('event.detail.chart.eventTooltip', {
-                      hour: formatHourRange(point.hour),
-                      value:
-                        point.eventDemandAverage === null
-                          ? t('event.detail.chart.noData')
-                          : formatDecimal(point.eventDemandAverage, locale),
-                    })}
-                  />
-                  <div
-                    className="w-1/2 max-w-[8px] rounded-t bg-[var(--muted)]"
-                    style={{ height: `${baselineHeight}%` }}
-                    title={t('event.detail.chart.baselineTooltip', {
-                      hour: formatHourRange(point.hour),
-                      value:
-                        point.baselineDemandAverage === null
-                          ? t('event.detail.chart.noData')
-                          : formatDecimal(point.baselineDemandAverage, locale),
-                    })}
-                  />
-                </div>
-                <span className="text-[10px] text-[var(--muted)]">
-                  {point.hour % 3 === 0 ? String(point.hour).padStart(2, '0') : ''}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
-        <span className="ui-legend-item">
-          <span className="inline-block h-2 w-2 rounded-full bg-[var(--primary)]" />
-          {t('event.detail.hourly.legend.event')}
-        </span>
-        <span className="ui-legend-item">
-          <span className="inline-block h-2 w-2 rounded-full bg-[var(--muted)]" />
-          {t('event.detail.hourly.legend.baseline')}
-        </span>
-      </div>
-      {hourly.missingHours.length > 0 ? (
-        <p className="text-xs leading-5 text-[var(--muted)]">
-          {t('event.detail.hourly.missing', {
-            hours: hourly.missingHours
-              .map((hour) => `${String(hour).padStart(2, '0')}:00`)
-              .join(', '),
-          })}
-        </p>
-      ) : null}
-    </section>
-  );
-}
-
-function SourceLink({ source, sourceKey }: { source: CityEvent['source']; sourceKey: string }) {
-  return (
-    <TrackedLink
-      className="ui-source-url text-sm font-semibold text-[var(--primary)] underline"
-      href={source.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      ctaEvent={{
-        source: 'event_detail',
-        ctaId: 'open_source',
-        destination: 'source',
-        module: sourceKey,
-        isExternal: true,
-        sourceRole: 'detail',
-        destinationRole: 'utility',
-        transitionKind: 'external',
-      }}
-    >
-      {source.label}
-    </TrackedLink>
-  );
-}
-
 export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
   const locale = useLocale();
   const t = createEventTranslator(locale);
@@ -495,6 +316,10 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
     { label: String(event.year), href: yearPath },
     { label: event.title, href: eventPath },
   );
+  const headerBreadcrumbs = breadcrumbs.map((item) => ({
+    label: item.label,
+    href: item.href ?? undefined,
+  }));
   const isVerified = event.verification === 'verified';
   const currentMonthKey = generatedAt.slice(0, 7);
   const availableReportMonths =
@@ -564,6 +389,17 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
   const showAnalysis =
     analysis.kind === 'historical' && comparison !== null && analysis.isRetrospective;
 
+  const pressHref = buildEventPressHref(event, generatedAt);
+  const timelapseDays =
+    analysis.kind === 'historical' && event.status === 'completed'
+      ? analysis.eventDays
+      : [];
+  const relatedLinks = related.map((item) => ({
+    href: getCityEventPath(item.year, item.slug),
+    label: item.title,
+    description: `${getEventCategoryLabel(item.category, locale)} · ${formatCityEventDateRange(item, locale)}`,
+  }));
+
   return (
     <PageShell>
       <PublicPageViewTracker
@@ -576,88 +412,109 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }}
       />
-      <div className="mx-auto w-full max-w-[1280px]">
-        <SiteBreadcrumbs items={breadcrumbs} />
-      </div>
-
-      <header className="ui-page-hero">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="ui-chip">{getEventCategoryLabel(event.category, locale)}</span>
-          {event.isPublicHoliday ? (
-            <span className="ui-chip">{t('event.detail.card.holiday')}</span>
-          ) : (
-            <span className="ui-chip">{t('event.detail.card.event')}</span>
-          )}
-          {event.holidayScope ? (
-            <span className="ui-chip">
-              {getEventHolidayScopeLabel(event.holidayScope, locale)}
+      <InteriorHeader
+        title={event.title}
+        description={
+          <>
+            <p className="text-sm font-semibold text-[var(--foreground)]">
+              {formatCityEventDateRange(event, locale)}
+              {event.location?.name ? ` · ${event.location.name}` : ''}
+            </p>
+            <p className="mt-2 leading-6 text-[var(--muted)] md:text-base">{event.summary}</p>
+            <p className="mt-2 leading-6 text-[var(--muted)]">{event.description}</p>
+          </>
+        }
+        breadcrumbs={headerBreadcrumbs}
+        meta={
+          <>
+            <span className="ui-chip">{getEventCategoryLabel(event.category, locale)}</span>
+            {event.isPublicHoliday ? (
+              <span className="ui-chip">{t('event.detail.card.holiday')}</span>
+            ) : (
+              <span className="ui-chip">{t('event.detail.card.event')}</span>
+            )}
+            {event.holidayScope ? (
+              <span className="ui-chip">
+                {getEventHolidayScopeLabel(event.holidayScope, locale)}
+              </span>
+            ) : null}
+            <span
+              className="ui-chip"
+              data-state={event.status === 'cancelled' ? 'error' : undefined}
+            >
+              {getEventStatusLabel(event.status, locale)}
             </span>
-          ) : null}
-          <span
-            className="ui-chip"
-            data-state={event.status === 'cancelled' ? 'error' : undefined}
-          >
-            {getEventStatusLabel(event.status, locale)}
-          </span>
-          <span
-            className="ui-chip"
-            data-state={isVerified ? 'success' : 'warning'}
-          >
-            {isVerified
-              ? t('event.detail.card.verified')
-              : t('event.detail.card.pending')}
-          </span>
-        </div>
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-          {t('event.detail.eyebrow', { year: event.year })}
-        </p>
-        <h1 className="text-2xl font-black leading-tight text-[var(--foreground)] sm:text-3xl md:text-4xl">
-          {event.title}
-        </h1>
-        <p className="text-sm font-semibold text-[var(--foreground)]">
-          {formatCityEventDateRange(event, locale)}
-          {event.location?.name ? ` · ${event.location.name}` : ''}
-        </p>
-        <p className="text-sm leading-6 text-[var(--muted)] md:text-base">{event.summary}</p>
-        <p className="text-sm leading-6 text-[var(--muted)]">{event.description}</p>
-        <div className="flex flex-wrap gap-3">
-          <ShareButton
-            title={event.title}
-            url={eventUrl}
-            text={`${event.title} · ${formatCityEventDateRange(event, locale)} · ${system} ${city}`}
-            source="event_detail"
-            locale={locale}
-          />
-          <TrackedLink
-            className="ui-inline-action"
-            href={yearPath}
-            ctaEvent={{
-              source: 'event_detail',
-              ctaId: 'back_to_year',
-              destination: 'events_year',
-              sourceRole: 'detail',
-              destinationRole: 'hub',
-              transitionKind: 'within_public',
-            }}
-          >
-            {t('event.detail.action.backToYear', { year: event.year })}
-          </TrackedLink>
-          <TrackedLink
-            className="ui-inline-action"
-            href={appRoutes.events()}
-            ctaEvent={{
-              source: 'event_detail',
-              ctaId: 'back_to_events',
-              destination: 'events',
-              sourceRole: 'detail',
-              destinationRole: 'hub',
-              transitionKind: 'within_public',
-            }}
-          >
-            {t('event.detail.action.allYears')}
-          </TrackedLink>
-        </div>
-      </header>
+            <span
+              className="ui-chip"
+              data-state={isVerified ? 'success' : 'warning'}
+            >
+              {isVerified
+                ? t('event.detail.card.verified')
+                : t('event.detail.card.pending')}
+            </span>
+            <span className="ui-chip">
+              {t('event.detail.eyebrow', { year: event.year })}
+            </span>
+          </>
+        }
+        actions={
+          <>
+            <ShareButton
+              title={event.title}
+              url={eventUrl}
+              text={`${event.title} · ${formatCityEventDateRange(event, locale)} · ${system} ${city}`}
+              source="event_detail"
+              locale={locale}
+            />
+            <TrackedLink
+              className="ui-inline-action"
+              href={yearPath}
+              ctaEvent={{
+                source: 'event_detail',
+                ctaId: 'back_to_year',
+                destination: 'events_year',
+                sourceRole: 'detail',
+                destinationRole: 'hub',
+                transitionKind: 'within_public',
+              }}
+            >
+              {t('event.detail.action.backToYear', { year: event.year })}
+            </TrackedLink>
+            <TrackedLink
+              className="ui-inline-action"
+              href={appRoutes.events()}
+              ctaEvent={{
+                source: 'event_detail',
+                ctaId: 'back_to_events',
+                destination: 'events',
+                sourceRole: 'detail',
+                destinationRole: 'hub',
+                transitionKind: 'within_public',
+              }}
+            >
+              {t('event.detail.action.allYears')}
+            </TrackedLink>
+            <TrackedLink
+              className="ui-inline-action"
+              href={pressHref}
+              ctaEvent={{
+                source: 'event_detail',
+                ctaId: 'open_press',
+                destination: 'press',
+                sourceRole: 'detail',
+                destinationRole: 'hub',
+                transitionKind: 'within_public',
+              }}
+            >
+              {pressHref.includes('?fecha=')
+                ? t('event.detail.press.openDate', {
+                    date: formatCityEventDate(event.from, locale),
+                  })
+                : t('event.detail.press.open')}
+            </TrackedLink>
+          </>
+        }
+      />
 
       {!isVerified ? (
         <section className="ui-surface-block" role="status">
@@ -713,7 +570,7 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
           <div className="ui-surface-block">
             <p className="stat-label">{t('event.detail.source.main')}</p>
             <div className="mt-1">
-              <SourceLink source={event.source} sourceKey="main" />
+              <EventSourceLink source={event.source} sourceKey="main" surface="event_detail" />
             </div>
             <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
               {event.sourceVerifiedAt
@@ -733,7 +590,7 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
             <ul className="mt-2 space-y-2 text-xs leading-5 text-[var(--muted)]">
               {event.additionalSources.map((source, index) => (
                 <li key={`${source.url}|${source.label}|${index}`}>
-                  <SourceLink source={source} sourceKey={`additional-${index}`} />
+                  <EventSourceLink source={source} sourceKey={`additional-${index}`} surface="event_detail" />
                   {source.verifiedAt ? (
                     <span>
                       {' '}
@@ -933,7 +790,7 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
               <p className="text-sm leading-6 text-[var(--muted)]">
                 {t('event.detail.analysis.comparison.body')}
               </p>
-              <ComparisonBars comparison={comparison} locale={locale} t={t} />
+              <EventComparisonBars comparison={comparison} locale={locale} t={t} />
               {posterior ? (
                 <div className="ui-surface-block">
                   <p className="text-sm font-semibold text-[var(--foreground)]">
@@ -958,7 +815,7 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
               )}
             </section>
 
-            {hourly ? <HourlyDistribution hourly={hourly} locale={locale} t={t} /> : null}
+            {hourly ? <EventHourlyDistribution hourly={hourly} locale={locale} t={t} /> : null}
 
             {stations && stations.length > 0 ? (
               <section className="ui-section-card" aria-labelledby="event-stations-heading">
@@ -1016,7 +873,22 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
                 </h3>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {districts.map((district) => (
-                    <div key={district.id} className="ui-surface-block">
+                    <TrackedLink
+                      key={district.id}
+                      className="ui-surface-block ui-surface-block-interactive block"
+                      href={appRoutes.districtDetail(slugifyDistrictName(district.name))}
+                      aria-label={t('event.detail.analysis.districts.open', {
+                        name: district.name,
+                      })}
+                      ctaEvent={{
+                        source: 'event_detail',
+                        ctaId: 'open_district',
+                        destination: 'district_detail',
+                        sourceRole: 'detail',
+                        destinationRole: 'detail',
+                        transitionKind: 'within_public',
+                      }}
+                    >
                       <p className="text-sm font-semibold text-[var(--foreground)]">
                         {district.name}
                       </p>
@@ -1027,7 +899,7 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
                           delta: formatSignedDecimal(district.absoluteDelta, locale),
                         })}
                       </p>
-                    </div>
+                    </TrackedLink>
                   ))}
                 </div>
               </section>
@@ -1081,75 +953,116 @@ export function CityEventDetailView({ data }: { data: CityEventDetailData }) {
         </section>
       ) : null}
 
-      {availableReportMonths.length > 0 ? (
-        <section className="ui-section-card" aria-labelledby="event-report-heading">
-          <h2 id="event-report-heading" className="text-xl font-black text-[var(--foreground)]">
-            {t('event.detail.reports.title')}
-          </h2>
+      <section className="ui-section-card" aria-labelledby="event-timelapse-heading">
+        <h2
+          id="event-timelapse-heading"
+          className="text-xl font-black text-[var(--foreground)]"
+        >
+          {t('event.detail.timelapse.title')}
+        </h2>
+        {timelapseDays.length > 0 ? (
+          <>
+            <p className="text-sm leading-6 text-[var(--muted)]">
+              {t('event.detail.timelapse.body')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {timelapseDays.map((day) => {
+                const href = buildEventEvolutionHref(day);
+                if (!href) return null;
+                return (
+                  <TrackedLink
+                    key={day}
+                    className="ui-inline-action"
+                    href={href}
+                    ctaEvent={{
+                      source: 'event_detail',
+                      ctaId: 'open_evolution_date',
+                      destination: 'evolution',
+                      sourceRole: 'detail',
+                      destinationRole: 'utility',
+                      transitionKind: 'within_public',
+                    }}
+                  >
+                    {t('event.detail.timelapse.dayLabel', {
+                      date: formatCityEventDate(day, locale),
+                    })}
+                  </TrackedLink>
+                );
+              })}
+            </div>
+          </>
+        ) : (
           <p className="text-sm leading-6 text-[var(--muted)]">
-            {t('event.detail.reports.body')}
+            {t('event.detail.timelapse.unavailable')}
           </p>
-          <div className="flex flex-wrap gap-2">
-            {availableReportMonths.map((month) => (
-              <TrackedLink
-                key={month}
-                className="ui-inline-action"
-                href={appRoutes.reportMonth(month)}
-                ctaEvent={{
-                  source: 'event_detail',
-                  ctaId: 'open_report',
-                  destination: 'monthly_report',
-                  entityType: 'report',
-                  monthPresent: true,
-                  sourceRole: 'detail',
-                  destinationRole: 'hub',
-                  transitionKind: 'within_public',
-                }}
-              >
-                {formatMonthLabel(month, locale)}
-              </TrackedLink>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {related.length > 0 ? (
-        <section className="ui-section-card" aria-labelledby="event-related-heading">
-          <h2
-            id="event-related-heading"
-            className="text-xl font-black text-[var(--foreground)]"
+        )}
+        <div>
+          <TrackedLink
+            className="ui-inline-action"
+            href={appRoutes.statsEvolucion()}
+            ctaEvent={{
+              source: 'event_detail',
+              ctaId: 'open_evolution',
+              destination: 'evolution',
+              sourceRole: 'detail',
+              destinationRole: 'utility',
+              transitionKind: 'within_public',
+            }}
           >
-            {t('event.detail.related.title')}
-          </h2>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {related.map((item) => (
-              <TrackedLink
-                key={item.id}
-                className="ui-surface-block ui-surface-block-interactive block"
-                href={getCityEventPath(item.year, item.slug)}
-                ctaEvent={{
-                  source: 'event_detail',
-                  ctaId: 'related_event',
-                  destination: 'event_detail',
-                  sourceRole: 'detail',
-                  destinationRole: 'detail',
-                  transitionKind: 'within_public',
-                }}
-              >
-                <p className="text-xs text-[var(--muted)]">
-                  {item.year} · {formatCityEventDateRange(item, locale)}
-                </p>
-                <p className="mt-1 text-sm font-semibold text-[var(--foreground)]">
-                  {item.title}
-                </p>
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  {getEventCategoryLabel(item.category, locale)}
-                </p>
-              </TrackedLink>
-            ))}
-          </div>
-        </section>
-      ) : null}
+            {t('event.detail.timelapse.open')}
+          </TrackedLink>
+        </div>
+      </section>
+
+      <section className="ui-section-card" aria-labelledby="event-report-heading">
+        <h2 id="event-report-heading" className="text-xl font-black text-[var(--foreground)]">
+          {t('event.detail.press.title')}
+        </h2>
+        <p className="text-sm leading-6 text-[var(--muted)]">
+          {t('event.detail.press.body')}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <TrackedLink
+            className="ui-inline-action"
+            href={pressHref}
+            ctaEvent={{
+              source: 'event_detail',
+              ctaId: 'open_press',
+              destination: 'press',
+              sourceRole: 'detail',
+              destinationRole: 'hub',
+              transitionKind: 'within_public',
+            }}
+          >
+            {pressHref.includes('?fecha=')
+              ? t('event.detail.press.openDate', {
+                  date: formatCityEventDate(event.from, locale),
+                })
+              : t('event.detail.press.open')}
+          </TrackedLink>
+          {availableReportMonths.map((month) => (
+            <TrackedLink
+              key={month}
+              className="ui-inline-action"
+              href={appRoutes.reportMonth(month)}
+              ctaEvent={{
+                source: 'event_detail',
+                ctaId: 'open_report',
+                destination: 'monthly_report',
+                entityType: 'report',
+                monthPresent: true,
+                sourceRole: 'detail',
+                destinationRole: 'hub',
+                transitionKind: 'within_public',
+              }}
+            >
+              {t('event.detail.reports.title')}: {formatMonthLabel(month, locale)}
+            </TrackedLink>
+          ))}
+        </div>
+      </section>
+
+      <RelatedContent title={t('event.detail.related.title')} links={relatedLinks} />
     </PageShell>
   );
 }

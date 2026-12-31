@@ -1,23 +1,18 @@
 import { createFileRoute, notFound, Outlet, redirect, useLocation } from '@tanstack/react-router';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { PageShell } from '@/components/layout/page-shell';
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior';
 import { EventSource } from '@/components/EventSource';
+import { EventYearExplorer } from '@/app/eventos/_components/EventYearExplorer';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import {
   formatCityEventDateRange,
   getCityEventPath,
   getCityEventYearPath,
   parseCityEventYear,
-  type CityEvent,
 } from '@/lib/city-events';
-import {
-  createEventTranslator,
-  getEventCategoryLabel,
-  getEventStatusLabel,
-  type EventTranslator,
-} from '@/lib/i18n/events';
+import { createEventTranslator } from '@/lib/i18n/events';
 import {
   localizeCityEvents,
   localizeEventArchivePeriods,
@@ -26,7 +21,6 @@ import { DEFAULT_LOCALE, localizePathname, type Locale } from '@/lib/i18n/locale
 import { localizedUrl } from '@/lib/i18n/seo';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { isCityEventYearIndexable } from '@/lib/growth-indexability';
-import { formatMonthLabel, isValidMonthKey } from '@/lib/months';
 import { appRoutes } from '@/lib/routes';
 import { RouteErrorReporter } from '@/lib/route-error-reporting';
 import { buildSeoHead } from '@/lib/seo-head';
@@ -168,78 +162,6 @@ function CityEventYearErrorPage({ error }: { error: unknown }) {
   );
 }
 
-function CityEventCard({
-  event,
-  locale,
-  t,
-}: {
-  event: CityEvent;
-  locale: Locale;
-  t: EventTranslator;
-}) {
-  return (
-    <article className="ui-surface-block">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--muted)]">
-            {formatCityEventDateRange(event, locale)}
-          </p>
-          <h3 className="mt-1 text-base font-black leading-snug text-[var(--foreground)]">
-            {event.title}
-          </h3>
-        </div>
-        <span className="ui-chip">{getEventCategoryLabel(event.category, locale)}</span>
-      </div>
-      <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{event.summary}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {event.isPublicHoliday ? (
-          <span className="ui-chip">{t('event.year.card.holiday')}</span>
-        ) : (
-          <span className="ui-chip">{t('event.year.card.event')}</span>
-        )}
-        <span className="ui-chip" data-state={event.status === 'cancelled' ? 'error' : undefined}>
-          {getEventStatusLabel(event.status, locale)}
-        </span>
-        {event.verification === 'pending' ? (
-          <span className="ui-chip" data-state="warning">
-            {t('event.year.card.pending')}
-          </span>
-        ) : null}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-3">
-        <TrackedLink
-          className="ui-inline-action"
-          href={getCityEventPath(event.year, event.slug)}
-          ctaEvent={{
-            source: 'events_year',
-            ctaId: 'open_event',
-            destination: 'event_detail',
-            sourceRole: 'hub',
-            destinationRole: 'detail',
-            transitionKind: 'within_public',
-          }}
-        >
-          {t('event.year.card.open', { title: event.title })}
-        </TrackedLink>
-      </div>
-    </article>
-  );
-}
-
-function groupEventsByMonth(events: readonly CityEvent[]): Array<{ month: string; events: CityEvent[] }> {
-  const groups = new Map<string, CityEvent[]>();
-  for (const event of events) {
-    const month = event.from.slice(0, 7);
-    const list = groups.get(month) ?? [];
-    list.push(event);
-    groups.set(month, list);
-  }
-  return [...groups.entries()].map(([month, monthEvents]) => ({
-    month,
-    events: monthEvents,
-  }));
-}
-
 export function CityEventYearView({ data }: { data: CityEventYearData }) {
   const locale = useLocale();
   const t = createEventTranslator(locale);
@@ -258,6 +180,10 @@ export function CityEventYearView({ data }: { data: CityEventYearData }) {
   breadcrumbs.push(
     { label: yearLabel, href: appRoutes.eventYear(resolvedYear || yearLabel) },
   );
+  const headerBreadcrumbs = breadcrumbs.map((item) => ({
+    label: item.label,
+    href: item.href ?? undefined,
+  }));
 
   if (!data.hasCalendar || events.length === 0) {
     return (
@@ -277,60 +203,57 @@ export function CityEventYearView({ data }: { data: CityEventYearData }) {
             }),
           }}
         />
-        <div className="mx-auto w-full max-w-[1280px]">
-          <SiteBreadcrumbs items={breadcrumbs} />
-        </div>
-        <header className="ui-page-hero">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-            {t('event.year.empty.eyebrow')}
-          </p>
-          <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-            {t('event.year.empty.title', { year: yearLabel })}
-          </h1>
-          <p className="mt-3 text-sm leading-6 text-[var(--muted)] md:text-base">
-            {t('event.year.empty.body')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {data.availableYears.map((year) => (
+        <InteriorHeader
+          title={t('event.year.empty.title', { year: yearLabel })}
+          description={
+            <p className="leading-6 text-[var(--muted)]">
+              {t('event.year.empty.body')}
+            </p>
+          }
+          breadcrumbs={headerBreadcrumbs}
+          meta={
+            <span className="ui-chip">{t('event.year.empty.eyebrow')}</span>
+          }
+          actions={
+            <>
+              {data.availableYears.map((year) => (
+                <TrackedLink
+                  key={year}
+                  className="ui-inline-action"
+                  href={getCityEventYearPath(year)}
+                  ctaEvent={{
+                    source: 'events_year_empty',
+                    ctaId: 'open_available_year',
+                    destination: 'events_year',
+                    sourceRole: 'utility',
+                    destinationRole: 'hub',
+                    transitionKind: 'within_public',
+                  }}
+                >
+                  {t('event.year.empty.viewYear', { year })}
+                </TrackedLink>
+              ))}
               <TrackedLink
-                key={year}
-                className="ui-inline-action"
-                href={getCityEventYearPath(year)}
+                className="ui-primary-button"
+                href={appRoutes.events()}
                 ctaEvent={{
                   source: 'events_year_empty',
-                  ctaId: 'open_available_year',
-                  destination: 'events_year',
+                  ctaId: 'back_to_events',
+                  destination: 'events',
                   sourceRole: 'utility',
                   destinationRole: 'hub',
                   transitionKind: 'within_public',
                 }}
               >
-                {t('event.year.empty.viewYear', { year })}
+                {t('event.year.empty.back')}
               </TrackedLink>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <TrackedLink
-              className="ui-primary-button"
-              href={appRoutes.events()}
-              ctaEvent={{
-                source: 'events_year_empty',
-                ctaId: 'back_to_events',
-                destination: 'events',
-                sourceRole: 'utility',
-                destinationRole: 'hub',
-                transitionKind: 'within_public',
-              }}
-            >
-              {t('event.year.empty.back')}
-            </TrackedLink>
-          </div>
-        </header>
+            </>
+          }
+        />
       </PageShell>
     );
   }
 
-  const monthGroups = groupEventsByMonth(events);
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -353,6 +276,26 @@ export function CityEventYearView({ data }: { data: CityEventYearData }) {
       ),
     ],
   };
+  const relatedLinks = [
+    ...data.availableYears
+      .filter((year) => year !== data.year)
+      .map((year) => ({
+        href: getCityEventYearPath(year),
+        label: t('event.year.action.viewYear', { year }),
+      })),
+    {
+      href: appRoutes.events(),
+      label: t('event.breadcrumb.events'),
+    },
+    {
+      href: appRoutes.prensa(),
+      label: t('event.index.action.press'),
+    },
+    {
+      href: appRoutes.reports(),
+      label: t('event.detail.reports.title'),
+    },
+  ];
 
   return (
     <PageShell>
@@ -366,100 +309,85 @@ export function CityEventYearView({ data }: { data: CityEventYearData }) {
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }}
       />
-      <div className="mx-auto w-full max-w-[1280px]">
-        <SiteBreadcrumbs items={breadcrumbs} />
-      </div>
-
-      <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-          {t('event.year.hero.eyebrow', { year: yearLabel })}
-        </p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          {t('event.year.hero.title', { city, year: yearLabel })}
-        </h1>
-        {data.note ? (
-          <p className="text-sm leading-6 text-[var(--muted)] md:text-base">{data.note}</p>
-        ) : null}
-        <p className="text-sm leading-6 text-[var(--muted)]">
-          {t('event.year.hero.intro', { system })}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <span className="ui-chip">
-            {t('event.year.chip.entries', { count: events.length })}
-          </span>
-          <span className="ui-chip">
-            {t('event.year.chip.holidays', {
-              count: events.filter((event) => event.isPublicHoliday).length,
-            })}
-          </span>
-          {events.some((event) => event.verification === 'pending') ? (
-            <span className="ui-chip" data-state="warning">
-              {t('event.year.chip.pending', {
-                count: events.filter((event) => event.verification === 'pending').length,
+      <InteriorHeader
+        title={t('event.year.hero.title', { city, year: yearLabel })}
+        description={
+          <>
+            {data.note ? (
+              <p className="leading-6 text-[var(--muted)] md:text-base">{data.note}</p>
+            ) : null}
+            <p className="mt-2 leading-6 text-[var(--muted)]">
+              {t('event.year.hero.intro', { system })}
+            </p>
+          </>
+        }
+        breadcrumbs={headerBreadcrumbs}
+        meta={
+          <>
+            <span className="ui-chip">{t('event.year.hero.eyebrow', { year: yearLabel })}</span>
+            <span className="ui-chip">
+              {t('event.year.chip.entries', { count: events.length })}
+            </span>
+            <span className="ui-chip">
+              {t('event.year.chip.holidays', {
+                count: events.filter((event) => event.isPublicHoliday).length,
               })}
             </span>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <TrackedLink
-            className="ui-inline-action"
-            href={appRoutes.events()}
-            ctaEvent={{
-              source: 'events_year',
-              ctaId: 'back_to_events',
-              destination: 'events',
-              sourceRole: 'hub',
-              destinationRole: 'hub',
-              transitionKind: 'within_public',
-            }}
-          >
-            {t('event.year.action.allYears')}
-          </TrackedLink>
-          {data.availableYears
-            .filter((year) => year !== data.year)
-            .map((year) => (
-              <TrackedLink
-                key={year}
-                className="ui-inline-action"
-                href={getCityEventYearPath(year)}
-                ctaEvent={{
-                  source: 'events_year',
-                  ctaId: 'switch_year',
-                  destination: 'events_year',
-                  sourceRole: 'hub',
-                  destinationRole: 'hub',
-                  transitionKind: 'within_public',
-                }}
-              >
-                {t('event.year.action.viewYear', { year })}
-              </TrackedLink>
-            ))}
-        </div>
-      </header>
-
-      <div className="space-y-4">
-        {monthGroups.map((group) => (
-          <section
-            key={group.month}
-            className="ui-section-card"
-            aria-labelledby={`events-month-${group.month}`}
-          >
-            <h2
-              id={`events-month-${group.month}`}
-              className="text-xl font-black text-[var(--foreground)]"
+            {events.some((event) => event.verification === 'pending') ? (
+              <span className="ui-chip" data-state="warning">
+                {t('event.year.chip.pending', {
+                  count: events.filter((event) => event.verification === 'pending').length,
+                })}
+              </span>
+            ) : null}
+          </>
+        }
+        actions={
+          <>
+            <TrackedLink
+              className="ui-inline-action"
+              href={appRoutes.events()}
+              ctaEvent={{
+                source: 'events_year',
+                ctaId: 'back_to_events',
+                destination: 'events',
+                sourceRole: 'hub',
+                destinationRole: 'hub',
+                transitionKind: 'within_public',
+              }}
             >
-              {isValidMonthKey(group.month)
-                ? formatMonthLabel(group.month, locale)
-                : group.month}
-            </h2>
-            <div className="grid gap-3 md:grid-cols-2">
-              {group.events.map((event) => (
-                <CityEventCard key={event.id} event={event} locale={locale} t={t} />
+              {t('event.year.action.allYears')}
+            </TrackedLink>
+            {data.availableYears
+              .filter((year) => year !== data.year)
+              .map((year) => (
+                <TrackedLink
+                  key={year}
+                  className="ui-inline-action"
+                  href={getCityEventYearPath(year)}
+                  ctaEvent={{
+                    source: 'events_year',
+                    ctaId: 'switch_year',
+                    destination: 'events_year',
+                    sourceRole: 'hub',
+                    destinationRole: 'hub',
+                    transitionKind: 'within_public',
+                  }}
+                >
+                  {t('event.year.action.viewYear', { year })}
+                </TrackedLink>
               ))}
-            </div>
-          </section>
-        ))}
-      </div>
+          </>
+        }
+      />
+
+      <EventYearExplorer
+        year={data.year ?? Number(yearLabel)}
+        events={events}
+        generatedAt={data.generatedAt}
+        locale={locale}
+        t={t}
+      />
 
       {archivePeriods.length > 0 ? (
         <section className="ui-section-card" aria-labelledby="events-archive-heading">
@@ -488,6 +416,8 @@ export function CityEventYearView({ data }: { data: CityEventYearData }) {
           </ul>
         </section>
       ) : null}
+
+      <RelatedContent links={relatedLinks} />
     </PageShell>
   );
 }
