@@ -111,6 +111,7 @@ services:
       APP_URL: ${APP_URL:?APP_URL is required}
       CITY: ${CITY:-zaragoza}
       DATABASE_URL: ${DATABASE_URL:-postgresql://bizi:bizi_password@postgres:5432/bizidashboard}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       SOCIAL_ENABLED: ${SOCIAL_ENABLED:-false}
       FEATURE_SOCIAL: ${FEATURE_SOCIAL:-}
       SOCIAL_CITY: ${SOCIAL_CITY:-}
@@ -131,6 +132,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        # Cache opcional: el agente social degrada sin Redis, asi que no se
+        # bloquea el arranque esperando su healthcheck.
+        condition: service_started
       web:
         condition: service_healthy
     healthcheck:
