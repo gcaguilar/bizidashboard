@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Locale } from '@/lib/i18n/locales';
 import {
   getCoverageStateLegend,
@@ -5,90 +8,96 @@ import {
   getMetricRegistry,
   getMetricVocabulary,
 } from '@/lib/metric-registry';
+import {
+  coverageStateAnchorId,
+  formatMetricPermalinkLabel,
+  formatMetricResultsCount,
+  getMethodologyCopy,
+  METHODOLOGY_ANCHORS,
+  metricAnchorId,
+  SIMPLE_METRIC_EXPLANATIONS,
+} from './methodology-copy';
 
-type MetricRegistryCopy = {
-  eyebrow: string;
-  title: string;
-  intro: string;
-  coverageTitle: string;
-  coverageIntro: string;
-  vocabularyTitle: string;
-  vocabularyIntro: string;
-  activityUnitsLabel: string;
-  registryTitle: string;
-  registryIntro: string;
-  evidenceLabel: string;
-  unitLabel: string;
-  formulaLabel: string;
-  sourceLabel: string;
-  windowLabel: string;
-  coverageLabel: string;
-  limitsLabel: string;
-};
-
-const COPY: Record<Locale, MetricRegistryCopy> = {
-  es: {
-    eyebrow: 'Registro de métricas',
-    title: 'Definiciones, fuentes y cobertura de las métricas',
-    intro:
-      'Cada cifra pública tiene una definición estable: qué mide, qué unidad usa, de qué fuente sale, en qué ventana se calcula, qué límites tiene y qué cobertura mínima exige antes de interpretarse.',
-    coverageTitle: 'Estados de cobertura',
-    coverageIntro:
-      'Los estados amplían la semántica de los estados de datos existentes. Una ausencia de muestras nunca se interpreta como actividad cero ni se publica como cifra cerrada.',
-    vocabularyTitle: 'Vocabulario de producto',
-    vocabularyIntro:
-      'Términos compartidos por las páginas públicas para distinguir estado de los datos, equilibrio de la red, señal operativa y estimaciones.',
-    activityUnitsLabel: 'Unidades del índice de actividad',
-    registryTitle: 'Fichas de método por métrica',
-    registryIntro:
-      'Las fórmulas reutilizan los cálculos reales de rankings, informes, comparativas y descubrimientos. No se añaden escalas nuevas ni se confunden estimaciones con viajes oficiales.',
-    evidenceLabel: 'Tipo de dato',
-    unitLabel: 'Unidad',
-    formulaLabel: 'Fórmula',
-    sourceLabel: 'Fuente',
-    windowLabel: 'Ventana',
-    coverageLabel: 'Cobertura explícita',
-    limitsLabel: 'Límites de interpretación',
-  },
-  en: {
-    eyebrow: 'Metric registry',
-    title: 'Metric definitions, sources and coverage',
-    intro:
-      'Every public figure has a stable definition: what it measures, its unit, its source, its calculation window, its limits and the minimum coverage required before it can be interpreted.',
-    coverageTitle: 'Coverage states',
-    coverageIntro:
-      'These states extend the semantics of the existing data states. Missing samples are never interpreted as zero activity or published as a closed figure.',
-    vocabularyTitle: 'Product vocabulary',
-    vocabularyIntro:
-      'Terms shared by public pages to distinguish data status, network balance, operational signals and estimates.',
-    activityUnitsLabel: 'Activity index units',
-    registryTitle: 'Method sheet per metric',
-    registryIntro:
-      'Formulas reuse the real calculations behind rankings, reports, comparisons and insights. No new scales are introduced and estimates are never confused with official trips.',
-    evidenceLabel: 'Data type',
-    unitLabel: 'Unit',
-    formulaLabel: 'Formula',
-    sourceLabel: 'Source',
-    windowLabel: 'Window',
-    coverageLabel: 'Explicit coverage',
-    limitsLabel: 'Interpretation limits',
-  },
-};
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
 
 export function MetricRegistrySection({ locale }: { locale: Locale }) {
-  const copy = COPY[locale];
-  const metrics = getMetricRegistry(locale);
-  const coverageStates = getCoverageStateLegend(locale);
-  const { terms, activityUnits } = getMetricVocabulary(locale);
-  const vocabularyItems = [
-    terms.dataStatus,
-    terms.networkBalance,
-    terms.operationalSignal,
-    terms.estimate,
-  ];
+  const copy = getMethodologyCopy(locale).registry;
+  const metrics = useMemo(() => getMetricRegistry(locale), [locale]);
+  const coverageStates = useMemo(() => getCoverageStateLegend(locale), [locale]);
+  const { terms, activityUnits } = useMemo(() => getMetricVocabulary(locale), [locale]);
+  const vocabularyItems = [terms.dataStatus, terms.networkBalance, terms.operationalSignal, terms.estimate];
+  const [query, setQuery] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const rawId = useId();
+  const inputId = `metric-search-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const hintId = `${inputId}-hint`;
+
+  const searchableMetrics = useMemo(
+    () =>
+      metrics.map((metric) => ({
+        metric,
+        haystack: normalizeSearchText(
+          [
+            metric.id,
+            metric.name,
+            metric.evidenceLabel,
+            getMetricCategoryLabel(metric.category, locale),
+            metric.unit,
+            metric.formula,
+            metric.source,
+            metric.window,
+            metric.coverage.formattedThresholds,
+            metric.coverage.notes,
+            ...metric.limitations,
+            SIMPLE_METRIC_EXPLANATIONS[metric.id]?.[locale] ?? '',
+          ].join(' '),
+        ),
+      })),
+    [locale, metrics],
+  );
+
+  const normalizedQuery = normalizeSearchText(query.trim());
+  const queryTokens = normalizedQuery.split(/\s+/).filter(Boolean);
+  const visibleMetrics =
+    queryTokens.length === 0
+      ? metrics
+      : searchableMetrics
+          .filter(({ haystack }) => queryTokens.every((token) => haystack.includes(token)))
+          .map(({ metric }) => metric);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (event.key !== '/') {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      const tagName = target?.tagName;
+      if (
+        tagName === 'INPUT' ||
+        tagName === 'TEXTAREA' ||
+        tagName === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      event.preventDefault();
+      inputRef.current?.focus();
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   return (
-    <section className="space-y-4" aria-labelledby="metric-registry-title">
+    <section id={METHODOLOGY_ANCHORS.registry} className="scroll-mt-28 space-y-4" aria-labelledby="metric-registry-title">
       <div className="ui-section-card">
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
           {copy.eyebrow}
@@ -102,7 +111,11 @@ export function MetricRegistrySection({ locale }: { locale: Locale }) {
         <p className="mt-2 max-w-4xl text-sm leading-6 text-[var(--muted)]">{copy.intro}</p>
       </div>
 
-      <section className="ui-section-card" aria-labelledby="coverage-states-title">
+      <section
+        id={METHODOLOGY_ANCHORS.coverage}
+        className="ui-section-card scroll-mt-28"
+        aria-labelledby="coverage-states-title"
+      >
         <h3
           id="coverage-states-title"
           className="text-lg font-black text-[var(--foreground)]"
@@ -116,7 +129,8 @@ export function MetricRegistrySection({ locale }: { locale: Locale }) {
           {coverageStates.map((state) => (
             <article
               key={state.state}
-              className="ui-surface-block"
+              id={coverageStateAnchorId(state.state)}
+              className="ui-surface-block scroll-mt-28"
               data-coverage-state={state.state}
             >
               <p className="text-sm font-semibold text-[var(--foreground)]">{state.label}</p>
@@ -128,7 +142,11 @@ export function MetricRegistrySection({ locale }: { locale: Locale }) {
         </div>
       </section>
 
-      <section className="ui-section-card" aria-labelledby="metric-vocabulary-title">
+      <section
+        id={METHODOLOGY_ANCHORS.vocabulary}
+        className="ui-section-card scroll-mt-28"
+        aria-labelledby="metric-vocabulary-title"
+      >
         <h3
           id="metric-vocabulary-title"
           className="text-lg font-black text-[var(--foreground)]"
@@ -161,7 +179,11 @@ export function MetricRegistrySection({ locale }: { locale: Locale }) {
         </div>
       </section>
 
-      <section className="ui-section-card" aria-labelledby="metric-registry-list-title">
+      <section
+        id={METHODOLOGY_ANCHORS.metrics}
+        className="ui-section-card scroll-mt-28"
+        aria-labelledby="metric-registry-list-title"
+      >
         <h3
           id="metric-registry-list-title"
           className="text-lg font-black text-[var(--foreground)]"
@@ -171,62 +193,159 @@ export function MetricRegistrySection({ locale }: { locale: Locale }) {
         <p className="mt-1 max-w-4xl text-sm leading-6 text-[var(--muted)]">
           {copy.registryIntro}
         </p>
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {metrics.map((metric) => (
-            <article
-              key={metric.id}
-              className="ui-surface-block"
-              data-metric-id={metric.id}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-base font-black leading-snug text-[var(--foreground)]">
-                  {metric.name}
-                </h4>
-                <span className="ui-chip">{metric.evidenceLabel}</span>
-                <span className="ui-chip">
-                  {getMetricCategoryLabel(metric.category, locale)}
-                </span>
-              </div>
 
-              <dl className="mt-3 space-y-2 text-xs leading-relaxed">
-                <div>
-                  <dt className="font-semibold text-[var(--foreground)]">{copy.unitLabel}</dt>
-                  <dd className="text-[var(--muted)]">{metric.unit}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-[var(--foreground)]">{copy.formulaLabel}</dt>
-                  <dd className="text-[var(--muted)]">{metric.formula}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-[var(--foreground)]">{copy.sourceLabel}</dt>
-                  <dd className="text-[var(--muted)]">{metric.source}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-[var(--foreground)]">{copy.windowLabel}</dt>
-                  <dd className="text-[var(--muted)]">{metric.window}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-[var(--foreground)]">
-                    {copy.coverageLabel}
-                  </dt>
-                  <dd className="text-[var(--muted)]">
-                    {metric.coverage.formattedThresholds} {metric.coverage.notes}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-[var(--foreground)]">{copy.limitsLabel}</dt>
-                  <dd>
-                    <ul className="list-disc space-y-1 pl-4 text-[var(--muted)]">
-                      {metric.limitations.map((limit) => (
-                        <li key={limit}>{limit}</li>
-                      ))}
-                    </ul>
-                  </dd>
-                </div>
-              </dl>
-            </article>
-          ))}
+        <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3">
+          <label
+            htmlFor={inputId}
+            className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]"
+          >
+            {copy.searchLabel}
+          </label>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              ref={inputRef}
+              id={inputId}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && query) {
+                  event.preventDefault();
+                  setQuery('');
+                }
+              }}
+              placeholder={copy.searchPlaceholder}
+              autoComplete="off"
+              spellCheck={false}
+              aria-keyshortcuts="/"
+              aria-describedby={hintId}
+              aria-controls={visibleMetrics.length > 0 ? 'fichas-metricas-list' : undefined}
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)] outline-none placeholder:text-[var(--muted)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  inputRef.current?.focus();
+                }}
+                className="ui-secondary-button min-h-11"
+              >
+                {copy.clearSearch}
+              </button>
+            ) : null}
+          </div>
+          <p id={hintId} className="mt-2 text-xs text-[var(--muted)]">
+            {copy.searchHint}
+          </p>
+          <p role="status" aria-live="polite" className="mt-1 text-xs font-semibold text-[var(--muted)]">
+            {formatMetricResultsCount(copy.resultsCount, visibleMetrics.length, metrics.length)}
+          </p>
         </div>
+
+        {visibleMetrics.length === 0 ? (
+          <div className="ui-surface-block mt-4">
+            <p className="text-sm font-semibold text-[var(--foreground)]">
+              {copy.noResultsTitle}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+              {copy.noResultsBody}
+            </p>
+          </div>
+        ) : (
+          <div id="fichas-metricas-list" className="mt-4 grid gap-4 lg:grid-cols-2">
+            {visibleMetrics.map((metric) => {
+              const anchor = metricAnchorId(metric.id);
+              const simpleExplanation = SIMPLE_METRIC_EXPLANATIONS[metric.id]?.[locale] ?? '';
+              return (
+                <article
+                  key={metric.id}
+                  id={anchor}
+                  className="ui-surface-block scroll-mt-28 flex flex-col gap-3"
+                  data-metric-id={metric.id}
+                  aria-labelledby={`${anchor}-title`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4
+                        id={`${anchor}-title`}
+                        className="text-base font-black leading-snug text-[var(--foreground)]"
+                      >
+                        {metric.name}
+                      </h4>
+                      <span className="ui-chip">{metric.evidenceLabel}</span>
+                      <span className="ui-chip">
+                        {getMetricCategoryLabel(metric.category, locale)}
+                      </span>
+                    </div>
+                    <a
+                      href={`#${anchor}`}
+                      aria-label={formatMetricPermalinkLabel(copy.permalinkLabel, metric.name)}
+                      title={formatMetricPermalinkLabel(copy.permalinkLabel, metric.name)}
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm font-black text-[var(--muted)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--secondary)]"
+                    >
+                      #
+                    </a>
+                  </div>
+
+                  <div>
+                    <p className="stat-label">{copy.simpleLabel}</p>
+                    <p className="mt-1 text-sm leading-6 text-[var(--foreground)]">
+                      {simpleExplanation}
+                    </p>
+                  </div>
+
+                  <details className="rounded-xl border border-[var(--border)] bg-[var(--card)]">
+                    <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--secondary)]">
+                      {copy.technicalDetail}
+                      <span className="ml-2 text-xs font-normal text-[var(--muted)]">
+                        {copy.technicalDetailHint}
+                      </span>
+                    </summary>
+                    <dl className="grid gap-3 border-t border-[var(--border)] px-3 py-3 text-xs leading-relaxed sm:grid-cols-2">
+                      <div>
+                        <dt className="font-semibold text-[var(--foreground)]">{copy.unitLabel}</dt>
+                        <dd className="text-[var(--muted)]">{metric.unit}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-[var(--foreground)]">{copy.sourceLabel}</dt>
+                        <dd className="text-[var(--muted)]">{metric.source}</dd>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <dt className="font-semibold text-[var(--foreground)]">{copy.formulaLabel}</dt>
+                        <dd className="text-[var(--muted)]">{metric.formula}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-[var(--foreground)]">{copy.windowLabel}</dt>
+                        <dd className="text-[var(--muted)]">{metric.window}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-[var(--foreground)]">
+                          {copy.coverageLabel}
+                        </dt>
+                        <dd className="text-[var(--muted)]">
+                          {metric.coverage.formattedThresholds} {metric.coverage.notes}
+                        </dd>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <dt className="font-semibold text-[var(--foreground)]">
+                          {copy.limitsLabel}
+                        </dt>
+                        <dd>
+                          <ul className="list-disc space-y-1 pl-4 text-[var(--muted)]">
+                            {metric.limitations.map((limit) => (
+                              <li key={limit}>{limit}</li>
+                            ))}
+                          </ul>
+                        </dd>
+                      </div>
+                    </dl>
+                  </details>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
     </section>
   );

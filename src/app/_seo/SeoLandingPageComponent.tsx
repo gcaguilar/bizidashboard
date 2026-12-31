@@ -1,6 +1,5 @@
 import type React from 'react';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import { formatDateLabel } from '@/lib/format';
@@ -10,6 +9,9 @@ import { getBrandName, getSiteUrl } from '@/lib/site';
 import { PageShell } from '@/components/layout/page-shell';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { EmptyStateCard } from '@/components/ui/empty-state-card';
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior';
 import {
   getSeoPageConfig,
   PRIMARY_SEO_PAGE_SLUGS,
@@ -116,9 +118,14 @@ export function SeoLandingPageComponent({ slug, config, content, indexability, n
     label: config.title,
     href: canonicalPath ?? null,
   });
-  const relatedPages = PRIMARY_SEO_PAGE_SLUGS.filter((pageSlug) => pageSlug !== slug)
+  const relatedLinks = PRIMARY_SEO_PAGE_SLUGS.filter((pageSlug) => pageSlug !== slug)
     .slice(0, 4)
-    .map((pageSlug) => getSeoPageConfig(pageSlug));
+    .map((pageSlug) => getSeoPageConfig(pageSlug))
+    .map((page) => ({
+      href: appRoutes.seoPage(page.slug),
+      label: page.title,
+      description: page.description,
+    }));
   const faqItems = buildSeoFaqItems(config);
   const itemListEntries = content.sectionItems
     .filter((item): item is SeoItem & { href: string } => typeof item.href === 'string')
@@ -159,72 +166,67 @@ export function SeoLandingPageComponent({ slug, config, content, indexability, n
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }}
       />
-      <SiteBreadcrumbs items={breadcrumbs} />
+      {navOverride ?? null}
 
-      <header className="ui-page-hero">
-        {navOverride ?? null}
-
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-4xl">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-              {config.heroKicker}
-            </p>
-            <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-              {config.title}
-            </h1>
-            <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-              {content.summary}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
+      <InteriorHeader
+        breadcrumbs={breadcrumbs.map((item) => ({
+          label: item.label,
+          href: item.href ?? undefined,
+        }))}
+        title={config.title}
+        description={content.summary}
+        meta={
+          <>
+            <span className="ui-chip">{config.heroKicker}</span>
             <span className="ui-chip">{config.cadenceLabel}</span>
             <span className="ui-chip">Actualizado {formatDateLabel(content.generatedAt)}</span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          <TrackedLink
-            href={config.primaryCta.href}
-            ctaEvent={{
-              source: 'seo_landing_hero',
-              ctaId: 'seo_primary',
-              destination: config.primaryCta.destination,
-              sourceRole: config.pageRole === 'HUB' ? 'hub' : 'entry_seo',
-              destinationRole: config.primaryCta.destination.startsWith('dashboard_') ? 'dashboard' : 'hub',
-              transitionKind: config.primaryCta.destination.startsWith('dashboard_') ? 'to_dashboard' : 'within_public',
-            }}
-            className="ui-primary-button"
-          >
-            {config.primaryCta.label}
-          </TrackedLink>
-          <TrackedLink
-            href={appRoutes.reports()}
-            ctaEvent={{
-              source: 'seo_landing_hero',
-              ctaId: 'report_open',
-              destination: 'report_archive',
-              entityType: 'report',
-              sourceRole: config.pageRole === 'HUB' ? 'hub' : 'entry_seo',
-              destinationRole: 'hub',
-              transitionKind: 'within_public',
-            }}
-            className="ui-inline-action"
-          >
-            Ver informes mensuales
-          </TrackedLink>
-        </div>
-      </header>
+          </>
+        }
+        actions={
+          <>
+            <TrackedLink
+              href={config.primaryCta.href}
+              ctaEvent={{
+                source: 'seo_landing_hero',
+                ctaId: 'seo_primary',
+                destination: config.primaryCta.destination,
+                sourceRole: config.pageRole === 'HUB' ? 'hub' : 'entry_seo',
+                destinationRole: config.primaryCta.destination.startsWith('dashboard_') ? 'dashboard' : 'hub',
+                transitionKind: config.primaryCta.destination.startsWith('dashboard_') ? 'to_dashboard' : 'within_public',
+              }}
+              className="ui-primary-button"
+            >
+              {config.primaryCta.label}
+            </TrackedLink>
+            <TrackedLink
+              href={appRoutes.reports()}
+              ctaEvent={{
+                source: 'seo_landing_hero',
+                ctaId: 'report_open',
+                destination: 'report_archive',
+                entityType: 'report',
+                sourceRole: config.pageRole === 'HUB' ? 'hub' : 'entry_seo',
+                destinationRole: 'hub',
+                transitionKind: 'within_public',
+              }}
+              className="ui-inline-action"
+            >
+              Ver informes mensuales
+            </TrackedLink>
+          </>
+        }
+      />
 
       {content.emptyReason ? (
-        <section className="rounded-2xl border border-[var(--warning)]/30 bg-[var(--warning)]/12 px-4 py-3 text-sm text-[var(--foreground)] shadow-[var(--shadow-soft)]">
-            <p className="font-semibold">Datos parciales</p>
-          <p className="mt-1 text-xs text-[var(--muted)]">{content.emptyReason}</p>
-        </section>
+        <Alert variant="warning">
+          <AlertTitle>Datos parciales</AlertTitle>
+          <AlertDescription>{content.emptyReason}</AlertDescription>
+        </Alert>
       ) : null}
 
       <section className="grid gap-4 md:grid-cols-3">
         {content.stats.map((stat) => (
-          <article key={stat.label} className="ui-section-card">
+          <article key={stat.label} className="ui-metric-card">
             <p className="stat-label">{stat.label}</p>
             <p className="stat-value">{stat.value}</p>
             <p className="text-xs text-[var(--muted)]">{stat.detail}</p>
@@ -286,22 +288,20 @@ export function SeoLandingPageComponent({ slug, config, content, indexability, n
                     destinationRole: resolveSeoLandingDestinationRole(item.href),
                     transitionKind: resolveSeoLandingTransitionKind(item.href),
                   }}
-                  className="group block transition hover:-translate-y-0.5"
+                  className="ui-surface-block ui-surface-block-interactive group block"
                 >
-                  <Card
-                    variant="stat"
-                    className="flex-row items-center justify-between gap-3 px-4 py-3 transition-colors group-hover:border-[var(--primary)]/40"
-                  >
+                  <div className="flex items-center justify-between gap-3">
                     {body}
-                  </Card>
+                  </div>
                 </TrackedLink>
               );
             })}
           </div>
         ) : (
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            Añadiremos este contenido cuando haya suficientes datos para mostrarlo con confianza.
-          </p>
+          <EmptyStateCard
+            title="Sin datos suficientes"
+            description="Añadiremos este contenido cuando haya suficientes datos para mostrarlo con confianza."
+          />
         )}
       </section>
 
@@ -317,30 +317,7 @@ export function SeoLandingPageComponent({ slug, config, content, indexability, n
         </div>
       </section>
 
-      <section className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Rutas relacionadas</h2>
-        <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {relatedPages.map((page) => (
-            <TrackedLink
-              key={page.slug}
-              href={appRoutes.seoPage(page.slug)}
-              navigationEvent={{
-                source: 'seo_landing_related',
-                destination: page.slug,
-                sourceRole: config.pageRole === 'HUB' ? 'hub' : 'entry_seo',
-                destinationRole: page.pageRole === 'HUB' ? 'hub' : 'entry_seo',
-                transitionKind: 'within_public',
-              }}
-              className="group block transition hover:-translate-y-0.5"
-            >
-              <Card variant="stat" className="px-4 py-4 transition-colors group-hover:border-[var(--primary)]/40">
-                <p className="text-sm font-semibold text-[var(--foreground)]">{page.title}</p>
-                <p className="mt-1 text-[11px] text-[var(--muted)]">{page.description}</p>
-              </Card>
-            </TrackedLink>
-          ))}
-        </div>
-      </section>
+      <RelatedContent title="Rutas relacionadas" links={relatedLinks} />
     </PageShell>
   );
 }

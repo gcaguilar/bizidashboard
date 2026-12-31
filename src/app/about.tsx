@@ -1,14 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { buildSeoHead } from '@/lib/seo-head'
 import { TrackedLink } from '@/app/_components/TrackedLink';
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import { appRoutes } from '@/lib/routes'
-import { toAbsoluteRouteUrl } from '@/lib/routes'
-import { getBrandName, getCityName, getSiteUrl, getSystemName } from '@/lib/site';
+import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { getInstanceConfig } from '@/lib/instance-config'
 import { PageShell } from '@/components/layout/page-shell'
 import { toJsonLdScript } from '@/lib/structured-data';
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior';
+
+const citationYear = new Date().getFullYear();
 
 export const Route = createFileRoute('/about')({
   head: () =>
@@ -25,19 +26,44 @@ function About() {
   const brand = getBrandName();
   const city = getCityName();
   const system = getSystemName();
+  // El sitio configurado viaja serializado en la configuración pública; no
+  // usar el origen del navegador para evitar diferencias de hidratación.
+  const siteUrl = instance.siteUrl;
   const breadcrumbs = createRootBreadcrumbs({ label: 'Sobre el proyecto', href: appRoutes.about() });
+  const relatedLinks = [
+    {
+      href: appRoutes.methodology(),
+      label: 'Metodología',
+      description: 'Cómo se calculan las métricas y los informes.',
+    },
+    {
+      href: appRoutes.developers(),
+      label: 'API pública',
+      description: 'Documentación para acceder a los datos.',
+    },
+    {
+      href: appRoutes.status(),
+      label: 'Estado del sistema',
+      description: 'Cobertura, frescura e incidencias.',
+    },
+    {
+      href: appRoutes.faq(),
+      label: 'Preguntas frecuentes',
+      description: `Respuestas directas sobre ${system} y ${brand}.`,
+    },
+  ];
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
       buildBreadcrumbStructuredData(breadcrumbs),
       {
         '@type': 'AboutPage',
-        '@id': `${getSiteUrl()}${appRoutes.about()}#about`,
+        '@id': `${siteUrl}${appRoutes.about()}#about`,
         name: `Sobre ${brand}`,
         description: `${brand} reúne datos actualizados, histórico, informes y API pública de ${system} ${city}.`,
-        url: toAbsoluteRouteUrl(appRoutes.about()),
+        url: `${siteUrl}${appRoutes.about()}`,
         inLanguage: 'es-ES',
-        publisher: { '@id': `${getSiteUrl()}/#organization` },
+        publisher: { '@id': `${siteUrl}/#organization` },
         ...(instance.links.ownerName
           ? {
               author: {
@@ -54,16 +80,21 @@ function About() {
   return (
     <PageShell>
       <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }} />
-      <SiteBreadcrumbs items={breadcrumbs} />
-      <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Sobre el proyecto</p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">{brand}: datos claros sobre {system} {city}</h1>
-        <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          {brand} reúne disponibilidad actual, histórico, informes mensuales y una API pública
-          para que sea más fácil entender {system} {city}. La información se actualiza cada pocos
-          minutos mientras el sistema público de bicicletas esté operativo.
-        </p>
-      </header>
+      <InteriorHeader
+        breadcrumbs={breadcrumbs.map((item) => ({
+          label: item.label,
+          href: item.href ?? undefined,
+        }))}
+        title={`${brand}: datos claros sobre ${system} ${city}`}
+        meta={<span className="ui-chip">Sobre el proyecto</span>}
+        description={
+          <>
+            {brand} reúne disponibilidad actual, histórico, informes mensuales y una API pública
+            para que sea más fácil entender {system} {city}. La información se actualiza cada pocos
+            minutos mientras el sistema público de bicicletas esté operativo.
+          </>
+        }
+      />
 
       <section className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">Qué ofrece {brand}</h2>
@@ -126,9 +157,9 @@ function About() {
           Si usas estos datos en un artículo, un trabajo académico o una respuesta asistida por IA,
           cita la fuente y la fecha de consulta:
         </p>
-        <p className="mt-3 rounded-lg border border-[var(--border)] bg-[var(--secondary)] p-3 text-sm text-[var(--foreground)]">
-          {brand} (2026). Observatorio independiente de {system} {city}. Consultado el [fecha] en{' '}
-          {getSiteUrl()}
+        <p className="ui-surface-block mt-3 text-sm text-[var(--foreground)]">
+          {brand} ({citationYear}). Observatorio independiente de {system} {city}. Consultado el [fecha] en{' '}
+          {siteUrl}
         </p>
         <p className="mt-3 text-sm text-[var(--muted)]">
           Indica que el índice de actividad no equivale al número oficial de viajes. En la página de{' '}
@@ -137,18 +168,7 @@ function About() {
         </p>
       </section>
 
-      <section className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Enlaces de interés</h2>
-        <ul className="mt-4 space-y-3 text-sm">
-          <li><TrackedLink href={appRoutes.methodology()} className="text-[var(--primary)] underline underline-offset-2">Metodología</TrackedLink> <span className="text-[var(--muted)]">— cómo se calculan las métricas y los informes.</span></li>
-          <li><TrackedLink href={appRoutes.developers()} className="text-[var(--primary)] underline underline-offset-2">API pública</TrackedLink> <span className="text-[var(--muted)]">— documentación para acceder a los datos.</span></li>
-          <li><TrackedLink href={appRoutes.status()} className="text-[var(--primary)] underline underline-offset-2">Estado del sistema</TrackedLink> <span className="text-[var(--muted)]">— cobertura, frescura e incidencias.</span></li>
-          <li><TrackedLink href={appRoutes.faq()} className="text-[var(--primary)] underline underline-offset-2">Preguntas frecuentes</TrackedLink> <span className="text-[var(--muted)]">— respuestas directas sobre {system} y {brand}.</span></li>
-          {instance.links.repositoryUrl ? (
-            <li><a href={instance.links.repositoryUrl} target="_blank" rel="noopener noreferrer" className="text-[var(--primary)] underline underline-offset-2">Repositorio</a> <span className="text-[var(--muted)]">— código fuente del proyecto.</span></li>
-          ) : null}
-        </ul>
-      </section>
+      <RelatedContent title="Enlaces de interés" links={relatedLinks} />
     </PageShell>
   )
 }

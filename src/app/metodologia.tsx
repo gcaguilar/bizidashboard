@@ -2,7 +2,6 @@ import { createFileRoute } from '@tanstack/react-router';
 import { buildSeoHead } from '@/lib/seo-head'
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
 import { PublicSearchForm } from '@/app/_components/PublicSearchForm';
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { formatMonthLabel } from '@/lib/months';
 import { appRoutes } from '@/lib/routes';
@@ -23,6 +22,13 @@ import { translate } from '@/lib/i18n/messages';
 import { useT } from '@/lib/i18n/use-locale';
 import { localizeStructuredData } from '@/lib/i18n/seo';
 import { MetricRegistrySection } from '@/app/metodologia/_components/MetricRegistrySection';
+import { MethodologySectionNav } from '@/app/metodologia/_components/MethodologySectionNav';
+import {
+  getMethodologyCopy,
+  getMethodologyRelatedLinks,
+  METHODOLOGY_ANCHORS,
+} from '@/app/metodologia/_components/methodology-copy';
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior';
 
 export const Route = createFileRoute('/metodologia')({
   head: ({ match }) =>
@@ -44,6 +50,7 @@ function MethodologyPage() {
   const { historyMeta, dataset, status, latestMonth, breadcrumbs, faqItems, structuredData } = Route.useLoaderData();
   const cityName = getCityName();
   const { locale, t } = useT();
+  const copy = getMethodologyCopy(locale);
 
   return (
     <PageShell>
@@ -55,66 +62,73 @@ function MethodologyPage() {
         dangerouslySetInnerHTML={{ __html: toJsonLdScript(localizeStructuredData(structuredData, locale)) }}
       />
 
-      <header className="ui-page-hero">
-        <SiteBreadcrumbs items={breadcrumbs} />
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-4xl">
+      <InteriorHeader
+        title={t('methodology.hero.title', { city: cityName })}
+        breadcrumbs={breadcrumbs.map((item) => ({
+          label: item.label,
+          href: item.href ?? undefined,
+        }))}
+        description={
+          <>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
               {t('methodology.hero.eyebrow')}
             </p>
-            <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-              {t('methodology.hero.title', { city: cityName })}
-            </h1>
-            <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-              {t('methodology.hero.intro')}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
+            <p className="mt-2">{t('methodology.hero.intro')}</p>
+          </>
+        }
+        meta={
+          <>
             <span className="ui-chip">{t('methodology.chip.days', { count: historyMeta.coverage.totalDays })}</span>
             <span className="ui-chip">{t('methodology.chip.stations', { count: historyMeta.coverage.totalStations })}</span>
             <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${getHealthToneClasses(status.pipeline.healthStatus)}`}>
               {getHealthLabel(status.pipeline.healthStatus, locale)}
             </span>
+          </>
+        }
+        actions={
+          <div className="grid w-full gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="flex flex-wrap items-start gap-3">
+              <TrackedLink
+                href={appRoutes.developers()}
+                ctaEvent={{
+                  source: 'methodology_hero',
+                  ctaId: 'api_open',
+                  destination: 'developers',
+                  entityType: 'api',
+                  sourceRole: 'utility',
+                  destinationRole: 'utility',
+                  transitionKind: 'within_public',
+                }}
+                className="ui-inline-action"
+              >
+                {t('methodology.cta.api')}
+              </TrackedLink>
+              <TrackedLink
+                href={appRoutes.status()}
+                navigationEvent={{
+                  source: 'methodology_hero',
+                  destination: 'status',
+                  sourceRole: 'utility',
+                  destinationRole: 'utility',
+                  transitionKind: 'within_public',
+                }}
+                className="ui-inline-action"
+              >
+                {t('methodology.cta.status')}
+              </TrackedLink>
+            </div>
+            <PublicSearchForm eventSource="methodology" />
           </div>
-        </div>
+        }
+      />
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="flex flex-wrap gap-3">
-            <TrackedLink
-              href={appRoutes.developers()}
-              ctaEvent={{
-                source: 'methodology_hero',
-                ctaId: 'api_open',
-                destination: 'developers',
-                entityType: 'api',
-                sourceRole: 'utility',
-                destinationRole: 'utility',
-                transitionKind: 'within_public',
-              }}
-              className="ui-inline-action"
-            >
-              {t('methodology.cta.api')}
-            </TrackedLink>
-            <TrackedLink
-              href={appRoutes.status()}
-              navigationEvent={{
-                source: 'methodology_hero',
-                destination: 'status',
-                sourceRole: 'utility',
-                destinationRole: 'utility',
-                transitionKind: 'within_public',
-              }}
-              className="ui-inline-action"
-            >
-              {t('methodology.cta.status')}
-            </TrackedLink>
-          </div>
+      <MethodologySectionNav locale={locale} />
 
-          <PublicSearchForm eventSource="methodology" />
-        </div>
-      </header>
-
-      <section className="grid gap-4 md:grid-cols-4">
+      <section
+        id={METHODOLOGY_ANCHORS.kinds}
+        aria-label={copy.nav.kinds}
+        className="grid scroll-mt-28 gap-4 md:grid-cols-4"
+      >
         <article className="ui-section-card">
           <p className="stat-label">{t('methodology.source.label')}</p>
           <p className="text-sm font-semibold leading-snug text-[var(--foreground)]">
@@ -145,13 +159,20 @@ function MethodologyPage() {
         </article>
       </section>
 
-      <section className="ui-section-card">
+      <section
+        id={METHODOLOGY_ANCHORS.source}
+        className="ui-section-card scroll-mt-28"
+        aria-labelledby="methodology-origin-title"
+      >
         <div className="max-w-5xl space-y-3 text-sm leading-7 text-[var(--muted)] md:text-base">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
               {t('methodology.origin.eyebrow')}
             </p>
-            <h2 className="text-xl font-black leading-tight text-[var(--foreground)]">
+            <h2
+              id="methodology-origin-title"
+              className="text-xl font-black leading-tight text-[var(--foreground)]"
+            >
               {t('methodology.origin.title')}
             </h2>
           </div>
@@ -192,12 +213,21 @@ function MethodologyPage() {
 
       <MetricRegistrySection locale={locale} />
 
-      <section className="ui-section-card">
+      <section
+        id={METHODOLOGY_ANCHORS.faq}
+        className="ui-section-card scroll-mt-28"
+        aria-labelledby="methodology-faq-title"
+      >
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">
             {t('methodology.faq.eyebrow')}
           </p>
-          <h2 className="text-xl font-black text-[var(--foreground)]">{t('methodology.faq.title')}</h2>
+          <h2
+            id="methodology-faq-title"
+            className="text-xl font-black text-[var(--foreground)]"
+          >
+            {t('methodology.faq.title')}
+          </h2>
         </div>
 
         <div className="mt-2 grid gap-3 md:grid-cols-2">
@@ -212,6 +242,8 @@ function MethodologyPage() {
           ))}
         </div>
       </section>
+
+      <RelatedContent links={getMethodologyRelatedLinks(locale)} />
     </PageShell>
   );
 }

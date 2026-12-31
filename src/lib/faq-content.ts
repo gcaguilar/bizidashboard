@@ -4,6 +4,7 @@ import { getBrandName, getCityName, getSystemName } from '@/lib/site'
 const brand = getBrandName()
 const city = getCityName()
 const system = getSystemName()
+const citationYear = new Date().getFullYear()
 
 export type FaqItem = {
   question: string
@@ -34,14 +35,14 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: `¿Cuántas estaciones tiene ${system} ${city}?`,
     answer:
-      'A 20 de octubre de 2026, la red tenía 276 estaciones operativas. El número puede variar con el mantenimiento o las ampliaciones; consulta el directorio actualizado para ver el dato de hoy.',
+      'El número de estaciones operativas cambia con el mantenimiento o las ampliaciones. Consulta el directorio actualizado para ver cuántas estaciones tiene la red hoy.',
     href: appRoutes.cuantasEstaciones(),
     linkLabel: 'Ver el dato actualizado',
   },
   {
     question: `¿Cuántas bicis hay disponibles ahora en ${system} ${city}?`,
     answer:
-      'A las 14:19 del 20 de octubre de 2026 había 1.154 bicis y 4.221 anclajes libres. Es un dato vivo: cambia cada pocos minutos. Consulta la portada o el directorio de estaciones para el valor actual.',
+      'La disponibilidad cambia cada pocos minutos. Consulta la portada o el mapa para ver cuántas bicis y anclajes libres hay ahora en la red.',
     href: appRoutes.dondeHayBici(),
     linkLabel: 'Consultar disponibilidad',
   },
@@ -116,7 +117,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: `¿Cómo puedo citar ${brand} o reportar un error?`,
     answer:
-      `Cita «${brand} (2026), observatorio independiente de ${system} ${city}, consultado el [fecha]» e incluye la URL. Para correcciones, indica la URL, la estación y la hora.`,
+      `Cita «${brand} (${citationYear}), observatorio independiente de ${system} ${city}, consultado el [fecha]» e incluye la URL. Para correcciones, indica la URL, la estación y la hora.`,
     href: appRoutes.contacto(),
     linkLabel: 'Contacto y correcciones',
   },

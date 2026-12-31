@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { buildSeoHead } from '@/lib/seo-head'
 import { PageShell } from '@/components/layout/page-shell'
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs'
 import { TrackedLink } from '@/app/_components/TrackedLink'
 import { appRoutes } from '@/lib/routes'
 import { createRootBreadcrumbs } from '@/lib/breadcrumbs'
 import { getInstanceConfig } from '@/lib/instance-config'
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior'
 
 export const Route = createFileRoute('/privacidad')({
   head: () =>
@@ -35,21 +35,40 @@ function PrivacidadPage() {
     label: 'Privacidad',
     href: appRoutes.privacidad(),
   })
+  const relatedLinks = [
+    {
+      href: appRoutes.avisoLegal(),
+      label: 'Aviso legal',
+      description: 'Titularidad, independencia y condiciones de uso.',
+    },
+    {
+      href: appRoutes.contacto(),
+      label: 'Contacto',
+      description: 'Correcciones, prensa y colaboración.',
+    },
+    {
+      href: appRoutes.faq(),
+      label: 'Preguntas frecuentes',
+      description: 'Respuestas sobre la red, los datos y el proyecto.',
+    },
+    {
+      href: appRoutes.methodology(),
+      label: 'Metodología',
+      description: 'Cómo se calculan las métricas y los límites.',
+    },
+  ]
 
   return (
     <PageShell>
-      <SiteBreadcrumbs items={breadcrumbs} />
-      <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-          Legal
-        </p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          Política de privacidad
-        </h1>
-        <p className="mt-3 text-sm text-[var(--muted)]">
-          Última actualización: 20 de noviembre de 2026.
-        </p>
-      </header>
+      <InteriorHeader
+        breadcrumbs={breadcrumbs.map((item) => ({
+          label: item.label,
+          href: item.href ?? undefined,
+        }))}
+        title="Política de privacidad"
+        meta={<span className="ui-chip">Legal</span>}
+        description="Última actualización: 20 de noviembre de 2026."
+      />
 
       <section className="ui-section-card space-y-3 text-sm text-[var(--muted)]">
         <h2 className="text-xl font-black text-[var(--foreground)]">Quién es el responsable</h2>
@@ -156,6 +175,8 @@ function PrivacidadPage() {
           pie de página.
         </p>
       </section>
+
+      <RelatedContent links={relatedLinks} />
     </PageShell>
   )
 }

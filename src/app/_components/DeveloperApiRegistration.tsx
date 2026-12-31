@@ -36,7 +36,7 @@ function formatDate(value: string | null): string {
   return new Date(value).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-export function DeveloperApiRegistration() {
+export function DeveloperApiRegistration({ siteUrl = '' }: { siteUrl?: string }) {
   const session = useDeveloperSession();
   const pathname = useLocation().pathname;
   const routeKey = resolveRouteKeyFromPathname(pathname);
@@ -218,8 +218,10 @@ export function DeveloperApiRegistration() {
         </p>
         <h2 className="text-xl font-black text-[var(--foreground)]">Consigue tu clave</h2>
         <p className="mt-2 text-sm text-[var(--muted)]">
-          Inicia sesión y crea una clave personal. La envías en la cabecera <code>x-api-key</code> y tiene su propio
-          límite de peticiones, independiente del resto de usuarios.
+          Inicia sesión y crea una clave personal para las rutas que la requieren o para usar tu
+          propio cupo en las lecturas públicas. La envías en la cabecera <code>x-api-key</code>; la
+          clave completa solo se muestra una vez y se guarda como hash. Puedes tener hasta 5 claves
+          activas.
         </p>
       </div>
 
@@ -243,7 +245,12 @@ export function DeveloperApiRegistration() {
               <code className="block break-all rounded bg-[var(--muted-bg,rgba(0,0,0,0.06))] p-2 text-xs">
                 {createdKey.apiKey}
               </code>
-              <Button variant="outline" size="sm" onClick={() => handleCopy(createdKey.apiKey)}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={() => handleCopy(createdKey.apiKey)}
+              >
                 {copied ? 'Copiado' : 'Copiar clave'}
               </Button>
               <div className="space-y-1 text-xs text-[var(--muted)]">
@@ -251,9 +258,13 @@ export function DeveloperApiRegistration() {
                   Límite: {createdKey.rateLimit.limit} peticiones cada{' '}
                   {Math.round(createdKey.rateLimit.windowMs / 1000)} s.
                 </p>
-                <p className="font-semibold text-[var(--foreground)]">Ejemplo:</p>
-                <code className="block break-all">
-                  curl -H &quot;x-api-key: {createdKey.apiKey.slice(0, 16)}…&quot; …
+                <p className="font-semibold text-[var(--foreground)]">
+                  Ejemplo con una ruta que requiere clave:
+                </p>
+                <code className="block break-all rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-2 text-[var(--foreground)]">
+                  curl -H &quot;x-api-key: {createdKey.apiKey.slice(0, 16)}…&quot; &quot;
+                  {siteUrl}
+                  {appRoutes.api.rebalancingReport({ format: 'csv', days: 15 })}&quot;
                 </code>
               </div>
             </Card>
@@ -274,13 +285,15 @@ export function DeveloperApiRegistration() {
                 maxLength={100}
               />
             </div>
-            <Button type="submit" disabled={submitting || atLimit}>
+            <Button type="submit" className="min-h-11" disabled={submitting || atLimit}>
               {submitting ? 'Creando…' : 'Crear clave'}
             </Button>
             <span className="text-xs text-[var(--muted)]">Sesión: {session.email}</span>
           </form>
           <form method="post" action={appRoutes.api.authLogout()} className="mt-2">
-            <button type="submit" className="ui-inline-action text-xs">Cerrar sesión</button>
+            <button type="submit" className="ui-inline-action min-h-11 text-xs">
+              Cerrar sesión
+            </button>
           </form>
 
           {atLimit ? (
@@ -304,6 +317,7 @@ export function DeveloperApiRegistration() {
                   <Button
                     variant="outline"
                     size="sm"
+                    className="min-h-11"
                     disabled={revokingId === key.id}
                     onClick={() => handleRevoke(key.id)}
                   >
@@ -316,7 +330,11 @@ export function DeveloperApiRegistration() {
         </>
       )}
 
-      {error ? <p className="text-sm text-red-500">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-[var(--danger)]">
+          {error}
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { buildSeoHead } from '@/lib/seo-head'
 import { PageShell } from '@/components/layout/page-shell'
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs'
 import { TrackedLink } from '@/app/_components/TrackedLink'
 import { appRoutes, toAbsoluteRouteUrl } from '@/lib/routes'
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs'
@@ -9,6 +8,7 @@ import { FAQ_ITEMS, FAQ_QUICK_LINKS } from '@/lib/faq-content'
 import { getBrandName, getCityName, getSystemName } from '@/lib/site'
 import { toJsonLdScript } from '@/lib/structured-data'
 import { resolveRouteKeyFromPathname } from '@/lib/analytics/events'
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior'
 
 export const Route = createFileRoute('/preguntas-frecuentes')({
   head: () =>
@@ -26,6 +26,28 @@ function PreguntasFrecuentesPage() {
     label: 'Preguntas frecuentes',
     href: appRoutes.faq(),
   })
+  const relatedLinks = [
+    {
+      href: appRoutes.about(),
+      label: 'Sobre el proyecto',
+      description: `Quién mantiene ${getBrandName()} y de dónde salen los datos.`,
+    },
+    {
+      href: appRoutes.methodology(),
+      label: 'Metodología',
+      description: 'Cómo se calculan las métricas, la cobertura y los límites.',
+    },
+    {
+      href: appRoutes.status(),
+      label: 'Estado de los datos',
+      description: 'Frescura, incidencias y versión de los datos.',
+    },
+    {
+      href: appRoutes.contacto(),
+      label: 'Contacto',
+      description: 'Correcciones, prensa y colaboración.',
+    },
+  ]
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -55,19 +77,20 @@ function PreguntasFrecuentesPage() {
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }}
       />
-      <SiteBreadcrumbs items={breadcrumbs} />
-      <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-          Ayuda rápida
-        </p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          Preguntas frecuentes sobre {getSystemName()} {getCityName()}
-        </h1>
-        <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          Respuestas cortas y comprobables sobre la red, la disponibilidad, los datos y el proyecto.
-          Cuando una cifra cambia cada pocos minutos, enlazamos a la página viva en lugar de fijarla.
-        </p>
-      </header>
+      <InteriorHeader
+        breadcrumbs={breadcrumbs.map((item) => ({
+          label: item.label,
+          href: item.href ?? undefined,
+        }))}
+        title={`Preguntas frecuentes sobre ${getSystemName()} ${getCityName()}`}
+        meta={<span className="ui-chip">Ayuda rápida</span>}
+        description={
+          <>
+            Respuestas cortas y comprobables sobre la red, la disponibilidad, los datos y el proyecto.
+            Cuando una cifra cambia cada pocos minutos, enlazamos a la página viva en lugar de fijarla.
+          </>
+        }
+      />
 
       <section className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">Empieza por aquí</h2>
@@ -128,6 +151,8 @@ function PreguntasFrecuentesPage() {
           Enviar una pregunta
         </TrackedLink>
       </section>
+
+      <RelatedContent links={relatedLinks} />
     </PageShell>
   )
 }
