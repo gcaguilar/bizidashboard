@@ -44,10 +44,10 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--border)] bg-[var(--background)]/80 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-3 py-3 md:gap-3 md:px-4">
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-1.5 px-2 py-2 sm:gap-2 sm:px-3 sm:py-3 md:gap-3 md:px-4">
         <TrackedLink
           href={appRoutes.home()}
-          className="shrink-0 whitespace-nowrap text-lg font-bold text-[var(--foreground)]"
+          className="min-w-0 truncate text-lg font-bold text-[var(--foreground)] max-[360px]:text-base md:shrink-0"
         >
           {instance.brandName}
         </TrackedLink>
@@ -99,12 +99,12 @@ export default function Header() {
           </div>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="min-h-0 px-2 py-1 text-base font-bold text-[var(--muted)] hover:text-[var(--foreground)] md:hidden"
+            size="icon"
+            className="!h-11 !w-11 !min-h-11 !min-w-11 !p-0 !text-base font-bold text-[var(--muted)] hover:text-[var(--foreground)] md:hidden"
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav-panel"
             aria-label={mobileOpen ? t('nav.closeMenu') : t('nav.openMenu')}
@@ -127,7 +127,7 @@ export default function Header() {
         >
           <nav
             aria-label={t('nav.mainAriaLabel')}
-            className="mx-auto grid max-w-[1280px] grid-cols-2 gap-1 px-3 py-3 text-sm"
+            className="mx-auto grid max-w-[1280px] grid-cols-2 gap-1 px-2 py-3 text-sm sm:px-3"
           >
             {visibleNav.map((link) => (
               <TrackedLink

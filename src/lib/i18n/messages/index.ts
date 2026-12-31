@@ -7,6 +7,7 @@ import { navMessages } from './nav';
 import { networkMessages } from './network';
 import { productMessages } from './product';
 import { stationMessages } from './station';
+import { themeMessages } from './theme';
 
 /**
  * Central dictionary. Add a new area by creating `messages/<area>.ts` and
@@ -20,6 +21,7 @@ const spanish = {
   ...networkMessages.es,
   ...productMessages.es,
   ...stationMessages.es,
+  ...themeMessages.es,
 };
 
 export type MessageKey = keyof typeof spanish;
@@ -32,6 +34,7 @@ const english: Partial<Record<MessageKey, string>> = {
   ...networkMessages.en,
   ...productMessages.en,
   ...stationMessages.en,
+  ...themeMessages.en,
 };
 
 const CATALOGS: Record<Locale, Partial<Record<MessageKey, string>>> = {

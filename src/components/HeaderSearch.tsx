@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Command,
   CommandEmpty,
@@ -52,6 +52,37 @@ export function HeaderSearch() {
     locale,
     results: [],
   });
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const restoreFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const focusInput = () => {
+      const input = inputRef.current;
+      if (!input || document.activeElement === input) return;
+      input.focus({ preventScroll: true });
+    };
+
+    focusInput();
+    const frame =
+      typeof window.requestAnimationFrame === 'function'
+        ? window.requestAnimationFrame(focusInput)
+        : null;
+    return () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open || !restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    const trigger =
+      triggerRef.current ??
+      document.querySelector<HTMLButtonElement>('[data-header-search-trigger]');
+    trigger?.focus({ preventScroll: true });
+  }, [open]);
 
   const trimmed = query.trim();
   const active = trimmed.length >= MIN_QUERY_LENGTH;
@@ -108,14 +139,37 @@ export function HeaderSearch() {
     trackEvent(buildSearchResultsViewEvent({ ...base, resultsCount: results.length }));
   }, [active, loading, results.length, routeKey, surface, trimmed]);
 
-  const trackSearchClear = () => {
+  const trackSearchClear = useCallback(() => {
     trackEvent(buildSearchClearEvent({
       surface,
       routeKey,
       source: 'header_search',
       searchType: 'global',
     }));
-  };
+  }, [surface, routeKey]);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setQuery('');
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      restoreFocusRef.current = true;
+      if (query.length > 0) {
+        trackSearchClear();
+      }
+      close();
+    }
+
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
+  }, [open, query, close, trackSearchClear]);
 
   const resultsByHref = useMemo(
     () => new Map(results.map((result) => [result.id, result])),
@@ -131,11 +185,6 @@ export function HeaderSearch() {
     }
     return [...byGroup.entries()];
   }, [results]);
-
-  const close = () => {
-    setOpen(false);
-    setQuery('');
-  };
 
   const handleSelect = (value: string) => {
     if (value === ALL_RESULTS_VALUE) {
@@ -178,13 +227,27 @@ export function HeaderSearch() {
         if (!next && query.length > 0) {
           trackSearchClear();
         }
-        setOpen(next);
-        if (!next) setQuery('');
+        if (next) {
+          setOpen(true);
+          return;
+        }
+        close();
       }}
     >
       <PopoverTrigger
+        data-header-search-trigger=""
         aria-label={t('search.open')}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-[var(--muted)] outline-none transition hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40"
+        onClick={(event) => {
+          triggerRef.current = event.currentTarget;
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          if (!event.repeat) {
+            event.currentTarget.click();
+          }
+        }}
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg p-0 text-sm text-[var(--muted)] outline-none transition hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 lg:min-h-9 lg:min-w-0 lg:justify-start lg:px-2 lg:py-1"
       >
         <span aria-hidden="true">🔍</span>
         <span className="hidden lg:inline">{t('search.trigger')}</span>
@@ -198,7 +261,12 @@ export function HeaderSearch() {
           onInputValueChange={(next) => setQuery(next)}
           itemToStringLabel={(next) => resultsByHref.get(String(next))?.title ?? String(next)}
         >
-          <CommandInput placeholder={t('search.placeholder')} autoFocus />
+          <CommandInput
+            ref={inputRef}
+            aria-label={t('search.open')}
+            placeholder={t('search.placeholder')}
+            autoFocus
+          />
           <CommandList className="mt-2 max-h-80">
             {!active ? (
               <p className="px-3 py-3 text-sm text-[var(--muted)]">

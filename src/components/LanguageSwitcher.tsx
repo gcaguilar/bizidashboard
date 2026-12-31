@@ -47,7 +47,8 @@ export function LanguageSwitcher() {
       aria-label={LABELS[target].title}
       className="rounded-md px-2 py-1 text-xs font-semibold text-[var(--muted)] transition hover:text-[var(--foreground)]"
     >
-      {LABELS[target].text}
+      <span className="max-[360px]:hidden">{LABELS[target].text}</span>
+      <span className="hidden max-[360px]:inline">{target.toUpperCase()}</span>
     </a>
   );
 }
