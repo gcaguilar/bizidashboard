@@ -118,6 +118,9 @@ BiziDashboard is a portable single-instance analytics site. The instance is conf
 - Links/legal: `INSTANCE_OWNER_NAME`, `INSTANCE_OWNER_URL`, `CONTACT_URL`, `REPOSITORY_URL`, `INSTAGRAM_URL`, `FEEDBACK_URL`, `MCP_SERVER_URL`, `OG_IMAGE_PATH`.
 - Analytics: `POSTHOG_KEY`, `POSTHOG_HOST`, `POSTHOG_UI_HOST`, `POSTHOG_ASSET_ORIGIN` (optional; EU asset host is used only with the default EU host). See `docs/POSTHOG.md`.
 - Social: `SOCIAL_ENABLED`, `SOCIAL_CITY` (optional, defaults to `CITY`), `SOCIAL_TIMEZONE` (optional, defaults to `TIMEZONE`), `SOCIAL_HASHTAGS`, `SOCIAL_STATE_DB`, `SOCIAL_DRY_RUN`, `SOCIAL_CATCHUP_MINUTES`, `SOCIAL_CATCHUP_SWEEP_MINUTES`, `BUFFER_API_KEY`, `BUFFER_CHANNEL_ID`, `TMPFILES_EXPIRE_SECONDS`.
+  `BUFFER_TIMEOUT_MS` defaults to 60000 (range 1000–600000). If a publish
+  result is uncertain, the slot stays in `publishing`. Check Buffer's queue
+  and published posts before manually retrying a `stale_publishing` slot.
 - External services already configured by environment: Sentry (`SENTRY_*`/`VITE_SENTRY_*`), Nominatim (`NOMINATIM_*`), Auth0 developer login, mobile API and Resend email.
 
 The ingestion client supports GBFS 2.x and 3.0 feeds (including `data.feeds`, localized station names, ISO timestamps, `num_vehicles_available` and optional dock counts). No schema migrations are needed beyond the existing per-city Prisma migration flow: the Docker entrypoint creates the `CITY` schema and runs `prisma migrate deploy`.

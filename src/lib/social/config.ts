@@ -23,6 +23,7 @@ export const DEFAULT_SOCIAL_STATE_DB = '/app/data/social.sqlite';
 export const DEFAULT_SOCIAL_CATCHUP_MINUTES = 120;
 export const DEFAULT_SOCIAL_CATCHUP_SWEEP_MINUTES = 15;
 export const DEFAULT_TMPFILES_EXPIRE_SECONDS = 7200;
+export const DEFAULT_BUFFER_TIMEOUT_MS = 60_000;
 
 export type SocialConfig = {
   enabled: boolean;
@@ -37,6 +38,7 @@ export type SocialConfig = {
   imageHost: string;
   bufferApiKey: string | null;
   bufferChannelId: string | null;
+  bufferTimeoutMs: number;
   tmpfilesExpireSeconds: number;
   catchupMinutes: number;
   catchupSweepMinutes: number;
@@ -66,6 +68,12 @@ export function parseSocialConfig(env: SocialEnv = process.env): SocialConfig {
     imageHost: readString(env, 'SOCIAL_IMAGE_HOST') ?? 'tmpfiles',
     bufferApiKey: readOptionalString(env, 'BUFFER_API_KEY'),
     bufferChannelId: readOptionalString(env, 'BUFFER_CHANNEL_ID'),
+    bufferTimeoutMs: readInteger(
+      env,
+      'BUFFER_TIMEOUT_MS',
+      DEFAULT_BUFFER_TIMEOUT_MS,
+      { min: 1_000, max: 600_000 }
+    ),
     tmpfilesExpireSeconds: readInteger(
       env,
       'TMPFILES_EXPIRE_SECONDS',

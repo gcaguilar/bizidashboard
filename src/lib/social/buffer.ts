@@ -10,11 +10,15 @@
  * reconciliacion es responsabilidad de la capa que conoce el estado local.
  */
 
-import type { SocialConfig } from '@/lib/social/config';
+import {
+  DEFAULT_BUFFER_TIMEOUT_MS,
+  type SocialConfig,
+} from '@/lib/social/config';
 import type { SocialAsset } from '@/lib/social/types';
 
+export { DEFAULT_BUFFER_TIMEOUT_MS };
+
 export const BUFFER_GRAPHQL_ENDPOINT = 'https://api.buffer.com';
-export const DEFAULT_BUFFER_TIMEOUT_MS = 20_000;
 export const BUFFER_CAROUSEL_MIN_ASSETS = 2;
 export const BUFFER_CAROUSEL_MAX_ASSETS = 20;
 
@@ -129,6 +133,31 @@ export class BufferApiError extends Error {
     this.code = options.code;
     this.status = options.status ?? null;
     this.graphqlErrors = options.graphqlErrors ?? null;
+  }
+}
+
+/**
+ * Un timeout, una desconexion o una respuesta ilegible dejan la duda de si
+ * Buffer llego a aceptar el post. Esos fallos no deben marcar el registro como
+ * `error` terminal ni provocar un reenvio: la fila queda en `publishing` para
+ * revision manual (`stale_publishing` al caducar).
+ */
+export function isAmbiguousBufferPublishError(error: unknown): boolean {
+  if (!(error instanceof BufferApiError)) {
+    return false;
+  }
+
+  switch (error.code) {
+    case 'timeout':
+    case 'network_error':
+    case 'malformed_response':
+      return true;
+    case 'http_error':
+      return (
+        error.status === null || error.status === 408 || error.status >= 500
+      );
+    default:
+      return false;
   }
 }
 
@@ -523,12 +552,16 @@ export class BufferGraphQLClient implements BufferClient {
 
 /** Fabrica el cliente con la configuracion de entorno del agente social. */
 export function createBufferClient(
-  config: Pick<SocialConfig, 'bufferApiKey' | 'bufferChannelId'>,
+  config: Pick<
+    SocialConfig,
+    'bufferApiKey' | 'bufferChannelId' | 'bufferTimeoutMs'
+  >,
   options: Omit<BufferGraphQLClientOptions, 'apiKey' | 'channelId'> = {}
 ): BufferClient {
   return new BufferGraphQLClient({
     ...options,
     apiKey: config.bufferApiKey,
     channelId: config.bufferChannelId,
+    timeoutMs: options.timeoutMs ?? config.bufferTimeoutMs,
   });
 }

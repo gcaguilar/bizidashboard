@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BufferApiError,
   BufferGraphQLClient,
+  DEFAULT_BUFFER_TIMEOUT_MS,
+  createBufferClient,
+  isAmbiguousBufferPublishError,
   type BufferClient,
   type FetchLike,
 } from '@/lib/social/buffer';
@@ -44,6 +47,7 @@ function fakeFetch(): ReturnType<typeof vi.fn<FetchLike>> {
 function client(fetch: FetchLike, overrides: {
   apiKey?: string | null;
   channelId?: string | null;
+  timeoutMs?: number;
 } = {}): BufferClient {
   return new BufferGraphQLClient({
     apiKey: overrides.apiKey === undefined ? API_KEY : overrides.apiKey,
@@ -51,7 +55,25 @@ function client(fetch: FetchLike, overrides: {
       overrides.channelId === undefined ? CHANNEL_ID : overrides.channelId,
     endpoint: ENDPOINT,
     fetch,
-    timeoutMs: 5_000,
+    timeoutMs: overrides.timeoutMs ?? 5_000,
+  });
+}
+
+function hangingFetch(): ReturnType<typeof vi.fn<FetchLike>> {
+  return vi.fn<FetchLike>((_, init) => {
+    const signal = init?.signal;
+    return new Promise<Response>((_, reject) => {
+      if (!signal) {
+        return;
+      }
+      if (signal.aborted) {
+        reject(signal.reason);
+        return;
+      }
+      signal.addEventListener('abort', () => reject(signal.reason), {
+        once: true,
+      });
+    });
   });
 }
 
@@ -359,6 +381,72 @@ describe('BufferGraphQLClient createPost', () => {
     );
 
     await expectBufferError(client(fetch).createPost(storyInput), 'timeout');
+  });
+
+  it('aborts a hanging request when its configured timeout expires', async () => {
+    const fetch = hangingFetch();
+
+    const error = await expectBufferError(
+      client(fetch, { timeoutMs: 20 }).createPost(storyInput),
+      'timeout'
+    );
+
+    expect(error.message).toContain('timed out');
+    expect(fetch.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  it('defaults to 60 seconds and uses the configured Buffer timeout', async () => {
+    expect(DEFAULT_BUFFER_TIMEOUT_MS).toBe(60_000);
+
+    const fetch = hangingFetch();
+    const configured = createBufferClient(
+      {
+        bufferApiKey: API_KEY,
+        bufferChannelId: CHANNEL_ID,
+        bufferTimeoutMs: 20,
+      },
+      {
+        endpoint: ENDPOINT,
+        fetch,
+      }
+    );
+
+    await expectBufferError(configured.createPost(storyInput), 'timeout');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Buffer publish error classification', () => {
+  it('treats transport, timeout and malformed responses as ambiguous', () => {
+    for (const error of [
+      new BufferApiError('timed out', { code: 'timeout' }),
+      new BufferApiError('connection reset', { code: 'network_error' }),
+      new BufferApiError('invalid JSON', { code: 'malformed_response' }),
+      new BufferApiError('upstream error', {
+        code: 'http_error',
+        status: 502,
+      }),
+      new BufferApiError('request timeout', {
+        code: 'http_error',
+        status: 408,
+      }),
+    ]) {
+      expect(isAmbiguousBufferPublishError(error)).toBe(true);
+    }
+  });
+
+  it('treats application rejections and 4xx responses as definitive', () => {
+    for (const error of [
+      new BufferApiError('channel rejected', { code: 'mutation_error' }),
+      new BufferApiError('invalid input', { code: 'invalid_input' }),
+      new BufferApiError('bad request', { code: 'http_error', status: 400 }),
+      new BufferApiError('unauthorized', { code: 'http_error', status: 401 }),
+      new BufferApiError('graphql', { code: 'graphql_error' }),
+      new Error('generic failure'),
+    ]) {
+      expect(isAmbiguousBufferPublishError(error)).toBe(false);
+    }
   });
 });
 

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { captureExceptionWithContext } from '@/lib/sentry-reporting';
-import type {
-  BufferClient,
-  BufferPostInput,
+import { logger } from '@/lib/logger';
+import {
+  BufferApiError,
+  type BufferClient,
+  type BufferPostInput,
 } from '@/lib/social/buffer';
 import type { SocialConfig } from '@/lib/social/config';
 import type { MediaHost } from '@/lib/social/media';
@@ -52,6 +54,7 @@ function makeConfig(overrides: Partial<SocialConfig> = {}): SocialConfig {
     imageHost: 'tmpfiles',
     bufferApiKey: 'test-key',
     bufferChannelId: 'channel-1',
+    bufferTimeoutMs: 60_000,
     tmpfilesExpireSeconds: 7200,
     catchupMinutes: 120,
     catchupSweepMinutes: 15,
@@ -201,7 +204,7 @@ function createMedia(
 
 function createBuffer(
   events: string[],
-  options: { fail?: boolean } = {}
+  options: { fail?: boolean; error?: unknown } = {}
 ): { buffer: BufferClient; posts: BufferPostInput[] } {
   const posts: BufferPostInput[] = [];
 
@@ -209,6 +212,10 @@ function createBuffer(
     createPost: async (input) => {
       events.push('buffer:createPost');
       posts.push(input);
+
+      if (options.error !== undefined) {
+        throw options.error;
+      }
 
       if (options.fail) {
         throw new Error('Buffer rejected the post');
@@ -596,6 +603,218 @@ describe('runSocialSlot', () => {
       error: 'Buffer rejected the post',
       bufferPostId: null,
     });
+  });
+
+  it.each([
+    [
+      'timeout',
+      new BufferApiError('Buffer request timed out', { code: 'timeout' }),
+    ],
+    [
+      'network disconnection',
+      new BufferApiError('Buffer request failed', {
+        code: 'network_error',
+        cause: new TypeError('fetch failed'),
+      }),
+    ],
+  ])(
+    'keeps a %s publish in publishing so stale_publishing blocks a resend',
+    async (_label, error) => {
+      let now = NOW;
+      const store = new MemoryStateStore({ now: () => now });
+      const events: string[] = [];
+      const { media } = createMedia(events);
+      const { buffer, posts } = createBuffer(events, { error });
+      captureExceptionMock.mockClear();
+
+      await expect(
+        runSocialSlot({
+          slot: 'morning',
+          dateKey: STORY_DATE_KEY,
+          now,
+          config: makeConfig(),
+          state: store,
+          media,
+          buffer,
+          build: async () => makeStory(),
+          render: createRender(events).render,
+        })
+      ).rejects.toThrow(error.message);
+
+      expect(posts).toHaveLength(1);
+      expect(events).not.toContain('error');
+      expect(events).not.toContain('sent');
+      expect(await store.getBySlot(STORY_DATE_KEY, 'morning')).toMatchObject({
+        status: 'publishing',
+        error: null,
+        bufferPostId: null,
+      });
+
+      now = new Date('2026-10-27T07:45:01.000Z');
+      await runSocialSlot({
+        slot: 'morning',
+        dateKey: STORY_DATE_KEY,
+        now,
+        config: makeConfig(),
+        state: store,
+        media,
+        buffer,
+        build: async () => makeStory(),
+        render: createRender(events).render,
+      });
+
+      expect(posts).toHaveLength(1);
+      expect(events.filter((event) => event === 'buffer:createPost')).toHaveLength(
+        1
+      );
+      expect(await store.getBySlot(STORY_DATE_KEY, 'morning')).toMatchObject({
+        status: 'publishing',
+        error: null,
+        bufferPostId: null,
+      });
+      expect(captureExceptionMock).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it('marks a definitive Buffer rejection as terminal error and never resends it', async () => {
+    let now = NOW;
+    const store = new MemoryStateStore({ now: () => now });
+    const events: string[] = [];
+    const { media } = createMedia(events);
+    const { buffer, posts } = createBuffer(events, {
+      error: new BufferApiError('The channel is not connected', {
+        code: 'mutation_error',
+      }),
+    });
+
+    await expect(
+      runSocialSlot({
+        slot: 'morning',
+        dateKey: STORY_DATE_KEY,
+        now,
+        config: makeConfig(),
+        state: store,
+        media,
+        buffer,
+        build: async () => makeStory(),
+        render: createRender(events).render,
+      })
+    ).rejects.toThrow('The channel is not connected');
+
+    expect(posts).toHaveLength(1);
+    expect(await store.getBySlot(STORY_DATE_KEY, 'morning')).toMatchObject({
+      status: 'error',
+      error: 'The channel is not connected',
+      bufferPostId: null,
+    });
+
+    now = new Date('2026-10-27T07:45:01.000Z');
+    const build = vi.fn(async () => makeStory());
+    const render = vi.fn(() => [JPEG]);
+    await runSocialSlot({
+      slot: 'morning',
+      dateKey: STORY_DATE_KEY,
+      now,
+      config: makeConfig(),
+      state: store,
+      media,
+      buffer,
+      build,
+      render,
+    });
+
+    expect(build).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+    expect(posts).toHaveLength(1);
+    expect(await store.getBySlot(STORY_DATE_KEY, 'morning')).toMatchObject({
+      status: 'error',
+      error: 'The channel is not connected',
+    });
+  });
+
+  it('logs publish duration, format and image count without post content or URLs', async () => {
+    const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => {});
+    try {
+      const events: string[] = [];
+      const store = new MemoryStateStore({ now: () => NOW });
+      const { media } = createMedia(events);
+      const { buffer } = createBuffer(events);
+      const story = makeStory({
+        caption: 'Caption privada que no debe registrarse',
+        altText: 'Alt text privado que no debe registrarse',
+      });
+
+      await runSocialSlot({
+        slot: 'morning',
+        dateKey: STORY_DATE_KEY,
+        now: NOW,
+        config: makeConfig(),
+        state: store,
+        media,
+        buffer,
+        build: async () => story,
+        render: createRender(events).render,
+      });
+
+      const publishLog = infoSpy.mock.calls.find(
+        ([event]) => event === 'social.buffer_publish'
+      );
+      expect(publishLog?.[1]).toMatchObject({
+        slot: 'morning',
+        dateKey: STORY_DATE_KEY,
+        format: 'story',
+        imageCount: 1,
+        outcome: 'sent',
+        durationMs: expect.any(Number),
+      });
+      const serialized = JSON.stringify(publishLog);
+      expect(serialized).not.toContain(story.caption);
+      expect(serialized).not.toContain(story.altText);
+      expect(serialized).not.toContain('tmpfiles.org');
+      expect(serialized).not.toContain('test-key');
+      expect(serialized).not.toContain('channel-1');
+
+      const carousel = makeCarousel();
+      const carouselStore = new MemoryStateStore({ now: () => NOW });
+      const carouselEvents: string[] = [];
+      const carouselMedia = createMedia(carouselEvents).media;
+      const carouselBuffer = createBuffer(carouselEvents).buffer;
+      infoSpy.mockClear();
+
+      await runSocialSlot({
+        slot: 'weekly',
+        dateKey: WEEK_DATE_KEY,
+        now: NOW,
+        config: makeConfig(),
+        state: carouselStore,
+        media: carouselMedia,
+        buffer: carouselBuffer,
+        build: async () => carousel,
+        render: createRender(carouselEvents, [
+          JPEG,
+          JPEG,
+          JPEG,
+          JPEG,
+          JPEG,
+        ]).render,
+      });
+
+      const carouselLog = infoSpy.mock.calls.find(
+        ([event]) => event === 'social.buffer_publish'
+      );
+      expect(carouselLog?.[1]).toMatchObject({
+        slot: 'weekly',
+        dateKey: WEEK_DATE_KEY,
+        format: 'carousel',
+        imageCount: 5,
+        outcome: 'sent',
+        durationMs: expect.any(Number),
+      });
+      expect(JSON.stringify(carouselLog)).not.toContain(carousel.caption);
+      expect(JSON.stringify(carouselLog)).not.toContain(carousel.altText);
+    } finally {
+      infoSpy.mockRestore();
+    }
   });
 
   it('publishes a carousel with five assets and shares it to the feed', async () => {

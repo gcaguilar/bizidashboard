@@ -32,6 +32,7 @@ describe('parseSocialConfig', () => {
       imageHost: 'tmpfiles',
       bufferApiKey: null,
       bufferChannelId: null,
+      bufferTimeoutMs: 60_000,
       tmpfilesExpireSeconds: 7200,
       catchupMinutes: 120,
       catchupSweepMinutes: 15,
@@ -50,6 +51,7 @@ describe('parseSocialConfig', () => {
         SOCIAL_IMAGE_HOST: 'cloudinary',
         BUFFER_API_KEY: 'key',
         BUFFER_CHANNEL_ID: 'channel',
+        BUFFER_TIMEOUT_MS: '120000',
         TMPFILES_EXPIRE_SECONDS: '900',
         SOCIAL_CATCHUP_MINUTES: '30',
         SOCIAL_CATCHUP_SWEEP_MINUTES: '5',
@@ -66,6 +68,7 @@ describe('parseSocialConfig', () => {
       imageHost: 'cloudinary',
       bufferApiKey: 'key',
       bufferChannelId: 'channel',
+      bufferTimeoutMs: 120_000,
       tmpfilesExpireSeconds: 900,
       catchupMinutes: 30,
       catchupSweepMinutes: 5,
@@ -134,6 +137,21 @@ describe('parseSocialConfig', () => {
     expect(() =>
       parseSocialConfig({ SOCIAL_CATCHUP_MINUTES: '-1' })
     ).toThrow(/SOCIAL_CATCHUP_MINUTES/);
+    for (const raw of ['0', '999', '600001', '15.5', 'soon']) {
+      expect(() =>
+        parseSocialConfig({ BUFFER_TIMEOUT_MS: raw })
+      ).toThrow(/BUFFER_TIMEOUT_MS/);
+    }
+  });
+
+  it('reads the Buffer timeout in milliseconds with a 60 second default', () => {
+    expect(parseSocialConfig({}).bufferTimeoutMs).toBe(60_000);
+    expect(
+      parseSocialConfig({ BUFFER_TIMEOUT_MS: '1000' }).bufferTimeoutMs
+    ).toBe(1_000);
+    expect(
+      parseSocialConfig({ BUFFER_TIMEOUT_MS: '600000' }).bufferTimeoutMs
+    ).toBe(600_000);
   });
 
   it('rejects an invalid timezone', () => {

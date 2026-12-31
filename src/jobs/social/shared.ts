@@ -16,7 +16,12 @@ import type { SocialConfig } from '@/lib/social/config';
 import { logger } from '@/lib/logger';
 import { captureExceptionWithContext } from '@/lib/sentry-reporting';
 import { normalizeDistrictName, isSocialSlotDue } from '@/lib/social/data';
-import type { BufferClient } from '@/lib/social/buffer';
+import {
+  BufferApiError,
+  isAmbiguousBufferPublishError,
+  type BufferClient,
+  type BufferPostResult,
+} from '@/lib/social/buffer';
 import type { MediaHost } from '@/lib/social/media';
 import type { StateStore } from '@/lib/social/state';
 import {
@@ -302,6 +307,17 @@ export async function runSocialSlot(input: RunSocialSlotInput): Promise<void> {
   const id = claim.record.id;
   logger.info('social.slot_claimed', { slot, dateKey, reclaimed: claim.reclaimed });
 
+  // `true` desde que se llama a Buffer hasta que se persiste `sent`: si algo
+  // falla en esa ventana, el post pudo existir ya y el registro debe quedarse
+  // en `publishing` (revision manual / `stale_publishing`), nunca en `error`.
+  let leaveInPublishing = false;
+  let publishAttempt: {
+    format: 'story' | 'carousel';
+    imageCount: number;
+    startedAt: number;
+    durationMs?: number;
+  } | null = null;
+
   try {
     await input.state.markRendering(id);
 
@@ -367,19 +383,60 @@ export async function runSocialSlot(input: RunSocialSlotInput): Promise<void> {
       assets,
     });
 
-    const result = await input.buffer.createPost({
-      text: content.caption,
-      assets,
-      format: carousel ? 'carousel' : 'story',
-      shouldShareToFeed: carousel,
-      altText: content.altText,
-      channelId: input.config.bufferChannelId ?? undefined,
+    const format = carousel ? 'carousel' : 'story';
+    const startedAt = Date.now();
+    publishAttempt = {
+      format,
+      imageCount: assets.length,
+      startedAt,
+    };
+    leaveInPublishing = true;
+
+    let result: BufferPostResult;
+    try {
+      result = await input.buffer.createPost({
+        text: content.caption,
+        assets,
+        format,
+        shouldShareToFeed: carousel,
+        altText: content.altText,
+        channelId: input.config.bufferChannelId ?? undefined,
+      });
+    } catch (error) {
+      const durationMs = Math.max(0, Date.now() - startedAt);
+      publishAttempt.durationMs = durationMs;
+      const ambiguous = isAmbiguousBufferPublishError(error);
+      leaveInPublishing = ambiguous;
+
+      // Solo metadata operativa: nunca caption, alt text, URLs ni credenciales.
+      logger.info('social.buffer_publish', {
+        slot,
+        dateKey,
+        format,
+        imageCount: assets.length,
+        durationMs,
+        outcome: ambiguous ? 'unknown' : 'rejected',
+        ...(error instanceof BufferApiError ? { errorCode: error.code } : {}),
+      });
+      throw error;
+    }
+
+    const durationMs = Math.max(0, Date.now() - startedAt);
+    publishAttempt.durationMs = durationMs;
+    logger.info('social.buffer_publish', {
+      slot,
+      dateKey,
+      format,
+      imageCount: assets.length,
+      durationMs,
+      outcome: 'sent',
     });
 
     await input.state.markSent(id, {
       bufferPostId: result.id,
       metadata: content.metadata,
     });
+    leaveInPublishing = false;
     logger.info('social.slot_sent', {
       slot,
       dateKey,
@@ -390,14 +447,34 @@ export async function runSocialSlot(input: RunSocialSlotInput): Promise<void> {
   } catch (error) {
     const message = toSocialErrorMessage(error);
 
-    try {
-      await input.state.markError(id, { error: message });
-    } catch (stateError) {
-      logger.error('social.slot_error_state_failed', {
+    if (leaveInPublishing) {
+      // El post pudo llegar a Buffer: se deja la fila en `publishing` para que
+      // caduque a `stale_publishing` y exija revision manual, sin reenviarla.
+      logger.error('social.publish_outcome_unknown', {
         slot,
         dateKey,
-        error: toSocialErrorMessage(stateError),
+        recordId: id,
+        outcome: 'publishing',
+        ...(publishAttempt
+          ? {
+              format: publishAttempt.format,
+              imageCount: publishAttempt.imageCount,
+              durationMs:
+                publishAttempt.durationMs ??
+                Math.max(0, Date.now() - publishAttempt.startedAt),
+            }
+          : {}),
       });
+    } else {
+      try {
+        await input.state.markError(id, { error: message });
+      } catch (stateError) {
+        logger.error('social.slot_error_state_failed', {
+          slot,
+          dateKey,
+          error: toSocialErrorMessage(stateError),
+        });
+      }
     }
 
     captureExceptionWithContext(error, {
