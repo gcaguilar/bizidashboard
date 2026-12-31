@@ -288,6 +288,21 @@ describe('analytics tracking helpers', () => {
  * catalog definition: allowed keys, required keys, and zero PII leakage.
  */
 describe('extended analytics event catalog', () => {
+  const snakeCase = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+
+  it('uses snake_case for event and property names', () => {
+    for (const [name, event] of Object.entries(ANALYTICS_EVENT_CATALOG)) {
+      for (const key of [name, ...event.allowedProperties]) {
+        expect(key, `${name}: use snake_case. Convention: docs/analytics/maintenance.md`).toMatch(snakeCase);
+      }
+    }
+  });
+
+  it.each(['pageView', 'page__view', 'page-view', 'page_', '_page'])(
+    'rejects invalid analytics name %s',
+    key => expect(key).not.toMatch(snakeCase)
+  );
+
   const ALL_TRACKED_NAMES: AnalyticsTrackedEventName[] = [
     'public_page_view',
     'home_section_view',

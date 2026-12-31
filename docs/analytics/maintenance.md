@@ -72,6 +72,8 @@ Enforced by: Vitest · lists every event in dashboards.md
 
 ## Convenciones de nombres
 
+Enforced by: Vitest · uses snake_case for event and property names
+
 | Elemento | Regla | Ejemplo |
 |---|---|---|
 | Nombre de evento | `snake_case`, verbo en pasado o sustantivo de acción, estable en el tiempo | `workflow_step_complete`, `search_no_results` |
