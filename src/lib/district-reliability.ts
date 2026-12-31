@@ -229,11 +229,36 @@ export type DistrictMonthlyEvolutionModel = {
   reasons: string[];
 };
 
+export type DistrictHourlyPoint = {
+  hour: number;
+  sampleCount: number;
+  stationCount: number;
+  emptyShare: number | null;
+  fullShare: number | null;
+  problemShare: number | null;
+  avgBikes: number | null;
+  avgAnchors: number | null;
+  avgOccupancy: number | null;
+  isPeak: boolean;
+};
+
+export type DistrictHourlyProfileModel = {
+  points: DistrictHourlyPoint[];
+  coverage: {
+    stationCount: number;
+    totalStations: number;
+    sampleCount: number;
+    periodDays: number;
+    hoursWithData: number;
+  };
+};
+
 export type DistrictProfileModel = {
   slug: string;
   name: string;
   indicators: DistrictIndicatorSnapshot;
   indicatorRows: DistrictIndicatorComparisonRow[];
+  hourlyProfile: DistrictHourlyProfileModel;
   monthly: DistrictMonthlyEvolutionModel;
   reliability: DistrictReliabilityModel;
   periods: {
@@ -352,6 +377,110 @@ function aggregateHourlyProfiles(
     hourlyStationCount: stations.size,
     hourlySampleCount: totalSamples,
     peakHourSampleCount: peakSamples,
+  };
+}
+
+export function buildDistrictHourlyProfile(input: {
+  profiles: readonly DistrictHourlyProfileInput[];
+  stationIds: ReadonlySet<string>;
+  periodDays: number;
+}): DistrictHourlyProfileModel {
+  const buckets = new Map<
+    number,
+    {
+      sampleCount: number;
+      stations: Set<string>;
+      emptyWeighted: number;
+      fullWeighted: number;
+      problemWeighted: number;
+      bikesWeighted: number;
+      anchorsWeighted: number;
+      occupancyWeighted: number;
+      detailSamples: number;
+      occupancySamples: number;
+    }
+  >();
+  const coveredStations = new Set<string>();
+  let totalSamples = 0;
+
+  for (const row of input.profiles) {
+    if (!input.stationIds.has(row.stationId)) continue;
+    const samples = toFiniteNumber(row.sampleCount);
+    if (samples === null || samples <= 0) continue;
+    const hourValue = toFiniteNumber(row.hour);
+    if (hourValue === null) continue;
+    const hour = ((Math.trunc(hourValue) % 24) + 24) % 24;
+    const emptyShare = toFiniteNumber(row.emptyShare);
+    const fullShare = toFiniteNumber(row.fullShare);
+    if (emptyShare === null && fullShare === null) continue;
+    const empty = clamp01(Math.max(0, emptyShare ?? 0));
+    const full = clamp01(Math.max(0, fullShare ?? 0));
+    const problem = clamp01(empty + full);
+    const bucket =
+      buckets.get(hour) ??
+      {
+        sampleCount: 0,
+        stations: new Set<string>(),
+        emptyWeighted: 0,
+        fullWeighted: 0,
+        problemWeighted: 0,
+        bikesWeighted: 0,
+        anchorsWeighted: 0,
+        occupancyWeighted: 0,
+        detailSamples: 0,
+        occupancySamples: 0,
+      };
+    bucket.sampleCount += samples;
+    bucket.stations.add(row.stationId);
+    bucket.emptyWeighted += empty * samples;
+    bucket.fullWeighted += full * samples;
+    bucket.problemWeighted += problem * samples;
+    const avgBikes = toFiniteNumber(row.avgBikes);
+    const avgAnchors = toFiniteNumber(row.avgAnchors);
+    const avgOccupancy = toFiniteNumber(row.avgOccupancy);
+    if (avgBikes !== null || avgAnchors !== null) {
+      bucket.detailSamples += samples;
+      bucket.bikesWeighted += (avgBikes ?? 0) * samples;
+      bucket.anchorsWeighted += (avgAnchors ?? 0) * samples;
+    }
+    if (avgOccupancy !== null) {
+      bucket.occupancySamples += samples;
+      bucket.occupancyWeighted += clamp01(avgOccupancy) * samples;
+    }
+    buckets.set(hour, bucket);
+    coveredStations.add(row.stationId);
+    totalSamples += samples;
+  }
+
+  const points: DistrictHourlyPoint[] = Array.from(buckets.entries())
+    .sort(([left], [right]) => left - right)
+    .map(([hour, bucket]) => ({
+      hour,
+      sampleCount: bucket.sampleCount,
+      stationCount: bucket.stations.size,
+      emptyShare: bucket.sampleCount > 0 ? bucket.emptyWeighted / bucket.sampleCount : null,
+      fullShare: bucket.sampleCount > 0 ? bucket.fullWeighted / bucket.sampleCount : null,
+      problemShare: bucket.sampleCount > 0 ? bucket.problemWeighted / bucket.sampleCount : null,
+      avgBikes:
+        bucket.detailSamples > 0 ? bucket.bikesWeighted / bucket.detailSamples : null,
+      avgAnchors:
+        bucket.detailSamples > 0 ? bucket.anchorsWeighted / bucket.detailSamples : null,
+      avgOccupancy:
+        bucket.occupancySamples > 0
+          ? bucket.occupancyWeighted / bucket.occupancySamples
+          : null,
+      isPeak: isPeakHour(hour),
+    }));
+
+  return {
+    points,
+    coverage: {
+      stationCount: coveredStations.size,
+      totalStations: input.stationIds.size,
+      sampleCount: totalSamples,
+      periodDays: Math.max(0, Math.trunc(input.periodDays)),
+      hoursWithData: points.length,
+    },
   };
 }
 
@@ -1374,6 +1503,11 @@ export function buildDistrictProfile(input: BuildDistrictProfileInput): District
   const targetIndicators = snapshots.get(targetSlug);
   if (!targetIndicators) return null;
   const targetStationIds = stationIdsByDistrict.get(targetSlug) ?? new Set<string>();
+  const hourlyProfile = buildDistrictHourlyProfile({
+    profiles: input.hourlyProfiles,
+    stationIds: targetStationIds,
+    periodDays: input.hourlyDays ?? DISTRICT_COMPARISON_HOURLY_DAYS,
+  });
 
   const indicatorRows = buildIndicatorRows(
     targetIndicators,
@@ -1418,6 +1552,7 @@ export function buildDistrictProfile(input: BuildDistrictProfileInput): District
     name: targetRow.name,
     indicators: targetIndicators,
     indicatorRows,
+    hourlyProfile,
     monthly,
     reliability,
     periods: {

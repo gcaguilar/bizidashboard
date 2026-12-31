@@ -632,6 +632,7 @@ function buildExactRedirectEntries(): RedirectEntry[] {
   { source: '/ranking-estaciones-bizi', destination: '/estadisticas/estaciones' },
   { source: '/estaciones-con-mas-bicis', destination: '/estadisticas/estaciones' },
   { source: '/uso-bizi-por-estacion', destination: '/estadisticas/estaciones' },
+  { source: '/barrios', destination: appRoutes.statsBarrios() },
   { source: '/barrios-bizi-zaragoza', destination: '/estadisticas/barrios' },
   { source: '/mapa-estaciones-bizi-zaragoza', destination: appRoutes.dashboard() },
   { source: '/uso-bizi-por-hora', destination: '/estadisticas/horarios' },

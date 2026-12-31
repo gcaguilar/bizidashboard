@@ -152,10 +152,12 @@ export function DistrictMonthlyEvolutionSection({
   monthly,
   districtName,
   locale = DEFAULT_LOCALE,
+  selectedMonth = null,
 }: {
   monthly: DistrictMonthlyEvolutionModel;
   districtName: string;
   locale?: Locale;
+  selectedMonth?: string | null;
 }) {
   const t = createDistrictTranslator(locale);
   const units = getActivityIndexUnits(locale);
@@ -169,6 +171,9 @@ export function DistrictMonthlyEvolutionSection({
   const hasMonthlyWindow = monthly.windowMonths !== null;
   const blockingReasons = monthly.hasSufficientEvidence ? [] : monthly.reasons;
   const warningReasons = monthly.hasSufficientEvidence ? monthly.reasons : [];
+  const selectedPoint = selectedMonth
+    ? monthly.points.find((point) => point.monthKey === selectedMonth) ?? null
+    : null;
 
   return (
     <section className="ui-section-card" aria-labelledby="district-monthly-heading">
@@ -226,6 +231,29 @@ export function DistrictMonthlyEvolutionSection({
         </div>
       ) : null}
 
+      {selectedPoint ? (
+        <div className="ui-surface-block mt-4" data-selected-month={selectedPoint.monthKey}>
+          <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
+            {t('district.detail.monthSelector.selected', {
+              month: formatMonthLabel(selectedPoint.monthKey, locale),
+            })}
+          </p>
+          <p className="mt-2 text-sm text-[var(--foreground)]">
+            {selectedPoint.target
+              ? t('district.insights.monthly.coverageItem', {
+                  month: formatMonthLabel(selectedPoint.monthKey, locale),
+                  percent: formatDistrictCoveragePercent(
+                    selectedPoint.targetCoverage.coverageRatio,
+                    locale,
+                  ),
+                  observed: formatInteger(selectedPoint.targetCoverage.observedStations, locale),
+                  total: formatInteger(selectedPoint.targetCoverage.totalStations, locale),
+                })
+              : t('district.insights.monthly.noData')}
+          </p>
+        </div>
+      ) : null}
+
       {!monthly.hasSufficientEvidence ? (
         <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--secondary)]/60 px-4 py-3 text-sm text-[var(--muted)]">
           <p className="font-semibold text-[var(--foreground)]">
@@ -271,7 +299,14 @@ export function DistrictMonthlyEvolutionSection({
               </thead>
               <tbody>
                 {monthly.points.map((point) => (
-                  <tr key={point.monthKey} className="border-b border-[var(--border)]/60">
+                  <tr
+                    key={point.monthKey}
+                    data-selected-month={selectedMonth === point.monthKey ? 'true' : undefined}
+                    aria-current={selectedMonth === point.monthKey ? 'true' : undefined}
+                    className={`border-b border-[var(--border)]/60 ${
+                      selectedMonth === point.monthKey ? 'bg-[var(--secondary)]/70' : ''
+                    }`}
+                  >
                     <td className="py-2 pr-3 font-semibold text-[var(--foreground)]">
                       {formatMonthLabel(point.monthKey, locale)}
                       {point.isProvisional

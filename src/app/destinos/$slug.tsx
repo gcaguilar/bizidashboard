@@ -1,33 +1,26 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { PageShell } from '@/components/layout/page-shell';
-import { StationStatusBadge } from '@/components/ui/station-status';
 import { DataStateNotice } from '@/app/_components/DataStateNotice';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
 import { ShareButton } from '@/app/_components/ShareButton';
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedAnchor } from '@/app/_components/TrackedAnchor';
 import { TrackedLink } from '@/app/_components/TrackedLink';
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import {
   buildDestinationFaq,
   destinationPath,
+  destinationPlannerPath,
   destinationsPath,
   findDestinationBySlug,
   formatDestinationDistance,
   getDestinationMapUrl,
   hasAvailabilityData,
-  hasStationAvailabilityData,
   isDestinationDataStateCurrent,
   listLocalizedDestinations,
   resolveDestinationSlug,
-  type NearbyStation,
 } from '@/lib/destinations';
-import {
-  formatDecimal,
-  formatHourRange,
-  formatInteger,
-  formatPercent,
-} from '@/lib/format';
+import { formatDecimal, formatInteger, formatPercent } from '@/lib/format';
 import { isDestinationIndexable } from '@/lib/growth-indexability';
 import {
   createDestinationTranslator,
@@ -51,10 +44,10 @@ import {
 import { toJsonLdScript } from '@/lib/structured-data';
 import { getDestinationDetailData } from '@/server-functions/destinations';
 import {
-  resolveDestinationBestTimesDataState,
   resolveDestinationFreshnessState,
   resolveDestinationHistoryDataState,
 } from '@/app/destinos/_components/destination-data-state';
+import { DestinationModeExperience } from '@/app/destinos/_components/destination-mode-experience';
 
 function resolveRouteLocale(match: unknown): Locale {
   return (
@@ -255,39 +248,12 @@ function formatStationValue(
     : '—';
 }
 
-function StationQuickFacts({
-  station,
-  locale,
-}: {
-  station: NearbyStation;
-  locale: Locale;
-}) {
-  const t = createDestinationTranslator(locale);
-  return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <div className="ui-surface-block">
-        <p className="stat-label">{t('destination.stat.bikes')}</p>
-        <p className="stat-value">{formatStationValue(station.bikesAvailable, locale)}</p>
-      </div>
-      <div className="ui-surface-block">
-        <p className="stat-label">{t('destination.stat.anchors')}</p>
-        <p className="stat-value">{formatStationValue(station.anchorsFree, locale)}</p>
-      </div>
-      <div className="ui-surface-block">
-        <p className="stat-label">{t('destination.stat.capacity')}</p>
-        <p className="stat-value">{formatStationValue(station.capacity, locale)}</p>
-      </div>
-    </div>
-  );
-}
-
 function DestinationPage() {
   const data = Route.useLoaderData();
   const { locale } = useT();
   const t = createDestinationTranslator(locale);
   const {
     availability,
-    alternatives,
     bestTimes,
     comparison,
     history,
@@ -310,10 +276,6 @@ function DestinationPage() {
     dataState === 'loading' ||
     dataState === 'empty' ||
     dataState === 'insufficient';
-  const bestTimesDataState = resolveDestinationBestTimesDataState(
-    bestTimes,
-    nearbyStations.length
-  );
   const historyDataState = resolveDestinationHistoryDataState(history);
   const hasStationContext = stationDataAvailable && !stationDataUnavailable;
   const availabilityDataAvailable = hasAvailabilityData(nearbyStations);
@@ -343,9 +305,8 @@ function DestinationPage() {
     locale,
   });
   const mapUrl = getDestinationMapUrl(destination);
-  const districtDetailHref = destination.districtSlug
-    ? appRoutes.districtDetail(destination.districtSlug)
-    : null;
+  const plannerHref = destinationPlannerPath(destination.slug);
+  const districtDetailHref = data.districtHref ?? null;
   const otherDestinations = listLocalizedDestinations(locale).filter(
     (item) => item.slug !== destination.slug,
   );
@@ -465,89 +426,102 @@ function DestinationPage() {
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }}
       />
-      <div className="mx-auto w-full max-w-[1280px]">
-        <SiteBreadcrumbs items={breadcrumbs} />
-      </div>
-
-      <header className="ui-page-hero">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="ui-chip">{destination.categoryLabel}</span>
-          {destination.districtName ? (
-            <span className="ui-chip">{destination.districtName}</span>
-          ) : null}
-          <span className="ui-chip">
-            {t('destination.detail.hero.searchRadius', {
-              radius: destination.searchRadius,
-            })}
-          </span>
-        </div>
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-          {t('destination.detail.hero.eyebrow')}
-        </p>
-        <h1 className="text-2xl font-black leading-tight text-[var(--foreground)] sm:text-3xl md:text-4xl">
-          {destination.name}
-        </h1>
-        <p className="text-sm leading-6 text-[var(--muted)] md:text-base">
-          {destination.description}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <TrackedLink
-            className="ui-primary-button"
-            href={appRoutes.biciradar()}
-            ctaEvent={{
-              source: 'destination_detail',
-              ctaId: 'open_biciradar',
-              destination: 'biciradar',
-              sourceRole: 'detail',
-              destinationRole: 'utility',
-              transitionKind: 'within_public',
-            }}
-          >
-            {t('destination.action.openBiciradar')}
-          </TrackedLink>
-          {districtDetailHref && destination.districtName ? (
+      <InteriorHeader
+        title={destination.name}
+        description={<p>{destination.description}</p>}
+        breadcrumbs={breadcrumbs.map((item) => ({
+          label: item.label,
+          href: item.href ?? undefined,
+        }))}
+        meta={
+          <>
+            <span className="ui-chip">{t('destination.detail.hero.eyebrow')}</span>
+            <span className="ui-chip">{destination.categoryLabel}</span>
+            {destination.districtName ? (
+              <span className="ui-chip">{destination.districtName}</span>
+            ) : null}
+            <span className="ui-chip">
+              {t('destination.detail.hero.searchRadius', {
+                radius: destination.searchRadius,
+              })}
+            </span>
+          </>
+        }
+        actions={
+          <>
             <TrackedLink
-              className="ui-inline-action"
-              href={districtDetailHref}
+              className="ui-primary-button"
+              href={appRoutes.biciradar()}
               ctaEvent={{
                 source: 'destination_detail',
-                ctaId: 'view_district',
-                destination: 'district',
+                ctaId: 'open_biciradar',
+                destination: 'biciradar',
                 sourceRole: 'detail',
-                destinationRole: 'hub',
+                destinationRole: 'utility',
                 transitionKind: 'within_public',
               }}
             >
-              {t('destination.detail.viewDistrict', {
-                district: destination.districtName,
-              })}
+              {t('destination.action.openBiciradar')}
             </TrackedLink>
-          ) : null}
-          <ShareButton
-            title={destination.name}
-            url={destinationUrl}
-            text={t('destination.detail.share.text', {
-              system,
-              name: destination.name,
-              city,
-            })}
-            source="destination_detail"
-            locale={locale}
-          />
-        </div>
-        {recordedAtLabel ? (
-          <p className="text-xs text-[var(--muted)]">
-            {t('destination.recordedAt', {
-              date: recordedAtLabel,
-              suffix: recordedAtSuffix,
-            })}
-          </p>
-        ) : stationDataAvailable && !dataIsCurrent ? (
-          <p className="text-xs text-[var(--muted)]">
-            {t('destination.detail.noUpdateDate')}
-          </p>
-        ) : null}
-      </header>
+            {districtDetailHref && destination.districtName ? (
+              <TrackedLink
+                className="ui-inline-action"
+                href={districtDetailHref}
+                ctaEvent={{
+                  source: 'destination_detail',
+                  ctaId: 'view_district',
+                  destination: 'district',
+                  sourceRole: 'detail',
+                  destinationRole: 'hub',
+                  transitionKind: 'within_public',
+                }}
+              >
+                {t('destination.detail.viewDistrict', {
+                  district: destination.districtName,
+                })}
+              </TrackedLink>
+            ) : null}
+            <TrackedLink
+              className="ui-inline-action"
+              href={plannerHref}
+              ctaEvent={{
+                source: 'destination_detail',
+                ctaId: 'plan_destination',
+                destination: 'planner',
+                sourceRole: 'detail',
+                destinationRole: 'utility',
+                transitionKind: 'within_public',
+              }}
+            >
+              {t('destination.action.planTrip')}
+            </TrackedLink>
+            <ShareButton
+              title={destination.name}
+              url={destinationUrl}
+              text={t('destination.detail.share.text', {
+                system,
+                name: destination.name,
+                city,
+              })}
+              source="destination_detail"
+              locale={locale}
+            />
+          </>
+        }
+      />
+
+      {recordedAtLabel ? (
+        <p className="text-xs text-[var(--muted)]">
+          {t('destination.recordedAt', {
+            date: recordedAtLabel,
+            suffix: recordedAtSuffix,
+          })}
+        </p>
+      ) : stationDataAvailable && !dataIsCurrent ? (
+        <p className="text-xs text-[var(--muted)]">
+          {t('destination.detail.noUpdateDate')}
+        </p>
+      ) : null}
 
       {displayState === 'provisional' ? (
         <DataStateNotice
@@ -749,91 +723,14 @@ function DestinationPage() {
               </article>
             </div>
 
-            {nearestStation ? (
-              <section className="ui-section-card" aria-labelledby="destination-nearest-heading">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="stat-label">{t('destination.detail.nearest.label')}</p>
-                    <h3
-                      id="destination-nearest-heading"
-                      className="mt-1 text-xl font-black leading-tight text-[var(--foreground)]"
-                    >
-                      {nearestStation.name}
-                    </h3>
-                    <p className="mt-1 text-sm text-[var(--muted)]">
-                      {t('destination.detail.nearest.distance', {
-                        distance: formatDestinationDistance(
-                          nearestStation.distanceMeters,
-                          locale,
-                        ),
-                      })}
-                    </p>
-                  </div>
-                  {hasStationAvailabilityData(nearestStation) ? (
-                    <StationStatusBadge station={nearestStation} locale={locale} />
-                  ) : null}
-                </div>
-                <StationQuickFacts station={nearestStation} locale={locale} />
-                <div className="flex flex-wrap gap-3">
-                  <TrackedLink
-                    className="ui-inline-action"
-                    href={appRoutes.stationDetail(nearestStation.id)}
-                    entitySelectEvent={{
-                      source: 'destination_nearest_station',
-                      entityType: 'station',
-                      module: 'destination_nearest_station',
-                    }}
-                  >
-                    {t('destination.detail.nearest.link')}
-                  </TrackedLink>
-                </div>
-              </section>
-            ) : null}
-
-            {alternatives.length > 0 ? (
-              <section className="ui-section-card" aria-labelledby="destination-alternatives-heading">
-                <h3
-                  id="destination-alternatives-heading"
-                  className="text-xl font-black text-[var(--foreground)]"
-                >
-                  {t('destination.detail.alternatives.title')}
-                </h3>
-                <p className="text-sm leading-6 text-[var(--muted)]">
-                  {t('destination.detail.alternatives.intro')}
-                </p>
-                <div className="grid gap-3 md:grid-cols-3">
-                  {alternatives.map((station) => (
-                    <TrackedLink
-                      key={station.id}
-                      className="ui-metric-card block"
-                      href={appRoutes.stationDetail(station.id)}
-                      entitySelectEvent={{
-                        source: 'destination_alternatives',
-                        entityType: 'station',
-                        module: 'destination_alternatives',
-                      }}
-                    >
-                      <p className="font-semibold text-[var(--foreground)]">{station.name}</p>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        {t('destination.detail.alternatives.item', {
-                          distance: formatDestinationDistance(
-                            station.distanceMeters,
-                            locale,
-                          ),
-                          bikes: formatStationValue(station.bikesAvailable, locale),
-                          anchors: formatStationValue(station.anchorsFree, locale),
-                        })}
-                      </p>
-                      {hasStationAvailabilityData(station) ? (
-                        <div className="mt-2">
-                          <StationStatusBadge station={station} locale={locale} />
-                        </div>
-                      ) : null}
-                    </TrackedLink>
-                  ))}
-                </div>
-              </section>
-            ) : null}
+            <DestinationModeExperience
+              destination={destination}
+              nearbyStations={nearbyStations}
+              stationRisks={data.stationRisks ?? []}
+              riskHour={data.riskHour ?? 0}
+              bestTimes={bestTimes}
+              locale={locale}
+            />
 
             <section className="ui-section-card" aria-labelledby="destination-comparison-heading">
               <h3
@@ -881,79 +778,6 @@ function DestinationPage() {
           </>
         )}
       </section>
-
-      {hasStationContext && nearbyStations.length > 0 ? (
-        <section className="ui-section-card" aria-labelledby="destination-best-times-heading">
-          <h2
-            id="destination-best-times-heading"
-            className="text-xl font-black text-[var(--foreground)]"
-          >
-            {t('destination.detail.bestTimes.title')}
-          </h2>
-          {bestTimesDataState === 'ok' ||
-          bestTimesDataState === 'partial' ||
-          bestTimesDataState === 'provisional' ? (
-            <>
-              {bestTimesDataState !== 'ok' ? (
-                <DataStateNotice
-                  className="mb-3"
-                  compact
-                  locale={locale}
-                  state={bestTimesDataState}
-                  subject={t('destination.detail.bestTimes.title')}
-                />
-              ) : null}
-              <p className="text-sm leading-6 text-[var(--muted)]">
-                {t('destination.detail.bestTimes.intro')}
-              </p>
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="ui-surface-block">
-                  <p className="text-sm font-semibold text-[var(--foreground)]">
-                    {t('destination.detail.bestTimes.bikesTitle')}
-                  </p>
-                  <ul className="mt-2 space-y-1 text-sm text-[var(--muted)]">
-                    {bestTimes.bestForBikes.map((slot) => (
-                      <li key={`bikes-${slot.hour}`}>
-                        {t('destination.detail.bestTimes.bikesItem', {
-                          hours: formatHourRange(slot.hour),
-                          avg: formatDecimal(slot.avgBikes, locale),
-                        })}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="ui-surface-block">
-                  <p className="text-sm font-semibold text-[var(--foreground)]">
-                    {t('destination.detail.bestTimes.anchorsTitle')}
-                  </p>
-                  <ul className="mt-2 space-y-1 text-sm text-[var(--muted)]">
-                    {bestTimes.bestForAnchors.map((slot) => (
-                      <li key={`anchors-${slot.hour}`}>
-                        {t('destination.detail.bestTimes.anchorsItem', {
-                          hours: formatHourRange(slot.hour),
-                          avg: formatDecimal(slot.avgAnchors, locale),
-                        })}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </>
-          ) : bestTimesDataState === 'insufficient' ? (
-            <DataStateNotice
-              className="mt-4"
-              compact
-              locale={locale}
-              state="insufficient"
-              subject={t('destination.detail.bestTimes.title')}
-            />
-          ) : (
-            <p className="text-sm leading-6 text-[var(--muted)]">
-              {t('destination.detail.bestTimes.empty', { name: destination.name })}
-            </p>
-          )}
-        </section>
-      ) : null}
 
       {hasStationContext && nearbyStations.length > 0 ? (
         <section className="ui-section-card" aria-labelledby="destination-history-heading">
@@ -1096,30 +920,13 @@ function DestinationPage() {
       </section>
 
       {otherDestinations.length > 0 ? (
-        <section className="ui-section-card">
-          <h2 className="text-xl font-black text-[var(--foreground)]">
-            {t('destination.detail.other.title')}
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {otherDestinations.map((item) => (
-              <TrackedLink
-                key={item.slug}
-                className="ui-inline-action"
-                href={destinationPath(item.slug)}
-                ctaEvent={{
-                  source: 'destination_detail',
-                  ctaId: 'other_destination',
-                  destination: 'destination_detail',
-                  sourceRole: 'detail',
-                  destinationRole: 'detail',
-                  transitionKind: 'within_public',
-                }}
-              >
-                {item.name}
-              </TrackedLink>
-            ))}
-          </div>
-        </section>
+        <RelatedContent
+          title={t('destination.detail.other.title')}
+          links={otherDestinations.map((item) => ({
+            href: destinationPath(item.slug),
+            label: item.name,
+          }))}
+        />
       ) : null}
     </PageShell>
   );

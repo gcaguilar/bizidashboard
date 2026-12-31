@@ -26,6 +26,13 @@ export type DistrictSeoStation = {
   capacity: number;
   turnoverScore: number;
   availabilityRisk: number;
+  /** Coordenadas reales para el mapa y la tabla accesible de la ficha. */
+  lat?: number;
+  lon?: number;
+  recordedAt?: string;
+  /** `false` cuando el ranking no trae la estación (no se muestra como 0). */
+  turnoverAvailable?: boolean;
+  availabilityAvailable?: boolean;
 };
 
 export type DistrictSeoRow = {
@@ -40,16 +47,12 @@ export type DistrictSeoRow = {
   incompleteTurnover?: boolean;
   incompleteAvailability?: boolean;
   topStations: DistrictSeoStation[];
+  /** Censo completo de estaciones del barrio (no solo las 6 destacadas). */
+  stations?: DistrictSeoStation[];
 };
 
-export function slugifyDistrictName(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+import { slugifyDistrictName } from './district-slug';
+export { slugifyDistrictName };
 
 /**
  * Mismo umbral de 10 minutos que la etiqueta de frescura de la interfaz
@@ -64,6 +67,9 @@ export type DistrictSeoSnapshot = {
   recordedAt: string | null;
   dataState: DataState;
   districtCollectionAvailable: boolean;
+  rankingPeriod?: { start: string | null; end: string | null } | null;
+  totalStationCount?: number;
+  assignedStationCount?: number;
 };
 
 export function isDistrictRecordedAtFresh(
@@ -198,6 +204,8 @@ export function buildDistrictSeoRows({
     }
 
     const districtSlug = slugifyDistrictName(districtName);
+    const turnoverAvailable = Number.isFinite(stationTurnoverMap.get(station.id));
+    const availabilityAvailable = Number.isFinite(stationAvailabilityMap.get(station.id));
     const turnoverScore = stationTurnoverMap.get(station.id) ?? 0;
     const availabilityRisk = stationAvailabilityMap.get(station.id) ?? 0;
     const current = groupedDistricts.get(districtSlug) ?? {
@@ -210,17 +218,18 @@ export function buildDistrictSeoRows({
       avgTurnover: 0,
       avgAvailabilityRisk: 0,
       topStations: [],
+      stations: [],
     };
 
     current.stationCount += 1;
-    if (!Number.isFinite(stationTurnoverMap.get(station.id))) current.incompleteTurnover = true;
-    if (!Number.isFinite(stationAvailabilityMap.get(station.id))) current.incompleteAvailability = true;
+    if (!turnoverAvailable) current.incompleteTurnover = true;
+    if (!availabilityAvailable) current.incompleteAvailability = true;
     current.bikesAvailable += station.bikesAvailable;
     current.anchorsFree += station.anchorsFree;
     current.capacity += station.capacity;
     current.avgTurnover += turnoverScore;
     current.avgAvailabilityRisk += availabilityRisk;
-    current.topStations.push({
+    const stationRow: DistrictSeoStation = {
       stationId: station.id,
       stationName: station.name,
       bikesAvailable: station.bikesAvailable,
@@ -228,27 +237,36 @@ export function buildDistrictSeoRows({
       capacity: station.capacity,
       turnoverScore,
       availabilityRisk,
-    });
+      lat: station.lat,
+      lon: station.lon,
+      recordedAt: station.recordedAt,
+      turnoverAvailable,
+      availabilityAvailable,
+    };
+    current.topStations.push(stationRow);
+    current.stations?.push(stationRow);
 
     groupedDistricts.set(districtSlug, current);
   }
 
   return Array.from(groupedDistricts.values())
-    .map((district) => ({
-      ...district,
-      avgTurnover:
-        district.stationCount > 0 ? Number((district.avgTurnover / district.stationCount).toFixed(1)) : 0,
-      avgAvailabilityRisk:
-        district.stationCount > 0
-          ? Number((district.avgAvailabilityRisk / district.stationCount).toFixed(1))
-          : 0,
-      topStations: district.topStations
-        .sort(
-          (left, right) =>
-            right.turnoverScore - left.turnoverScore || right.bikesAvailable - left.bikesAvailable
-        )
-        .slice(0, 6),
-    }))
+    .map((district) => {
+      const sortedStations = [...(district.stations ?? district.topStations)].sort(
+        (left, right) =>
+          right.turnoverScore - left.turnoverScore || right.bikesAvailable - left.bikesAvailable,
+      );
+      return {
+        ...district,
+        avgTurnover:
+          district.stationCount > 0 ? Number((district.avgTurnover / district.stationCount).toFixed(1)) : 0,
+        avgAvailabilityRisk:
+          district.stationCount > 0
+            ? Number((district.avgAvailabilityRisk / district.stationCount).toFixed(1))
+            : 0,
+        topStations: sortedStations.slice(0, 6),
+        stations: sortedStations,
+      };
+    })
     .sort(
       (left, right) =>
         right.avgTurnover - left.avgTurnover ||
@@ -298,12 +316,24 @@ async function loadDistrictSeoSnapshot(): Promise<DistrictSeoSnapshot> {
     nowMs: Date.now(),
   });
 
+  const rankingRow = turnoverResponse?.rankings[0];
+  const rankingPeriod = rankingRow
+    ? {
+        start: rankingRow.windowStart ?? null,
+        end: rankingRow.windowEnd ?? null,
+      }
+    : null;
+  const assignedStationCount = rows.reduce((sum, row) => sum + row.stationCount, 0);
+
   return {
     rows,
     generatedAt: stationsResponse?.generatedAt ?? null,
     recordedAt,
     dataState,
     districtCollectionAvailable: districtCollection !== null,
+    rankingPeriod,
+    totalStationCount: stations.length,
+    assignedStationCount,
   };
 }
 

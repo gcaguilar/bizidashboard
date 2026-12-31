@@ -2,16 +2,14 @@ import { createFileRoute } from '@tanstack/react-router';
 import { PageShell } from '@/components/layout/page-shell';
 import { DataStateNotice } from '@/app/_components/DataStateNotice';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedLink } from '@/app/_components/TrackedLink';
+import { InteriorHeader } from '@/components/layout/interior';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import {
   destinationPath,
   destinationsPath,
-  formatDestinationDistance,
   isDestinationDataStateCurrent,
 } from '@/lib/destinations';
-import { formatInteger } from '@/lib/format';
 import { isDestinationsHubIndexable } from '@/lib/growth-indexability';
 import {
   createDestinationTranslator,
@@ -32,6 +30,7 @@ import {
 import { buildItemListStructuredData, toJsonLdScript } from '@/lib/structured-data';
 import { getDestinationsIndexData } from '@/server-functions/destinations';
 import { resolveDestinationFreshnessState } from '@/app/destinos/_components/destination-data-state';
+import { DestinationsExplorer } from '@/app/destinos/_components/destination-explorer';
 
 function resolveRouteLocale(match: unknown): Locale {
   return (
@@ -184,53 +183,55 @@ function DestinationsIndexPage() {
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }}
       />
-      <div className="mx-auto w-full max-w-[1280px]">
-        <SiteBreadcrumbs items={breadcrumbs} />
-      </div>
-
-      <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-          {t('destination.index.hero.eyebrow')}
-        </p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          {t('destination.index.hero.title', { system, city })}
-        </h1>
-        <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          {dataIsCurrent
-            ? t('destination.index.hero.intro.current', { system })
-            : t('destination.index.hero.intro.other', { system })}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <TrackedLink
-            className="ui-primary-button"
-            href={appRoutes.biciradar()}
-            ctaEvent={{
-              source: 'destinations_index',
-              ctaId: 'open_biciradar',
-              destination: 'biciradar',
-              sourceRole: 'hub',
-              destinationRole: 'utility',
-              transitionKind: 'within_public',
-            }}
-          >
-            {t('destination.action.openBiciradar')}
-          </TrackedLink>
-          <TrackedLink
-            className="ui-inline-action"
-            href={appRoutes.statsEstaciones()}
-            ctaEvent={{
-              source: 'destinations_index',
-              ctaId: 'view_stations',
-              destination: 'stats_estaciones',
-              sourceRole: 'hub',
-              destinationRole: 'hub',
-              transitionKind: 'within_public',
-            }}
-          >
-            {t('destination.index.viewAllStations')}
-          </TrackedLink>
-        </div>
-      </header>
+      <InteriorHeader
+        title={t('destination.index.hero.title', { system, city })}
+        description={
+          <p>
+            {dataIsCurrent
+              ? t('destination.index.hero.intro.current', { system })
+              : t('destination.index.hero.intro.other', { system })}
+          </p>
+        }
+        breadcrumbs={breadcrumbs.map((item) => ({
+          label: item.label,
+          href: item.href ?? undefined,
+        }))}
+        meta={
+          <span className="ui-chip">{t('destination.index.hero.eyebrow')}</span>
+        }
+        actions={
+          <>
+            <TrackedLink
+              className="ui-primary-button"
+              href={appRoutes.biciradar()}
+              ctaEvent={{
+                source: 'destinations_index',
+                ctaId: 'open_biciradar',
+                destination: 'biciradar',
+                sourceRole: 'hub',
+                destinationRole: 'utility',
+                transitionKind: 'within_public',
+              }}
+            >
+              {t('destination.action.openBiciradar')}
+            </TrackedLink>
+            <TrackedLink
+              className="ui-inline-action"
+              href={appRoutes.statsEstaciones()}
+              ctaEvent={{
+                source: 'destinations_index',
+                ctaId: 'view_stations',
+                destination: 'stats_estaciones',
+                sourceRole: 'hub',
+                destinationRole: 'hub',
+                transitionKind: 'within_public',
+              }}
+            >
+              {t('destination.index.viewAllStations')}
+            </TrackedLink>
+          </>
+        }
+      />
 
       {data.recordedAt ? (
         <p className="mb-3 text-xs text-[var(--muted)]">
@@ -303,109 +304,11 @@ function DestinationsIndexPage() {
         </section>
       ) : null}
 
-      <section className="grid gap-4 md:grid-cols-2">
-        {data.items.map((item) => {
-          const { destination, availability, nearestStation, recordedAt, dataState } = item;
-          const itemIsStale = dataState === 'stale' || dataState === 'provisional';
-          const itemIsCurrent = isDestinationDataStateCurrent(dataState);
-          const itemUnavailable =
-            stationDataUnavailable ||
-            dataState === 'error' ||
-            dataState === 'no_coverage' ||
-            dataState === 'loading' ||
-            dataState === 'empty' ||
-            dataState === 'insufficient';
-          const staleReference = nearestStation
-            ? t('destination.index.card.stale.reference', {
-                stationName: nearestStation.name,
-                distance: formatDestinationDistance(nearestStation.distanceMeters, locale),
-              })
-            : '';
-          const staleDateLabel = recordedAt
-            ? formatDestinationDateTimeLabel(recordedAt, locale)
-            : t('destination.index.card.stale.invalidDate');
-          return (
-            <article key={destination.slug} className="ui-section-card">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="ui-chip">{destination.categoryLabel}</span>
-                {destination.districtName ? (
-                  <span className="ui-chip">{destination.districtName}</span>
-                ) : null}
-              </div>
-              <div>
-                <h2 className="text-xl font-black leading-tight text-[var(--foreground)]">
-                  {destination.name}
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                  {destination.description}
-                </p>
-              </div>
-              {itemIsStale && !stationDataUnavailable ? (
-                <div className="ui-surface-block">
-                  <p className="text-sm font-semibold text-[var(--foreground)]">
-                    {t('destination.index.card.stale.title')}
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
-                    {t('destination.index.card.stale.body', {
-                      reference: staleReference,
-                      date: staleDateLabel,
-                    })}
-                  </p>
-                </div>
-              ) : itemUnavailable || !itemIsCurrent ? (
-                <p className="ui-surface-block text-xs leading-5 text-[var(--muted)]">
-                  {t('destination.index.card.unavailable')}
-                </p>
-              ) : nearestStation ? (
-                <div className="ui-surface-block">
-                  <p className="text-sm font-semibold text-[var(--foreground)]">
-                    {nearestStation.name}
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
-                    {t(
-                      availability.stationCount === 1
-                        ? 'destination.index.card.summary.one'
-                        : 'destination.index.card.summary.other',
-                      {
-                        distance: formatDestinationDistance(
-                          nearestStation.distanceMeters,
-                          locale,
-                        ),
-                        count: formatInteger(availability.stationCount, locale),
-                        radius: destination.searchRadius,
-                        bikes: formatInteger(availability.bikesAvailable, locale),
-                        anchors: formatInteger(availability.anchorsFree, locale),
-                      },
-                    )}
-                  </p>
-                </div>
-              ) : (
-                <p className="ui-surface-block text-xs leading-5 text-[var(--muted)]">
-                  {t('destination.index.card.noStations', {
-                    radius: destination.searchRadius,
-                  })}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-3">
-                <TrackedLink
-                  className="ui-inline-action"
-                  href={destinationPath(destination.slug)}
-                  ctaEvent={{
-                    source: 'destinations_index',
-                    ctaId: 'open_destination',
-                    destination: 'destination_detail',
-                    sourceRole: 'hub',
-                    destinationRole: 'detail',
-                    transitionKind: 'within_public',
-                  }}
-                >
-                  {t('destination.index.card.detailLink', { name: destination.name })}
-                </TrackedLink>
-              </div>
-            </article>
-          );
-        })}
-      </section>
+      <DestinationsExplorer
+        items={data.items}
+        stationDataUnavailable={stationDataUnavailable}
+        locale={locale}
+      />
 
       <section className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">

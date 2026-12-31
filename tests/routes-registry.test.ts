@@ -175,6 +175,7 @@ describe('route registry', () => {
 
     expect(toolHrefs).toContain(appRoutes.beta());
     expect(resolveRedirectTarget(appRoutes.beta())).toBe(appRoutes.biciradar());
+    expect(resolveRedirectTarget('/barrios')).toBe(appRoutes.statsBarrios());
 
     for (const entry of redirectEntries) {
       expect(resolveRedirectTarget(entry.source)).toBe(entry.destination);

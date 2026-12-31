@@ -51,6 +51,7 @@ export const getPublicDistrictPageData = createServerFn({ method: 'GET' })
       throw notFound()
     }
     const seoDistricts = await import('@/lib/seo-districts')
+    const { compactDistrictRows } = await import('@/lib/district-directory')
     const getSnapshot = (
       seoDistricts as typeof seoDistricts & {
         getDistrictSeoSnapshot?: () => Promise<{
@@ -72,7 +73,7 @@ export const getPublicDistrictPageData = createServerFn({ method: 'GET' })
       if (!district) {
         return {
           district: null,
-          districts,
+          districts: compactDistrictRows(districts),
           analytics: null,
           dataState: 'ok' as const,
           generatedAt: null,
@@ -88,7 +89,7 @@ export const getPublicDistrictPageData = createServerFn({ method: 'GET' })
       }).catch(() => null)
       return {
         district,
-        districts,
+        districts: compactDistrictRows(districts),
         analytics,
         dataState: analytics?.dataState ?? ('ok' as const),
         generatedAt: analytics?.generatedAt ?? null,
@@ -116,7 +117,7 @@ export const getPublicDistrictPageData = createServerFn({ method: 'GET' })
       }
       return {
         district: null,
-        districts: snapshot.rows,
+        districts: compactDistrictRows(snapshot.rows),
         analytics: null,
         dataState: snapshot.dataState,
         generatedAt: snapshot.generatedAt,
@@ -137,7 +138,7 @@ export const getPublicDistrictPageData = createServerFn({ method: 'GET' })
     ])
     return {
       district,
-      districts: snapshot.rows,
+      districts: compactDistrictRows(snapshot.rows),
       analytics,
       dataState,
       generatedAt: snapshot.generatedAt ?? analytics?.generatedAt ?? null,
@@ -153,6 +154,9 @@ export const getPublicDistrictHubPageData = createServerFn({ method: 'GET' })
     const seoDistricts = await import('@/lib/seo-districts')
     const { appRoutes } = await import('@/lib/routes')
     const { buildDistrictHubLocalizedContent } = seoDistricts
+    const { buildDistrictMapStationRows, compactDistrictRows } = await import(
+      '@/lib/district-directory'
+    )
     const { evaluatePageIndexability } = await import('@/lib/seo-policy')
     const t = (await import('@/lib/i18n/districts')).createDistrictTranslator(locale)
     const { getBrandName, getCityName, getSystemName } = await import('@/lib/site')
@@ -161,17 +165,36 @@ export const getPublicDistrictHubPageData = createServerFn({ method: 'GET' })
       seoDistricts as typeof seoDistricts & {
         getDistrictSeoSnapshot?: () => Promise<{
           rows: Awaited<ReturnType<typeof seoDistricts.getDistrictSeoRows>>;
+          generatedAt: string | null;
+          recordedAt: string | null;
+          dataState: Parameters<typeof combineDataStates>[0][number];
+          districtCollectionAvailable: boolean;
+          rankingPeriod?: { start: string | null; end: string | null } | null;
+          totalStationCount?: number;
+          assignedStationCount?: number;
         }>;
       }
     ).getDistrictSeoSnapshot
-    const rows =
+    const snapshot =
       typeof getSnapshot === 'function'
-        ? (await getSnapshot()).rows
-        : await seoDistricts.getDistrictSeoRows().catch(() => [])
+        ? await getSnapshot()
+        : {
+            rows: await seoDistricts.getDistrictSeoRows().catch(() => []),
+            generatedAt: null,
+            recordedAt: null,
+            dataState: 'ok' as const,
+            districtCollectionAvailable: true,
+            rankingPeriod: null,
+            totalStationCount: 0,
+            assignedStationCount: 0,
+          }
+    const rows = snapshot.rows
     const path = appRoutes.statsBarrios()
+    const generatedAt =
+      snapshot.generatedAt ?? snapshot.recordedAt ?? new Date().toISOString()
     const content = buildDistrictHubLocalizedContent({
       rows,
-      generatedAt: new Date().toISOString(),
+      generatedAt,
       locale,
     })
     const indexability = evaluatePageIndexability({
@@ -213,6 +236,20 @@ export const getPublicDistrictHubPageData = createServerFn({ method: 'GET' })
       },
       content,
       indexability,
+      districts: compactDistrictRows(rows),
+      mapStations: buildDistrictMapStationRows(rows),
+      meta: {
+        generatedAt: snapshot.generatedAt ?? null,
+        recordedAt: snapshot.recordedAt ?? null,
+        dataState: snapshot.dataState ?? 'ok',
+        districtCollectionAvailable: snapshot.districtCollectionAvailable ?? true,
+        rankingPeriod: snapshot.rankingPeriod ?? null,
+        totalStationCount: snapshot.totalStationCount ?? 0,
+        assignedStationCount:
+          snapshot.assignedStationCount ??
+          rows.reduce((sum, row) => sum + row.stationCount, 0),
+      },
+      locale,
     }
   })
 

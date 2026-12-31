@@ -2,6 +2,7 @@ import type { StationSnapshot } from '@/lib/api-types';
 import type { DataState } from '@/lib/data-state';
 import { formatHourRange, formatInteger } from '@/lib/format';
 import { isGrowthCity } from '@/lib/growth-city';
+import { appRoutes } from '@/lib/routes';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import {
   createDestinationTranslator,
@@ -171,6 +172,11 @@ export function destinationsPath(): string {
 /** Ruta pública de un destino concreto, con el slug codificado como segmento. */
 export function destinationPath(slug: string): string {
   return `/destinos/${encodeURIComponent(slug)}`;
+}
+
+/** Enlace al planificador con el destino preseleccionado (`?destino=slug`). */
+export function destinationPlannerPath(slug: string): string {
+  return `${appRoutes.planner()}?destino=${encodeURIComponent(slug)}`;
 }
 
 export const DESTINATION_SLUG_MAX_LENGTH = 96;
@@ -483,6 +489,72 @@ export function selectAlternativeStations(
     .slice(0, limit);
 }
 
+export type DestinationStationRanking = {
+  best: NearbyStation | null;
+  alternatives: NearbyStation[];
+  /** `false` si ninguna estación dentro del radio tiene la disponibilidad pedida. */
+  hasBestWithAvailability: boolean;
+};
+
+function stationNeedValue(
+  station: Pick<NearbyStation, 'bikesAvailable' | 'anchorsFree'>,
+  mode: DestinationTravelMode,
+): number | null {
+  return mode === 'depart'
+    ? toKnownNonNegativeNumber(station.bikesAvailable)
+    : toKnownNonNegativeNumber(station.anchorsFree);
+}
+
+function stationSatisfiesMode(
+  station: Pick<NearbyStation, 'bikesAvailable' | 'anchorsFree'>,
+  mode: DestinationTravelMode,
+): boolean {
+  const value = stationNeedValue(station, mode);
+  return value !== null && value > 0;
+}
+
+/**
+ * Ordena estaciones reales cerca del destino según el modo elegido:
+ * - `arrive` (llegar): prioriza huecos libres para dejar la bici.
+ * - `depart` (salir): prioriza bicis disponibles para cogerla.
+ *
+ * La mejor opción es la estación más cercana que cumple la necesidad actual;
+ * las alternativas son el resto de estaciones reales del radio. Si ninguna
+ * cumple, se devuelve la más cercana como referencia con el aviso explícito.
+ */
+export function rankDestinationStationsForMode(
+  stations: readonly NearbyStation[],
+  mode: DestinationTravelMode,
+  options: { alternativesLimit?: number } = {},
+): DestinationStationRanking {
+  const alternativesLimit =
+    options.alternativesLimit === undefined
+      ? 3
+      : Number.isFinite(options.alternativesLimit)
+        ? Math.max(0, Math.floor(options.alternativesLimit))
+        : 0;
+
+  const sorted = [...stations].sort((left, right) => {
+    const leftEligible = stationSatisfiesMode(left, mode) ? 0 : 1;
+    const rightEligible = stationSatisfiesMode(right, mode) ? 0 : 1;
+    if (leftEligible !== rightEligible) {
+      return leftEligible - rightEligible;
+    }
+    return (
+      left.distanceMeters - right.distanceMeters ||
+      left.name.localeCompare(right.name, 'es') ||
+      left.id.localeCompare(right.id, 'es')
+    );
+  });
+
+  const best = sorted[0] ?? null;
+  return {
+    best,
+    alternatives: sorted.slice(1, 1 + alternativesLimit),
+    hasBestWithAvailability: best ? stationSatisfiesMode(best, mode) : false,
+  };
+}
+
 export type AvailabilitySummary = {
   stationCount: number;
   bikesAvailable: number;
@@ -611,6 +683,131 @@ export type DestinationBestTimes = {
   bestForBikes: DestinationHourlySlot[];
   bestForAnchors: DestinationHourlySlot[];
 };
+
+export type DestinationTravelMode = 'arrive' | 'depart';
+
+export type DestinationStationRisk = {
+  stationId: string;
+  hour: number;
+  emptyShare: number | null;
+  fullShare: number | null;
+  sampleCount: number;
+};
+
+export type DestinationRiskLevel = 'low' | 'medium' | 'high';
+
+function normalizeShare(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+/**
+ * Clasifica el riesgo histórico (0–1) de una estación a una hora concreta.
+ * Devuelve `null` cuando no hay muestra suficiente para afirmar nada.
+ */
+export function classifyDestinationRisk(
+  share: number | null | undefined,
+): DestinationRiskLevel | null {
+  if (typeof share !== 'number' || !Number.isFinite(share)) {
+    return null;
+  }
+  const normalized = normalizeShare(share);
+  if (normalized >= 0.35) return 'high';
+  if (normalized >= 0.15) return 'medium';
+  return 'low';
+}
+
+/**
+ * Calcula el riesgo histórico por estación para una hora local concreta a
+ * partir de los perfiles horarios agregados. No inventa porcentajes: si una
+ * estación no alcanza el mínimo de muestras, se omite.
+ */
+export function buildDestinationStationRisks(
+  profiles: readonly DestinationHourlyProfileRow[],
+  stationIds: StationFilter | undefined,
+  hour: number,
+  options: { minSamples?: number } = {},
+): DestinationStationRisk[] {
+  const minSamples =
+    options.minSamples === undefined
+      ? MIN_DESTINATION_HOURLY_SAMPLES
+      : Math.max(1, Math.floor(options.minSamples));
+  const targetHour = ((Math.trunc(hour) % 24) + 24) % 24;
+  const stationFilter = toStationFilterSet(stationIds);
+
+  if (stationFilter && stationFilter.size === 0) {
+    return [];
+  }
+
+  type Accumulator = {
+    samples: number;
+    emptyWeighted: number;
+    emptyWeight: number;
+    fullWeighted: number;
+    fullWeight: number;
+  };
+  const byStation = new Map<string, Accumulator>();
+
+  for (const row of profiles) {
+    if (stationFilter && !stationFilter.has(row.stationId)) {
+      continue;
+    }
+    if (
+      !Number.isFinite(row.hour) ||
+      !Number.isFinite(row.sampleCount) ||
+      row.sampleCount <= 0
+    ) {
+      continue;
+    }
+    const rowHour = ((Math.trunc(row.hour) % 24) + 24) % 24;
+    if (rowHour !== targetHour) {
+      continue;
+    }
+
+    const weight = row.sampleCount;
+    const current = byStation.get(row.stationId) ?? {
+      samples: 0,
+      emptyWeighted: 0,
+      emptyWeight: 0,
+      fullWeighted: 0,
+      fullWeight: 0,
+    };
+    current.samples += weight;
+
+    if (typeof row.emptyShare === 'number' && Number.isFinite(row.emptyShare)) {
+      current.emptyWeighted += normalizeShare(row.emptyShare) * weight;
+      current.emptyWeight += weight;
+    }
+    if (typeof row.fullShare === 'number' && Number.isFinite(row.fullShare)) {
+      current.fullWeighted += normalizeShare(row.fullShare) * weight;
+      current.fullWeight += weight;
+    }
+
+    byStation.set(row.stationId, current);
+  }
+
+  const risks: DestinationStationRisk[] = [];
+  for (const [stationId, value] of byStation.entries()) {
+    if (value.samples < minSamples) {
+      continue;
+    }
+    const emptyShare =
+      value.emptyWeight > 0 ? value.emptyWeighted / value.emptyWeight : null;
+    const fullShare =
+      value.fullWeight > 0 ? value.fullWeighted / value.fullWeight : null;
+    if (emptyShare === null && fullShare === null) {
+      continue;
+    }
+    risks.push({
+      stationId,
+      hour: targetHour,
+      emptyShare,
+      fullShare,
+      sampleCount: value.samples,
+    });
+  }
+
+  return risks.sort((left, right) => left.stationId.localeCompare(right.stationId, 'es'));
+}
 
 export const MIN_DESTINATION_HOURLY_SAMPLES = 3;
 
@@ -915,6 +1112,12 @@ export function getDestinationMapUrl(destination: Destination): string {
   return `https://www.openstreetmap.org/?mlat=${destination.lat}&mlon=${destination.lon}#map=16/${destination.lat}/${destination.lon}`;
 }
 
+export function getDestinationStationMapUrl(
+  station: Pick<NearbyStation, 'lat' | 'lon'>,
+): string {
+  return `https://www.openstreetmap.org/?mlat=${station.lat}&mlon=${station.lon}#map=17/${station.lat}/${station.lon}`;
+}
+
 export type DestinationsIndexItem = {
   destination: Destination;
   availability: AvailabilitySummary;
@@ -924,6 +1127,63 @@ export type DestinationsIndexItem = {
   /** Estado efectivo de los datos de estaciones para este destino. */
   dataState: DataState;
 };
+
+export type DestinationCategoryOption = {
+  category: DestinationCategory;
+  label: string;
+  count: number;
+};
+
+/** Categorías reales presentes en los datos cargados, sin catálogo paralelo. */
+export function getDestinationCategoryOptions(
+  items: readonly DestinationsIndexItem[],
+): DestinationCategoryOption[] {
+  const options = new Map<DestinationCategory, DestinationCategoryOption>();
+  for (const item of items) {
+    const { category, categoryLabel } = item.destination;
+    const current = options.get(category);
+    if (current) {
+      current.count += 1;
+    } else {
+      options.set(category, { category, label: categoryLabel, count: 1 });
+    }
+  }
+  return Array.from(options.values());
+}
+
+/**
+ * Filtra los destinos ya cargados por búsqueda libre (nombre, alias, barrio,
+ * descripción o categoría) y por una categoría real del catálogo.
+ */
+export function filterDestinationIndexItems(
+  items: readonly DestinationsIndexItem[],
+  filters: { query?: string; category?: DestinationCategory | 'all' } = {},
+): DestinationsIndexItem[] {
+  const tokens = normalizeDestinationText(filters.query ?? '')
+    .split(' ')
+    .filter(Boolean);
+  const category = filters.category ?? 'all';
+
+  return items.filter((item) => {
+    if (category !== 'all' && item.destination.category !== category) {
+      return false;
+    }
+    if (tokens.length === 0) {
+      return true;
+    }
+    const haystack = normalizeDestinationText(
+      [
+        item.destination.name,
+        item.destination.categoryLabel,
+        item.destination.districtName ?? '',
+        item.destination.description,
+        item.destination.slug,
+        ...item.destination.aliases,
+      ].join(' '),
+    );
+    return tokens.every((token) => haystack.includes(token));
+  });
+}
 
 export type DestinationsIndexData = {
   generatedAt: string;
@@ -949,6 +1209,12 @@ export type DestinationPageData = {
   alternatives: NearbyStation[];
   availability: AvailabilitySummary;
   bestTimes: DestinationBestTimes;
+  /** Enlace al barrio declarado solo si está en el censo publicado; si no, `null`. */
+  districtHref: string | null;
+  /** Hora local (0–23) usada para el riesgo histórico por estación. */
+  riskHour: number;
+  /** Riesgo histórico por estación a `riskHour`; vacío si no hay perfiles. */
+  stationRisks: DestinationStationRisk[];
   history: DestinationHistorySummary;
   comparison: DestinationStationComparison;
 };
@@ -1162,6 +1428,32 @@ export function findDestinationsForStation(
         left.destination.name.localeCompare(right.destination.name, collatorLocale),
     )
     .slice(0, limit);
+}
+
+/**
+ * Enlace a la ficha de barrio solo si el slug declarado pertenece al censo de
+ * barrios publicados de la instancia. Si no hay correspondencia devuelve
+ * `null`: la UI conserva el topónimo como texto, pero no emite un enlace 404.
+ */
+export function resolveDestinationDistrictHref(
+  districtSlug: string | null | undefined,
+  publishedDistrictSlugs: Iterable<string>,
+): string | null {
+  if (!districtSlug) {
+    return null;
+  }
+  const normalized = normalizeDestinationSlug(districtSlug);
+  if (!normalized) {
+    return null;
+  }
+  const published = new Set<string>();
+  for (const slug of publishedDistrictSlugs) {
+    const normalizedPublished = normalizeDestinationSlug(slug);
+    if (normalizedPublished) {
+      published.add(normalizedPublished);
+    }
+  }
+  return published.has(normalized) ? appRoutes.districtDetail(districtSlug) : null;
 }
 
 /** Destinos publicados cuyo barrio conocido coincide con el slug indicado. */

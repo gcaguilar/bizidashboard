@@ -192,6 +192,74 @@ export const destinationMessages = defineArea({
     'destination.detail.faq.title': 'Preguntas frecuentes sobre {name}',
     'destination.detail.other.title': 'Otros destinos',
 
+    'destination.action.planTrip': 'Planificar trayecto',
+    'destination.index.search.label': 'Buscar destino',
+    'destination.index.search.placeholder': 'Nombre, alias, barrio o categoría',
+    'destination.index.search.clear': 'Limpiar búsqueda',
+    'destination.index.category.label': 'Filtrar por categoría',
+    'destination.index.category.all': 'Todas',
+    'destination.index.results.one': '{count} destino',
+    'destination.index.results.other': '{count} destinos',
+    'destination.index.filter.empty.title': 'Ningún destino coincide con estos filtros',
+    'destination.index.filter.empty.body':
+      'Prueba con otro nombre, alias o categoría. Puedes restablecer los filtros para ver todos los destinos publicados.',
+    'destination.index.filter.clear': 'Limpiar filtros',
+    'destination.index.card.plan': 'Planificar trayecto a {name}',
+    'destination.detail.mode.label': '¿Llegas o sales?',
+    'destination.detail.mode.arrive': 'Llegar',
+    'destination.detail.mode.arriveHint': 'Necesito un hueco libre para dejar la bici',
+    'destination.detail.mode.depart': 'Salir',
+    'destination.detail.mode.departHint': 'Necesito una bici disponible para cogerla',
+    'destination.detail.mode.priority.arrive': 'Prioridad actual: huecos libres',
+    'destination.detail.mode.priority.depart': 'Prioridad actual: bicis disponibles',
+    'destination.detail.plan.title': 'Mejor opción y alternativas',
+    'destination.detail.plan.intro.arrive':
+      'Priorizamos huecos libres y distancia. La mejor opción es la estación real más cercana con hueco ahora mismo; el resto de estaciones del radio son alternativas reales.',
+    'destination.detail.plan.intro.depart':
+      'Priorizamos bicis disponibles y distancia. La mejor opción es la estación real más cercana con bici ahora mismo; el resto de estaciones del radio son alternativas reales.',
+    'destination.detail.plan.bestLabel': 'Mejor opción',
+    'destination.detail.plan.bestReason.arrive':
+      'La opción más cercana con huecos libres ahora mismo.',
+    'destination.detail.plan.bestReason.depart':
+      'La opción más cercana con bicis disponibles ahora mismo.',
+    'destination.detail.plan.bestUnavailable.arrive':
+      'Ninguna estación cercana tiene huecos libres ahora mismo; mostramos la más cercana como referencia.',
+    'destination.detail.plan.bestUnavailable.depart':
+      'Ninguna estación cercana tiene bicis disponibles ahora mismo; mostramos la más cercana como referencia.',
+    'destination.detail.plan.alternativesTitle': 'Alternativas reales',
+    'destination.detail.plan.alternativesNote':
+      'Solo estaciones reales dentro de {radius} m; no se proponen opciones fuera del radio de búsqueda.',
+    'destination.detail.plan.alternativesNone':
+      'No hay más estaciones dentro del radio de búsqueda.',
+    'destination.detail.plan.stationLink': 'Ver ficha de {name}',
+    'destination.detail.plan.stationMap': 'Ver {name} en OpenStreetMap',
+    'destination.detail.plan.risk.title': 'Riesgo histórico a esta hora ({hours})',
+    'destination.detail.plan.risk.arrive':
+      'Riesgo de quedarse sin huecos: {level} ({percent})',
+    'destination.detail.plan.risk.depart':
+      'Riesgo de quedarse sin bicis: {level} ({percent})',
+    'destination.detail.plan.risk.level.low': 'bajo',
+    'destination.detail.plan.risk.level.medium': 'medio',
+    'destination.detail.plan.risk.level.high': 'alto',
+    'destination.detail.plan.risk.noData':
+      'Sin datos horarios suficientes para esta hora',
+    'destination.detail.plan.risk.disclaimer':
+      'Estimación con perfiles horarios agregados de 30 días; no garantiza la disponibilidad exacta al llegar.',
+    'destination.detail.plan.planLink': 'Planificar trayecto a {name}',
+    'destination.detail.plan.map.title': 'Mapa local: destino y mejor opción',
+    'destination.detail.plan.map.intro':
+      'Esquema aproximado sin escala con las coordenadas reales del destino y las estaciones del plan. La estrella marca la mejor opción según el modo elegido.',
+    'destination.detail.plan.map.loading': 'Cargando mapa local…',
+    'destination.detail.plan.map.destinationPoint': 'Destino: {name}',
+    'destination.detail.plan.map.selected.arrive': 'Mejor opción para llegar: {name}',
+    'destination.detail.plan.map.selected.depart': 'Mejor opción para salir: {name}',
+    'destination.detail.plan.map.legend':
+      '★ Mejor opción seleccionada · números = destino y estaciones alternativas reales · distancias aproximadas desde la mejor opción.',
+    'destination.detail.bestTimes.priority.arrive':
+      'Mostramos primero las horas con más huecos libres porque has elegido llegar.',
+    'destination.detail.bestTimes.priority.depart':
+      'Mostramos primero las horas con más bicis disponibles porque has elegido salir.',
+
     'destination.faq.nearby.question': '¿Qué estaciones de Bizi hay cerca de {name}?',
     'destination.faq.nearby.unavailable':
       'No hay datos de la red de estaciones disponibles en este momento, así que no podemos confirmar qué estaciones de Bizi hay cerca de {name}.',
@@ -416,6 +484,73 @@ export const destinationMessages = defineArea({
       'Approximate coordinates: {lat}, {lon}. {sourceNote}',
     'destination.detail.faq.title': 'Frequently asked questions about {name}',
     'destination.detail.other.title': 'Other destinations',
+
+    'destination.action.planTrip': 'Plan a trip',
+    'destination.index.search.label': 'Search destinations',
+    'destination.index.search.placeholder': 'Name, alias, district or category',
+    'destination.index.search.clear': 'Clear search',
+    'destination.index.category.label': 'Filter by category',
+    'destination.index.category.all': 'All',
+    'destination.index.results.one': '{count} destination',
+    'destination.index.results.other': '{count} destinations',
+    'destination.index.filter.empty.title': 'No destination matches these filters',
+    'destination.index.filter.empty.body':
+      'Try another name, alias or category. You can reset the filters to see all published destinations.',
+    'destination.index.filter.clear': 'Clear filters',
+    'destination.index.card.plan': 'Plan a trip to {name}',
+    'destination.detail.mode.label': 'Are you arriving or leaving?',
+    'destination.detail.mode.arrive': 'Arrive',
+    'destination.detail.mode.arriveHint': 'I need a free dock to leave the bike',
+    'destination.detail.mode.depart': 'Leave',
+    'destination.detail.mode.departHint': 'I need an available bike to pick up',
+    'destination.detail.mode.priority.arrive': 'Current priority: free docks',
+    'destination.detail.mode.priority.depart': 'Current priority: available bikes',
+    'destination.detail.plan.title': 'Best option and alternatives',
+    'destination.detail.plan.intro.arrive':
+      'We prioritise free docks and distance. The best option is the nearest real station with a free dock right now; the other stations within the radius are real alternatives.',
+    'destination.detail.plan.intro.depart':
+      'We prioritise available bikes and distance. The best option is the nearest real station with a bike right now; the other stations within the radius are real alternatives.',
+    'destination.detail.plan.bestLabel': 'Best option',
+    'destination.detail.plan.bestReason.arrive':
+      'The nearest option with free docks right now.',
+    'destination.detail.plan.bestReason.depart':
+      'The nearest option with available bikes right now.',
+    'destination.detail.plan.bestUnavailable.arrive':
+      'No nearby station has free docks right now; we show the nearest one as a reference.',
+    'destination.detail.plan.bestUnavailable.depart':
+      'No nearby station has bikes available right now; we show the nearest one as a reference.',
+    'destination.detail.plan.alternativesTitle': 'Real alternatives',
+    'destination.detail.plan.alternativesNote':
+      'Real stations only within {radius} m; no options outside the search radius are suggested.',
+    'destination.detail.plan.alternativesNone':
+      'There are no more stations within the search radius.',
+    'destination.detail.plan.stationLink': 'View {name} sheet',
+    'destination.detail.plan.stationMap': 'View {name} on OpenStreetMap',
+    'destination.detail.plan.risk.title': 'Historical risk at this hour ({hours})',
+    'destination.detail.plan.risk.arrive':
+      'Risk of no free docks: {level} ({percent})',
+    'destination.detail.plan.risk.depart': 'Risk of no bikes: {level} ({percent})',
+    'destination.detail.plan.risk.level.low': 'low',
+    'destination.detail.plan.risk.level.medium': 'medium',
+    'destination.detail.plan.risk.level.high': 'high',
+    'destination.detail.plan.risk.noData':
+      'Not enough hourly data for this hour',
+    'destination.detail.plan.risk.disclaimer':
+      'Estimate from 30-day aggregated hourly profiles; it does not guarantee exact availability on arrival.',
+    'destination.detail.plan.planLink': 'Plan a trip to {name}',
+    'destination.detail.plan.map.title': 'Local map: destination and best option',
+    'destination.detail.plan.map.intro':
+      'Approximate, not-to-scale sketch with the real coordinates of the destination and the plan stations. The star marks the best option for the selected mode.',
+    'destination.detail.plan.map.loading': 'Loading local map…',
+    'destination.detail.plan.map.destinationPoint': 'Destination: {name}',
+    'destination.detail.plan.map.selected.arrive': 'Best option for arriving: {name}',
+    'destination.detail.plan.map.selected.depart': 'Best option for leaving: {name}',
+    'destination.detail.plan.map.legend':
+      '★ Selected best option · numbers = destination and real alternative stations · approximate distances from the best option.',
+    'destination.detail.bestTimes.priority.arrive':
+      'We show hours with the most free docks first because you chose to arrive.',
+    'destination.detail.bestTimes.priority.depart':
+      'We show hours with the most bikes first because you chose to leave.',
 
     'destination.faq.nearby.question': 'What Bizi stations are near {name}?',
     'destination.faq.nearby.unavailable':

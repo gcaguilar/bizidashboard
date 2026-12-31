@@ -5,11 +5,13 @@ import type { StationSnapshot } from '@/lib/api-types';
 import type { DataState } from '@/lib/data-state';
 import {
   buildBestTimeSlots,
+  buildDestinationStationRisks,
   compareDestinationStations,
   findDestinationBySlug,
   isValidDestinationSlug,
   listLocalizedDestinations,
   resolveDestinationDataState,
+  resolveDestinationDistrictHref,
   selectAlternativeStations,
   selectNearbyStations,
   summarizeAvailability,
@@ -18,6 +20,7 @@ import {
   type DestinationsIndexData,
 } from '@/lib/destinations';
 import { isGrowthCity } from '@/lib/growth-city';
+import { getInstanceTimezone } from '@/lib/instance-config';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/lib/i18n/locales';
 import { localizeDestination } from '@/lib/i18n/destinations-editorial';
 import { inputValidator } from '@/server-functions/input-validator';
@@ -69,6 +72,34 @@ async function loadCurrentStations(): Promise<{
   } catch {
     return { stations: [], generatedAt: fallbackGeneratedAt, dataState: 'error' };
   }
+}
+
+async function loadPublishedDistrictSlugs(): Promise<Set<string>> {
+  try {
+    const { getDistrictSeoRows } = await import('@/lib/seo-districts');
+    const rows = await getDistrictSeoRows();
+    return new Set(rows.map((row) => row.slug));
+  } catch {
+    // Si el censo no está disponible se omiten enlaces en vez de arriesgar 404.
+    return new Set();
+  }
+}
+
+function resolveCurrentHour(timeZone: string, now: Date = new Date()): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(now);
+    const value = Number(parts.find((part) => part.type === 'hour')?.value);
+    if (Number.isFinite(value)) {
+      return ((Math.trunc(value) % 24) + 24) % 24;
+    }
+  } catch {
+    // Si la zona no es válida, se usa la hora local del servidor.
+  }
+  return ((now.getHours() % 24) + 24) % 24;
 }
 
 function getLatestRecordedAt(
@@ -153,7 +184,13 @@ export const getDestinationDetailData = createServerFn({ method: 'GET' })
 
     const destination = localizeDestination(matchedDestination, locale);
 
-    const { stations, generatedAt, dataState: responseDataState } = await loadCurrentStations();
+    const [
+      { stations, generatedAt, dataState: responseDataState },
+      publishedDistrictSlugs,
+    ] = await Promise.all([
+      loadCurrentStations(),
+      loadPublishedDistrictSlugs(),
+    ]);
     const stationDataAvailable = stations.length > 0;
     const nearbyStations = selectNearbyStations(destination, stations);
     const recordedAt = getLatestRecordedAt(nearbyStations);
@@ -183,6 +220,12 @@ export const getDestinationDetailData = createServerFn({ method: 'GET' })
       dailyDemand = loadedDailyDemand;
     }
 
+    const riskHour = resolveCurrentHour(getInstanceTimezone());
+    const districtHref = resolveDestinationDistrictHref(
+      destination.districtSlug,
+      publishedDistrictSlugs,
+    );
+
     return {
       destination,
       generatedAt,
@@ -194,6 +237,9 @@ export const getDestinationDetailData = createServerFn({ method: 'GET' })
       alternatives,
       availability,
       bestTimes: buildBestTimeSlots(profiles, stationIds),
+      districtHref,
+      riskHour,
+      stationRisks: buildDestinationStationRisks(profiles, stationIds, riskHour),
       history: summarizeDestinationHistory(dailyDemand, stationIds),
       comparison: compareDestinationStations(nearbyStations),
     };
