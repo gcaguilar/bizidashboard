@@ -77,6 +77,8 @@ trace.json.gz
 docs/
 !docs/
 docs/*
+!docs/home-redesign/
+docs/home-redesign/**/report.json
 !docs/product/
 !docs/product/datosbizi-observatorio.md
 !docs/product/datosbizi-observatorio-validacion.md
