@@ -46,7 +46,7 @@ export const Route = createFileRoute('/estadisticas/evolucion')({
 });
 
 function EvolutionPage() {
-  const { meta, series, breadcrumbs, structuredData, initialParams } = Route.useLoaderData();
+  const { meta, series, breadcrumbs, structuredData, initialParams, events } = Route.useLoaderData();
 
   return (
     <PageShell>
@@ -63,7 +63,7 @@ function EvolutionPage() {
       <div className="mx-auto mb-4 w-full max-w-[1280px]">
         <SiteBreadcrumbs items={breadcrumbs} />
       </div>
-      <EvolutionClient meta={meta} initialSeries={series} initialParams={initialParams} />
+      <EvolutionClient meta={meta} initialSeries={series} initialParams={initialParams} events={events} />
     </PageShell>
   );
 }

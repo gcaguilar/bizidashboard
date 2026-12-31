@@ -1,6 +1,7 @@
 import type { ComparisonVerdict } from '@/lib/comparison-verdict';
 import { createCompareTranslator } from '@/lib/i18n/compare';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
+import { getComparePhase11Copy } from './compare-phase11-copy';
 
 /**
  * Hero de diagnóstico: traduce la comparación a una conclusión en lenguaje
@@ -17,6 +18,7 @@ export function CompareVerdictHero({
     return null;
   }
   const t = createCompareTranslator(locale);
+  const copy = getComparePhase11Copy(locale);
 
   return (
     <article className="compare-verdict" data-tone={verdict.tone}>
@@ -35,6 +37,9 @@ export function CompareVerdictHero({
       {verdict.recommendation ? (
         <p className="mt-3 text-sm font-bold text-[var(--primary)]">{verdict.recommendation}</p>
       ) : null}
+      <p className="mt-3 border-t border-[var(--border)] pt-2 text-xs leading-relaxed text-[var(--muted)]">
+        {copy.verdictNoWinnerNote}
+      </p>
     </article>
   );
 }

@@ -25,6 +25,7 @@ import {
   trackEvent,
 } from '@/lib/analytics';
 import { DashboardPageViewTracker } from '@/app/dashboard/_components/DashboardPageViewTracker';
+import { useT } from '@/lib/i18n/use-locale';
 import { PageShell } from '@/components/layout/page-shell';
 import {
   DEFAULT_ANALYSIS_DAYS,
@@ -35,6 +36,8 @@ import { RebalancingSummaryCards } from './RebalancingSummaryCards';
 import { RebalancingTable } from './RebalancingTable';
 import { TransferTable } from './TransferTable';
 import { KpiCards } from './KpiCards';
+import { RedistributionEstimatesNotice } from './RedistributionEstimatesNotice';
+import { getDashboardRedistributionCopy } from './dashboard-redistribution-copy';
 
 type Tab = 'estaciones' | 'transferencias' | 'kpis' | 'metodologia';
 
@@ -49,6 +52,9 @@ type TableParams = {
 type Props = {
   districtNames: string[];
   tableParams?: TableParams;
+  initialDistrict?: string;
+  initialDays?: number;
+  onFilterChange?: (next: { district: string; days: number }) => void;
 };
 
 const ANALYSIS_WINDOWS = [7, 15, 30, 60] as const;
@@ -56,10 +62,25 @@ const ANALYSIS_WINDOWS = [7, 15, 30, 60] as const;
 const ANONYMOUS_MAX_WINDOW_DAYS = 30;
 const ALL_DISTRICTS_VALUE = '__all_districts__';
 
-export function RedistribucionClient({ districtNames, tableParams }: Props) {
+export function RedistribucionClient({
+  districtNames,
+  tableParams,
+  initialDistrict,
+  initialDays,
+  onFilterChange,
+}: Props) {
+  const { locale } = useT();
+  const copy = getDashboardRedistributionCopy(locale);
   const [activeTab, setActiveTab] = useState<Tab>('estaciones');
-  const [selectedDistrict, setSelectedDistrict] = useState<string>('');
-  const [selectedDays, setSelectedDays] = useState<number>(DEFAULT_ANALYSIS_DAYS);
+  const [fallbackDistrict, setFallbackDistrict] = useState<string>('');
+  const [fallbackDays, setFallbackDays] = useState<number>(DEFAULT_ANALYSIS_DAYS);
+  const isFilterStateControlled = onFilterChange !== undefined;
+  const selectedDistrict = isFilterStateControlled
+    ? initialDistrict ?? ''
+    : fallbackDistrict;
+  const selectedDays = isFilterStateControlled
+    ? initialDays ?? DEFAULT_ANALYSIS_DAYS
+    : fallbackDays;
   const session = useDeveloperSession();
 
   const districtFilter = selectedDistrict || null;
@@ -72,9 +93,7 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
 
   const report = reportQuery.data;
   const isReportLoading = reportQuery.isFetching;
-  const loadError = reportQuery.error
-    ? 'No se pudo actualizar el informe. Mostramos la última versión disponible.'
-    : null;
+  const loadError = reportQuery.error ? copy.loadError : null;
 
   useEffect(() => {
     if (reportQuery.error) {
@@ -99,20 +118,28 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
   }, [districtFilter, reportQuery.error, selectedDays]);
 
   function handleDistrictChange(value: string) {
-    setSelectedDistrict(value);
+    if (isFilterStateControlled) {
+      onFilterChange?.({ district: value, days: selectedDays });
+    } else {
+      setFallbackDistrict(value);
+    }
   }
 
   function handleDaysChange(value: number) {
-    setSelectedDays(value);
+    if (isFilterStateControlled) {
+      onFilterChange?.({ district: selectedDistrict, days: value });
+    } else {
+      setFallbackDays(value);
+    }
   }
 
   const isUpdatingReport = isReportLoading;
 
   const tabs: Array<{ id: Tab; label: string }> = [
-    { id: 'estaciones', label: `Estaciones (${report?.summary.totalStations ?? 0})` },
-    { id: 'transferencias', label: `Transferencias (${report?.transfers.length ?? 0})` },
-    { id: 'kpis', label: 'KPIs e impacto' },
-    { id: 'metodologia', label: 'Metodología' },
+    { id: 'estaciones', label: copy.tabs.stations(report?.summary.totalStations ?? 0) },
+    { id: 'transferencias', label: copy.tabs.transfers(report?.transfers.length ?? 0) },
+    { id: 'kpis', label: copy.tabs.kpis },
+    { id: 'metodologia', label: copy.tabs.methodology },
   ];
 
   return (
@@ -126,11 +153,14 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
       <div className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-black text-[var(--foreground)]">Redistribución</h1>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--primary)]">
+              {copy.estimates.badge}
+            </p>
+            <h1 className="text-2xl font-black text-[var(--foreground)]">{copy.title}</h1>
             <p className="mt-0.5 text-sm text-[var(--muted)]">
-              Diagnóstico operativo de estaciones · ventana {selectedDays} días ·{' '}
+              {copy.subtitle(selectedDays)}{' '}
               <time dateTime={report?.generatedAt ?? ''}>
-                {report ? formatDateTimeLabel(report.generatedAt) : 'Cargando…'}
+                {report ? formatDateTimeLabel(report.generatedAt) : copy.loading}
               </time>
             </p>
           </div>
@@ -152,15 +182,15 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
               })}
               className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-hover,var(--card))]"
             >
-              Descargar CSV
+              {copy.downloadCsv}
             </TrackedAnchor>
           ) : (
             <a
               href={buildLoginHref('/dashboard/redistribucion')}
               className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-hover,var(--card))]"
-              title="Las exportaciones y las ventanas largas requieren una cuenta"
+              title={copy.loginTitle}
             >
-              Inicia sesión para descargar CSV
+              {locale === 'en' ? 'Sign in to download CSV' : 'Inicia sesión para descargar CSV'}
             </a>
           )}
         </div>
@@ -185,14 +215,14 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
             }}
           >
             <SelectTrigger
-              aria-label="Filtrar redistribución por barrio"
+              aria-label={copy.filters.districtAria}
               className="min-h-9 min-w-[230px] bg-[var(--card)]"
             >
               <SelectValue />
               <SelectIcon />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL_DISTRICTS_VALUE}>Todos los barrios</SelectItem>
+              <SelectItem value={ALL_DISTRICTS_VALUE}>{copy.filters.allDistricts}</SelectItem>
               {districtNames.map((d) => (
                 <SelectItem key={d} value={d}>
                   {d}
@@ -218,7 +248,7 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
             }}
           >
             <SelectTrigger
-              aria-label="Cambiar ventana temporal del informe"
+              aria-label={copy.filters.daysAria}
               className="min-h-9 min-w-[190px] bg-[var(--card)]"
             >
               <SelectValue />
@@ -231,7 +261,7 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
 
                 return (
                   <SelectItem key={d} value={String(d)} disabled={needsAccount}>
-                    Últimos {d} días{needsAccount ? ' · requiere cuenta' : ''}
+                    {copy.filters.daysOption(d, needsAccount)}
                   </SelectItem>
                 );
               })}
@@ -239,14 +269,16 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
           </Select>
 
           {isUpdatingReport && (
-            <span className="self-center text-xs text-[var(--muted)] animate-pulse">
-              Actualizando…
+            <span className="self-center text-xs text-[var(--muted)] animate-pulse" role="status">
+              {copy.updating}
             </span>
           )}
         </div>
 
+        <RedistributionEstimatesNotice className="mt-4" />
+
         {loadError ? (
-          <Alert variant="warning">{loadError}</Alert>
+          <Alert variant="warning" className="mt-4">{loadError}</Alert>
         ) : null}
       </div>
 
@@ -284,7 +316,7 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
           setActiveTab(nextTab);
         }}
       >
-        <TabsList className="mb-4 gap-1" aria-label="Secciones del informe de redistribución">
+        <TabsList className="mb-4 gap-1" aria-label={copy.tabs.listLabel}>
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.id}
@@ -310,10 +342,12 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
         </TabsContent>
 
         <TabsContent className="space-y-6" value="transferencias">
+          <RedistributionEstimatesNotice variant="compact" />
           {report ? <TransferTable transfers={report.transfers} /> : null}
         </TabsContent>
 
         <TabsContent className="space-y-6" value="kpis">
+          <RedistributionEstimatesNotice variant="compact" />
           {report ? <KpiCards kpis={report.kpis} baseline={report.baselineComparison} /> : null}
         </TabsContent>
 
@@ -328,52 +362,50 @@ export function RedistribucionClient({ districtNames, tableParams }: Props) {
 // ─── Methodology tab ─────────────────────────────────────────────────────────
 
 function MetodologiaPanel() {
+  const { locale } = useT();
+  const copy = getDashboardRedistributionCopy(locale).methodology;
+
   return (
-    <div className="prose prose-sm max-w-none rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 text-[var(--foreground)]">
-      <h2>Cómo funciona el sistema de redistribución</h2>
-
-      <h3>1. Diagnóstico estructural (clasificación A-F)</h3>
-      <p>
-        Cada estación se clasifica según su comportamiento histórico en los últimos N días. La clasificación
-        se basa en ocupación media, porcentaje de tiempo vacía/llena, rotación relativa e immobilidad.
-        El sistema tiene 6 clases: <strong>A Sobrestock</strong>, <strong>B Déficit</strong>,{' '}
-        <strong>C Saturación puntual</strong>, <strong>D Vaciado puntual</strong>,{' '}
-        <strong>E Equilibrada</strong> y <strong>F Revisar dato</strong>.
-      </p>
-
-      <h3>2. Tipología inferida</h3>
-      <p>
-        El tipo de estación (residencial, oficinas, intermodal, turística, ocio, mixta) se infiere
-        automáticamente de los patrones horarios históricos. Esto define la <em>banda objetivo</em>:
-        el rango de ocupación aceptable para cada tipo y franja horaria.
-      </p>
-
-      <h3>3. Predicción de riesgo (1h/3h)</h3>
-      <p>
-        Se estima la probabilidad de vaciado o llenado en las próximas 1 y 3 horas mezclando el estado
-        actual con el patrón histórico esperado. La influencia del estado actual decrece con el horizonte.
-      </p>
-
-      <h3>4. Red y elasticidad</h3>
-      <p>
-        Antes de urgir una intervención, el sistema evalúa si las estaciones cercanas (radio 500m) pueden
-        absorber la demanda. Si existen alternativas robustas, la urgencia se reduce hasta un 50%.
-      </p>
-
-      <h3>5. Origen-destino y logística</h3>
-      <p>
-        El algoritmo de matching empareja donantes (exceso) con receptoras (déficit) considerando
-        distancia, urgencia relativa y zona. Cada transferencia incluye número de bicis, ventana horaria
-        sugerida, impacto esperado y coste logístico normalizado.
-      </p>
-
-      <h3>Limitaciones</h3>
-      <ul>
-        <li>No hay datos de viajes individuales ni ID de bicicleta.</li>
-        <li>El clima y eventos no se modelan explícitamente (solo a través del patrón histórico).</li>
-        <li>Las predicciones son estimaciones estadísticas, no certezas.</li>
-        <li>Los umbrales son configurables y deben calibrarse tras observar resultados reales.</li>
-      </ul>
+    <div className="space-y-4">
+      <section className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 text-[var(--foreground)] shadow-[var(--shadow-soft)]">
+        <h2 className="text-lg font-black text-[var(--foreground)]">{copy.title}</h2>
+        <p className="mt-2 text-sm text-[var(--muted)]">{copy.intro}</p>
+      </section>
+      <div className="grid gap-3 md:grid-cols-2">
+        {copy.sections.map((section) => (
+          <article
+            key={section.title}
+            className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--shadow-soft)]"
+          >
+            <h3 className="text-sm font-black text-[var(--foreground)]">{section.title}</h3>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">{section.body}</p>
+          </article>
+        ))}
+      </div>
+      <section className="grid gap-3 md:grid-cols-2">
+        <article className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--shadow-soft)]">
+          <h3 className="text-sm font-black text-[var(--foreground)]">{copy.permissionsTitle}</h3>
+          <ul className="mt-2 space-y-1.5 text-xs text-[var(--muted)]">
+            {copy.permissions.map((item) => (
+              <li key={item} className="flex gap-1.5">
+                <span aria-hidden="true" className="shrink-0 text-[var(--primary)]">›</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </article>
+        <article className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--shadow-soft)]">
+          <h3 className="text-sm font-black text-[var(--foreground)]">{copy.limitationsTitle}</h3>
+          <ul className="mt-2 space-y-1.5 text-xs text-[var(--muted)]">
+            {copy.limitations.map((item) => (
+              <li key={item} className="flex gap-1.5">
+                <span aria-hidden="true" className="shrink-0 text-[var(--warning)]">›</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </article>
+      </section>
     </div>
   );
 }

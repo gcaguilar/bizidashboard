@@ -1,18 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { getBrandName, getCityName, getSystemName } from '@/lib/site';
-import { buildSeoHead } from '@/lib/seo-head'
+import { buildSeoHead } from '@/lib/seo-head';
 import { fetchSeoLandingData } from '@/server-functions/seo-landing';
 import { PageShell } from '@/components/layout/page-shell';
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
 import { TrackedLink } from '@/app/_components/TrackedLink';
-import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
-import { formatDateLabel } from '@/lib/format';
+import {
+  buildBreadcrumbStructuredData,
+  createRootBreadcrumbs,
+  navBreadcrumb,
+} from '@/lib/breadcrumbs';
 import { appRoutes, toAbsoluteRouteUrl } from '@/lib/routes';
-import { Card } from '@/components/ui/card';
 import { toJsonLdScript } from '@/lib/structured-data';
-import { resolveRouteKeyFromPathname } from '@/lib/analytics/events';
 import { RouteErrorReporter } from '@/lib/route-error-reporting';
+import { useLocale } from '@/lib/i18n/use-locale';
+import { RedistributionPage } from './redistribucion/_components/RedistributionPage';
+import { getRedistributionCopy } from './redistribucion/_components/redistribution-copy';
 
 export const REDISTRIBUCION_CACHE_CONTROL =
   'public, max-age=300, s-maxage=1800, stale-while-revalidate=3600';
@@ -25,7 +28,7 @@ export const Route = createFileRoute('/estadisticas/redistribucion')({
   head: ({ loaderData }) =>
     buildSeoHead({
       title: `Redistribución ${getSystemName()} ${getCityName()} - ${getBrandName()}`,
-      description: 'Consulta qué estaciones muestran falta o exceso de bicis y dónde conviene revisar el equilibrio de la red.',
+      description: `Entiende el equilibrio de la red de ${getSystemName()} ${getCityName()}: faltas y acumulaciones recurrentes, ventana de 15 días, límites de los datos y diagnóstico operativo avanzado.`,
       path: appRoutes.statsRedistribucion(),
       robots: loaderData?.indexability.indexable ? undefined : 'noindex, follow',
     }),
@@ -34,20 +37,27 @@ export const Route = createFileRoute('/estadisticas/redistribucion')({
 });
 
 function RedistribucionErrorPage({ error }: { error: unknown }) {
+  const locale = useLocale();
+  const copy = getRedistributionCopy(locale);
+
   return (
     <PageShell>
       <RouteErrorReporter error={error} area="route.stats.redistribution" />
       <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Datos parciales</p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          Redistribución temporalmente no disponible
-        </h1>
-        <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          No pudimos cargar esta página ahora mismo. Vuelve a intentarlo en unos minutos o revisa el estado del sistema.
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+          {copy.errorEyebrow}
         </p>
+        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
+          {copy.errorTitle}
+        </h1>
+        <p className="mt-3 text-sm text-[var(--muted)] md:text-base">{copy.errorBody}</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <TrackedLink href={appRoutes.status()} className="ui-primary-button">Ver estado</TrackedLink>
-          <TrackedLink href={appRoutes.statsHub()} className="ui-inline-action">Volver a estadísticas</TrackedLink>
+          <TrackedLink href={appRoutes.status()} className="ui-primary-button">
+            {copy.errorStatus}
+          </TrackedLink>
+          <TrackedLink href={appRoutes.statsHub()} className="ui-inline-action">
+            {copy.errorBack}
+          </TrackedLink>
         </div>
       </header>
     </PageShell>
@@ -56,12 +66,29 @@ function RedistribucionErrorPage({ error }: { error: unknown }) {
 
 function RedistribucionPage() {
   const { config, content } = Route.useLoaderData();
-  const canonicalPath = '/estadisticas/redistribucion';
-  const breadcrumbs = createRootBreadcrumbs({ label: config.title, href: canonicalPath });
+  const locale = useLocale();
+  const copy = getRedistributionCopy(locale);
+  const canonicalPath = appRoutes.statsRedistribucion();
+  const breadcrumbs = createRootBreadcrumbs(navBreadcrumb('stats'), {
+    label: copy.breadcrumbCurrent,
+    href: canonicalPath,
+  }).map((item, index) => {
+    if (index === 0) {
+      return { ...item, label: copy.breadcrumbHome };
+    }
+    if (index === 1) {
+      return { ...item, label: copy.breadcrumbStats };
+    }
+    return item;
+  });
+  const headerBreadcrumbs = breadcrumbs.map((item) => ({
+    label: item.label,
+    href: item.href ?? undefined,
+  }));
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
-      buildBreadcrumbStructuredData(breadcrumbs),
+      buildBreadcrumbStructuredData(breadcrumbs, locale),
       {
         '@type': 'CollectionPage',
         name: config.title,
@@ -74,68 +101,22 @@ function RedistribucionPage() {
 
   return (
     <PageShell>
-      <PublicPageViewTracker pageType="seo_hub" template="statistics_subpage" pageSlug="redistribucion" />
-      <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }} />
-      <SiteBreadcrumbs items={breadcrumbs} />
-
-      <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">{config.heroKicker}</p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">{config.title}</h1>
-        <p className="mt-3 text-sm text-[var(--muted)] md:text-base">{content.summary}</p>
-        <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
-          <span className="ui-chip">{config.cadenceLabel}</span>
-          <span className="ui-chip">Actualizado {formatDateLabel(content.generatedAt)}</span>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <TrackedLink href={appRoutes.statsEstaciones()} ctaEvent={{ source: 'redistribucion_page', ctaId: 'view_problem_stations', destination: 'stats_estaciones', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-primary-button">Ver estaciones con problemas</TrackedLink>
-          <TrackedLink href={appRoutes.dashboardRedistribucion()} ctaEvent={{ source: 'redistribucion_page', ctaId: 'view_full_analysis', destination: 'dashboard_redistribucion', sourceRole: 'hub', destinationRole: 'dashboard', transitionKind: 'to_dashboard' }} className="ui-inline-action">Ver el análisis completo</TrackedLink>
-        </div>
-      </header>
-
-      {content.emptyReason ? (
-        <section className="rounded-2xl border border-[var(--warning)]/30 bg-[var(--warning)]/12 px-4 py-3 text-sm text-[var(--foreground)] shadow-[var(--shadow-soft)]">
-          <p className="font-semibold">Datos parciales</p>
-          <p className="mt-1 text-xs text-[var(--muted)]">{content.emptyReason}</p>
-        </section>
-      ) : null}
-
-      {content.stats.length > 0 && (
-        <section className="grid gap-4 md:grid-cols-3">
-          {content.stats.map((stat) => (
-            <article key={stat.label} className="ui-section-card">
-              <p className="stat-label">{stat.label}</p>
-              <p className="stat-value">{stat.value}</p>
-              <p className="text-xs text-[var(--muted)]">{stat.detail}</p>
-            </article>
-          ))}
-        </section>
-      )}
-
-      {content.sectionItems.length > 0 && (
-        <section className="ui-section-card">
-          <h2 className="text-xl font-black text-[var(--foreground)]">{content.sectionTitle}</h2>
-          <div className="mt-2 grid gap-3 md:grid-cols-2">
-            {content.sectionItems.map((item) => {
-              const body = (
-                <>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[var(--foreground)]">{item.title}</p>
-                    <p className="mt-1 text-[11px] text-[var(--muted)]">{item.detail}</p>
-                  </div>
-                </>
-              );
-              if (!item.href) {
-                return <Card key={`${item.title}-${item.detail}`} variant="stat" className="flex-row items-center justify-between gap-3 px-4 py-3">{body}</Card>;
-              }
-              return (
-                <TrackedLink key={`${item.title}-${item.href}`} href={item.href} navigationEvent={{ source: 'redistribucion_page_items', destination: resolveRouteKeyFromPathname(item.href), sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="group block transition hover:-translate-y-0.5">
-                  <Card variant="stat" className="flex-row items-center justify-between gap-3 px-4 py-3 transition-colors group-hover:border-[var(--primary)]/40">{body}</Card>
-                </TrackedLink>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <PublicPageViewTracker
+        pageType="seo_hub"
+        template="statistics_subpage"
+        pageSlug="redistribucion"
+      />
+      <script
+        type="application/ld+json"
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }}
+      />
+      <RedistributionPage
+        config={config}
+        content={content}
+        locale={locale}
+        breadcrumbs={headerBreadcrumbs}
+      />
     </PageShell>
   );
 }

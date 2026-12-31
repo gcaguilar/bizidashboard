@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { buildSeoHead } from '@/lib/seo-head';
-import { z } from 'zod';
 import { PublicSearchForm } from '@/app/_components/PublicSearchForm';
 import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { CompareHubContent } from '@/app/comparar/_components/CompareHubContent';
+import { compareSearchSchema, parseCompareSearch } from '@/app/comparar/_components/compare-model';
 import { appRoutes } from '@/lib/routes';
 import { PageShell } from '@/components/layout/page-shell';
 import { getCompareHubLoaderData } from '@/server-functions/comparar';
@@ -27,12 +27,7 @@ function resolveRouteLocale(match: unknown): Locale {
 
 export const Route = createFileRoute('/comparar')({
   ssr: 'data-only',
-  validateSearch: z.object({
-    dimension: z.string().optional(),
-    left: z.string().optional(),
-    right: z.string().optional(),
-    scope: z.string().optional(),
-  }),
+  validateSearch: compareSearchSchema,
   head: ({ match }) => {
     const locale = resolveRouteLocale(match);
     const t = createCompareTranslator(locale);
@@ -111,11 +106,12 @@ export function ComparePageContent({
 }: ComparePageContentProps) {
   const t = createCompareTranslator(locale);
   const localize = (path: string) => localizeGrowthPublicPath(path, locale);
+  const normalizedSearch = parseCompareSearch(search);
   const initialQuery = {
-    dimensionId: search.dimension ?? null,
-    leftId: search.left ?? null,
-    rightId: search.right ?? null,
-    scopeId: search.scope ?? null,
+    dimensionId: normalizedSearch.dimension ?? null,
+    leftId: normalizedSearch.left ?? null,
+    rightId: normalizedSearch.right ?? null,
+    scopeId: normalizedSearch.scope ?? null,
   };
 
   return (

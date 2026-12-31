@@ -69,6 +69,42 @@ describe('dashboard search schema', () => {
     }
   });
 
+  it('accepts numbers and booleans serialized by the router', () => {
+    const parsed = dashboardSearchSchema.parse({
+      q: 101,
+      stationId: 102,
+      onlyWithBikes: 1,
+      onlyWithAnchors: true,
+      onlyFavorites: 1,
+      rankingSearch: 42,
+      rankingShowAll: 1,
+    });
+
+    expect(parsed.q).toBe('101');
+    expect(parsed.stationId).toBe('102');
+    expect(parsed.onlyWithBikes).toBe('1');
+    expect(parsed.onlyWithAnchors).toBe('1');
+    expect(parsed.onlyFavorites).toBe('1');
+    expect(parsed.rankingSearch).toBe('42');
+    expect(parsed.rankingShowAll).toBe('1');
+  });
+
+  it('rejects invalid serialized flags and non-scalar query values', () => {
+    expect(dashboardSearchSchema.safeParse({ onlyWithBikes: 'yes' }).success).toBe(false);
+    expect(dashboardSearchSchema.safeParse({ q: ['101'] }).success).toBe(false);
+    expect(dashboardSearchSchema.safeParse({ onlyWithAnchors: {} }).success).toBe(false);
+  });
+
+  it('treats serialized false flags as absent', () => {
+    const parsed = dashboardSearchSchema.parse({
+      onlyWithBikes: 0,
+      onlyWithAnchors: false,
+    });
+
+    expect(parsed.onlyWithBikes).toBeUndefined();
+    expect(parsed.onlyWithAnchors).toBeUndefined();
+  });
+
   it('strips repeated wrapping quotes from station ids', () => {
     expect(normalizeStationIdValue('""2""')).toBe('2');
     expect(normalizeStationIdValue('"2"')).toBe('2');

@@ -50,6 +50,7 @@ type MapEngineProps = {
   nearestDistanceMeters?: number | null;
   userLocation?: Coordinates | null;
   onViewStateCommit?: (state: DashboardMapViewState) => void;
+  showStationList?: boolean;
 };
 
 function getDefaultViewState() {
@@ -208,6 +209,7 @@ export function MapEngine({
   nearestDistanceMeters,
   userLocation,
   onViewStateCommit,
+  showStationList = true,
 }: MapEngineProps) {
   const { locale, t } = useT();
   const mapRef = useRef<MapRef | null>(null);
@@ -512,6 +514,7 @@ export function MapEngine({
             latitude={popupStation.lat}
             offset={18}
             closeOnClick={false}
+            focusAfterOpen={false}
             className="station-map-popup"
             onClose={() => setDismissedPopupId(selectedStationId ?? null)}
           >
@@ -567,18 +570,20 @@ export function MapEngine({
         ) : null}
       </Map>
 
-      <MapStationList
-        stations={stations}
-        selectedStationId={selectedStationId}
-        referencePoint={
-          userLocation ??
-          viewCenter ?? {
-            latitude: initialViewState?.latitude ?? getDefaultViewState().latitude,
-            longitude: initialViewState?.longitude ?? getDefaultViewState().longitude,
+      {showStationList ? (
+        <MapStationList
+          stations={stations}
+          selectedStationId={selectedStationId}
+          referencePoint={
+            userLocation ??
+            viewCenter ?? {
+              latitude: initialViewState?.latitude ?? getDefaultViewState().latitude,
+              longitude: initialViewState?.longitude ?? getDefaultViewState().longitude,
+            }
           }
-        }
-        onSelect={handleListSelect}
-      />
+          onSelect={handleListSelect}
+        />
+      ) : null}
     </>
   );
 }

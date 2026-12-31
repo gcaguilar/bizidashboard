@@ -152,6 +152,7 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
       timeWindow: search.timeWindow ?? ('30d' as const),
       onlyWithBikes: Boolean(search.onlyWithBikes),
       onlyWithAnchors: Boolean(search.onlyWithAnchors),
+      onlyFavorites: Boolean(search.onlyFavorites),
       mapViewState: resolveDashboardMapViewFromSearch(search),
       month: search.month ?? null,
     }),
@@ -174,6 +175,7 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
   const activeWindowId = parsedSearch.timeWindow;
   const onlyWithBikes = parsedSearch.onlyWithBikes;
   const onlyWithAnchors = parsedSearch.onlyWithAnchors;
+  const onlyFavorites = parsedSearch.onlyFavorites;
   const mapViewState = parsedSearch.mapViewState;
 
   const { favoriteStationIds, toggleFavoriteStation } = useFavoriteStations();
@@ -194,9 +196,13 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
         return false;
       }
 
+      if (onlyFavorites && !favoriteStationIds.includes(station.id)) {
+        return false;
+      }
+
       return true;
     });
-  }, [onlyWithAnchors, onlyWithBikes, stationsData.stations]);
+  }, [favoriteStationIds, onlyWithAnchors, onlyWithBikes, onlyFavorites, stationsData.stations]);
 
   const activeWindow =
     TIME_WINDOWS.find((window) => window.id === activeWindowId) ?? TIME_WINDOWS[1];
@@ -250,6 +256,10 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
 
     return buildStationDistrictMap(stationsData.stations, districts);
   }, [districts, stationsData.stations]);
+  const districtByStationId = useMemo(
+    () => Object.fromEntries(stationDistrictMap),
+    [stationDistrictMap]
+  );
 
   const nearestStation = useMemo(() => {
     if (!userLocation || stationsData.stations.length === 0) {
@@ -293,6 +303,7 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
             searchQuery,
             onlyWithBikes,
             onlyWithAnchors,
+            onlyFavorites,
             mapViewState,
             ...partial,
           });
@@ -307,6 +318,7 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
       navigate,
       onlyWithAnchors,
       onlyWithBikes,
+      onlyFavorites,
       searchQuery,
       selectedStationId,
       viewMode,
@@ -456,6 +468,34 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
     [dashboardRouteKey, onlyWithAnchors, updateUrlState]
   );
 
+  const handleToggleOnlyFavorites = useCallback(
+    (value: boolean) => {
+      if (value === onlyFavorites) {
+        return;
+      }
+
+      trackEvent(
+        buildFilterChangeEvent({
+          surface: 'dashboard',
+          routeKey: dashboardRouteKey,
+          module: 'only_favorites',
+          source: 'dashboard_header',
+          destination: value ? 'enabled' : 'disabled',
+        })
+      );
+      updateUrlState({ onlyFavorites: value });
+    },
+    [dashboardRouteKey, onlyFavorites, updateUrlState]
+  );
+
+  const handleClearFilters = useCallback(() => {
+    updateUrlState({
+      onlyWithBikes: false,
+      onlyWithAnchors: false,
+      onlyFavorites: false,
+    });
+  }, [updateUrlState]);
+
   const handleChangeSearch = useCallback(
     (value: string) => {
       updateUrlState({ searchQuery: value });
@@ -504,7 +544,7 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
   const nearestStationInfo = nearestStation
     ? stationsData.stations.find((station) => station.id === nearestStation.stationId) ?? null
     : null;
-  const hasAvailabilityFilter = onlyWithBikes || onlyWithAnchors;
+  const hasAvailabilityFilter = onlyWithBikes || onlyWithAnchors || onlyFavorites;
   const nearestMessage = nearestStationInfo && nearestStation
     ? `📍 Estación más cercana: ${nearestStationInfo.name} · A ${formatDistanceMeters(nearestStation.distanceMeters)} de ti`
     : geolocationError
@@ -564,6 +604,9 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
             onlyWithAnchors={onlyWithAnchors}
             onToggleOnlyWithBikes={handleToggleOnlyWithBikes}
             onToggleOnlyWithAnchors={handleToggleOnlyWithAnchors}
+            onlyFavorites={onlyFavorites}
+            onToggleOnlyFavorites={handleToggleOnlyFavorites}
+            onClearFilters={handleClearFilters}
             filteredStationsCount={filteredStations.length}
             totalStationsCount={totalStationsCount}
             filteredOutCount={hasAvailabilityFilter ? filteredOutCount : 0}
@@ -605,16 +648,6 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
             mode={viewMode}
           />
 
-          {shouldShowDataStateNotice(dashboardDataState) ? (
-            <DataStateNotice
-              state={dashboardDataState}
-              subject="el mapa avanzado"
-              description="Todos los paneles comparten el mismo snapshot de cobertura, estado y rankings. Si este banner marca cobertura parcial o dataset antiguo, el resto de widgets heredan esa misma limitacion."
-              href={appRoutes.status()}
-              actionLabel="Abrir estado"
-            />
-          ) : null}
-
           <Tabs
             value={viewMode}
             onValueChange={(value) => {
@@ -631,10 +664,7 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
               }
             }}
           >
-            <div className="space-y-4">
-              <ModeHeader activeMode={viewMode} onChangeMode={handleChangeMode} />
-              <ModeIntroBanner mode={viewMode} />
-            </div>
+            <ModeHeader activeMode={viewMode} onChangeMode={handleChangeMode} />
 
             <TabsContent value="overview" className="mt-6">
               <ViewErrorBoundary fallback={<div className="h-96 flex items-center justify-center rounded-xl bg-[var(--secondary)] text-sm text-[var(--muted)]">Error al cargar la vista de resumen.</div>}>
@@ -663,6 +693,8 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
                     baseline={initialData.baseline}
                     topFrictionStationName={topFrictionStationName}
                     alerts={alertsData}
+                    searchQuery={searchQuery}
+                    districtByStationId={districtByStationId}
                   />}
                 </Suspense>
               </ViewErrorBoundary>
@@ -695,6 +727,8 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
                     dailyInsight={systemMetrics.dailyInsight}
                     topFrictionStationName={topFrictionStationName}
                     activeAlertsCount={systemMetrics.activeAlerts.length}
+                    searchQuery={searchQuery}
+                    districtByStationId={districtByStationId}
                   />}
                 </Suspense>
               </ViewErrorBoundary>
@@ -744,6 +778,18 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
             </TabsContent>
           </Tabs>
 
+          <ModeIntroBanner mode={viewMode} />
+
+          {shouldShowDataStateNotice(dashboardDataState) ? (
+            <DataStateNotice
+              state={dashboardDataState}
+              subject="el mapa avanzado"
+              description="Todos los paneles comparten el mismo snapshot de cobertura, estado y rankings. Si este banner marca cobertura parcial o dataset antiguo, el resto de widgets heredan esa misma limitacion."
+              href={appRoutes.status()}
+              actionLabel="Abrir estado"
+            />
+          ) : null}
+
           <DashboardQuickLinks selectedStationDetailUrl={selectedStationDetailUrl} currentMonth={parsedSearch.month} />
         </>
       ) : (
@@ -767,16 +813,6 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
             }}
           />
 
-          {shouldShowDataStateNotice(dashboardDataState) ? (
-            <DataStateNotice
-              state={dashboardDataState}
-              subject="el mapa rápido"
-              description="Los datos y el mapa comparten el mismo snapshot. Si el banner indica cobertura parcial, el resto de widgets también."
-              href={appRoutes.status()}
-              actionLabel="Abrir estado"
-            />
-          ) : null}
-
           <QuickOverviewView
             filteredStations={filteredStations}
             totalStations={totalStationsCount}
@@ -797,7 +833,19 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
             updatedText={updatedText}
             topFrictionStationName={topFrictionStationName}
             alerts={alertsData}
+            searchQuery={searchQuery}
+            districtByStationId={districtByStationId}
           />
+
+          {shouldShowDataStateNotice(dashboardDataState) ? (
+            <DataStateNotice
+              state={dashboardDataState}
+              subject="el mapa rápido"
+              description="Los datos y el mapa comparten el mismo snapshot. Si el banner indica cobertura parcial, el resto de widgets también."
+              href={appRoutes.status()}
+              actionLabel="Abrir estado"
+            />
+          ) : null}
         </>
       )}
 

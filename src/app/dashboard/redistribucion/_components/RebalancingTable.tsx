@@ -71,6 +71,8 @@ import {
   buildExportResultEvent,
   trackEvent,
 } from '@/lib/analytics';
+import { useT } from '@/lib/i18n/use-locale';
+import { getDashboardRedistributionCopy } from './dashboard-redistribution-copy';
 
 type TableParams = {
   sort?: string;
@@ -278,7 +280,9 @@ const columns: ColumnDef<typeof features, StationDiagnostic>[] = [
     enableSorting: false,
   },
   {
-    accessorKey: 'stationName',
+    id: 'stationName',
+    accessorFn: (row) =>
+      `${row.stationName} ${row.stationId} ${row.districtName ?? ''} ${row.inferredType}`,
     header: 'Estación',
     cell: ({ row }) => (
       <>
@@ -395,6 +399,8 @@ function FilterSelect({
 export function RebalancingTable({ diagnostics, initialParams }: Props) {
   const navigate = useNavigate();
   const search = rebalancingRouteApi.useSearch();
+  const { locale } = useT();
+  const copy = getDashboardRedistributionCopy(locale);
 
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [sorting, setSorting] = useState<SortingState>(() => {
@@ -486,6 +492,8 @@ export function RebalancingTable({ diagnostics, initialParams }: Props) {
     }
 
     const nextSearch: Record<string, string | number | undefined> = {
+      district: search.district,
+      days: search.days,
       sort: params.get('sort') ?? undefined,
       filter: params.get('filter') ?? undefined,
       search: params.get('search') ?? undefined,
@@ -810,7 +818,7 @@ export function RebalancingTable({ diagnostics, initialParams }: Props) {
                       <TableCell colSpan={11} className="border-b border-[var(--border)] bg-[var(--surface-secondary,var(--card))] px-4 pb-4 pt-2">
                         <div className="grid gap-4 text-xs sm:grid-cols-2">
                           <div>
-                            <p className="mb-1 font-semibold text-[var(--foreground)]">Razones de clasificación</p>
+                            <p className="mb-1 font-semibold text-[var(--foreground)]">{copy.risk.classificationReasons}</p>
                             <ul className="space-y-1 text-[var(--muted)]">
                               {diagnostic.classificationReasons.map((r, i) => (
                                 <li key={i} className="flex gap-1">
@@ -821,7 +829,7 @@ export function RebalancingTable({ diagnostics, initialParams }: Props) {
                             </ul>
                           </div>
                           <div>
-                            <p className="mb-1 font-semibold text-[var(--foreground)]">Razones de acción</p>
+                            <p className="mb-1 font-semibold text-[var(--foreground)]">{copy.risk.actionReasons}</p>
                             <ul className="space-y-1 text-[var(--muted)]">
                               {diagnostic.actionReasons.map((r, i) => (
                                 <li key={i} className="flex gap-1">
@@ -832,20 +840,61 @@ export function RebalancingTable({ diagnostics, initialParams }: Props) {
                             </ul>
                           </div>
                           <div>
-                            <p className="mb-1 font-semibold text-[var(--foreground)]">Predicción</p>
-                            <p className="text-[var(--muted)]">
-                              Riesgo vacío 1h: <strong>{Math.round(diagnostic.risk.riskEmptyAt1h * 100)}%</strong>{' '}
-                              · Riesgo lleno 1h: <strong>{Math.round(diagnostic.risk.riskFullAt1h * 100)}%</strong>{' '}
-                              · Autocorrección:{' '}
-                              <strong>{Math.round(diagnostic.risk.selfCorrectionProbability * 100)}%</strong>
-                              {diagnostic.risk.estimatedRecoveryMinutes !== null &&
-                                ` · Recuperación: ~${diagnostic.risk.estimatedRecoveryMinutes} min`}
+                            <p className="mb-1 font-semibold text-[var(--foreground)]">
+                              {copy.risk.prediction}
+                            </p>
+                            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[var(--muted)] sm:grid-cols-3">
+                              <div>
+                                <dt className="text-[10px] uppercase tracking-[0.08em]">{copy.risk.riskEmpty1h}</dt>
+                                <dd className="font-bold text-[var(--foreground)]">
+                                  {Math.round(diagnostic.risk.riskEmptyAt1h * 100)}%
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] uppercase tracking-[0.08em]">{copy.risk.riskFull1h}</dt>
+                                <dd className="font-bold text-[var(--foreground)]">
+                                  {Math.round(diagnostic.risk.riskFullAt1h * 100)}%
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] uppercase tracking-[0.08em]">{copy.risk.riskEmpty3h}</dt>
+                                <dd className="font-bold text-[var(--foreground)]">
+                                  {Math.round(diagnostic.risk.riskEmptyAt3h * 100)}%
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] uppercase tracking-[0.08em]">{copy.risk.riskFull3h}</dt>
+                                <dd className="font-bold text-[var(--foreground)]">
+                                  {Math.round(diagnostic.risk.riskFullAt3h * 100)}%
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] uppercase tracking-[0.08em]">{copy.risk.confidence}</dt>
+                                <dd className="font-bold text-[var(--foreground)]">
+                                  {Math.round(diagnostic.risk.confidence * 100)}%
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] uppercase tracking-[0.08em]">{copy.risk.selfCorrection}</dt>
+                                <dd className="font-bold text-[var(--foreground)]">
+                                  {Math.round(diagnostic.risk.selfCorrectionProbability * 100)}%
+                                </dd>
+                              </div>
+                            </dl>
+                            <p className="mt-1.5 text-[var(--muted)]">
+                              {copy.risk.recovery}:{' '}
+                              <strong className="text-[var(--foreground)]">
+                                {diagnostic.risk.estimatedRecoveryMinutes !== null
+                                  ? `~${diagnostic.risk.estimatedRecoveryMinutes} ${copy.risk.minutes}`
+                                  : copy.risk.noRecovery}
+                              </strong>
                             </p>
                           </div>
                           <div>
-                            <p className="mb-1 font-semibold text-[var(--foreground)]">Red cercana</p>
+                            <p className="mb-1 font-semibold text-[var(--foreground)]">{copy.risk.network}</p>
                             <p className="text-[var(--muted)]">
-                              {diagnostic.network.nearbyStationCount ?? diagnostic.network.nearbyStations.length} estaciones en radio 500m · Ajuste urgencia:{' '}
+                              {diagnostic.network.nearbyStationCount ?? diagnostic.network.nearbyStations.length}{' '}
+                              {copy.risk.nearbyStations} · {copy.risk.urgencyAdjustment}:{' '}
                               {Math.round(diagnostic.network.urgencyAdjustment * 100)}%
                             </p>
                           </div>

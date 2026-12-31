@@ -3,6 +3,8 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeaderCard } from '@/components/layout/page-header-card';
+import { useT } from '@/lib/i18n/use-locale';
+import { getDashboardCopy } from './dashboard-copy';
 
 type QuickHeaderProps = {
   searchQuery: string;
@@ -23,14 +25,17 @@ export function QuickHeader({
   updatedText,
   onSwitchToFull,
 }: QuickHeaderProps) {
+  const { locale } = useT();
+  const copy = getDashboardCopy(locale);
+
   return (
     <PageHeaderCard>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">Vista rápida</p>
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">{copy.quick.eyebrow}</p>
             <h1 className="truncate text-xl font-bold tracking-tight text-[var(--foreground)]">
-              Resumen operativo
+              {copy.quick.title}
             </h1>
           </div>
 
@@ -54,19 +59,19 @@ export function QuickHeader({
           size="sm"
           aria-pressed={false}
         >
-          Modo completo
+          {copy.quick.switchFull}
         </Button>
       </div>
 
       <div className="mt-3 border-t border-[var(--border)]/70 pt-3">
         <label htmlFor="dashboard-quick-search" className="sr-only">
-          Buscar estación, identificador o barrio
+          {copy.quick.searchLabel}
         </label>
         <Input
           id="dashboard-quick-search"
           type="text"
           className="min-h-11 border-[var(--border)] bg-[var(--secondary)] py-2"
-          placeholder="Buscar estación, ID o barrio..."
+          placeholder={copy.quick.searchPlaceholder}
           value={searchQuery}
           onChange={(event) => onChangeSearch(event.target.value)}
         />

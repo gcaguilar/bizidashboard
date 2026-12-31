@@ -3,6 +3,12 @@ import { DASHBOARD_VIEW_MODES, type DashboardViewMode } from '@/lib/dashboard-mo
 import { PERIODS } from '@/app/dashboard/_components/mobility-insights-model';
 import { getDefaultDashboardMapView, roundDashboardMapViewState, type DashboardMapViewState } from '@/lib/map-view-state';
 import { normalizeStationIdValue } from '@/lib/dashboard-url-state';
+import {
+  normalizeRouterScalar,
+  routerBooleanFlagSchema,
+  routerPresenceFlagSchema,
+  routerStringSchema,
+} from '@/lib/router-search-values';
 
 export const DASHBOARD_TIME_WINDOWS = ['24h', '7d', '30d', '365d'] as const;
 export const DASHBOARD_RANKING_TABS = ['turnover', 'availability'] as const;
@@ -14,19 +20,20 @@ export type DashboardRankingTab = (typeof DASHBOARD_RANKING_TABS)[number];
 
 export const dashboardSearchSchema = z.object({
   mode: z.enum(DASHBOARD_VIEW_MODES).optional(),
-  stationId: z.coerce.string().trim().min(1).optional(),
-  q: z.string().trim().max(120).optional(),
+  stationId: z.preprocess(normalizeRouterScalar, z.string().trim().min(1)).optional(),
+  q: routerStringSchema(120).optional(),
   timeWindow: z.enum(DASHBOARD_TIME_WINDOWS).optional(),
-  onlyWithBikes: z.enum(DASHBOARD_BOOLEAN_FILTER_VALUES).optional(),
-  onlyWithAnchors: z.enum(DASHBOARD_BOOLEAN_FILTER_VALUES).optional(),
+  onlyWithBikes: routerBooleanFlagSchema(),
+  onlyWithAnchors: routerBooleanFlagSchema(),
+  onlyFavorites: routerBooleanFlagSchema(),
   mapLat: z.coerce.number().min(-90).max(90).optional(),
   mapLng: z.coerce.number().min(-180).max(180).optional(),
   mapZoom: z.coerce.number().min(3).max(19).optional(),
-  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  month: routerStringSchema(7, /^\d{4}-\d{2}$/).optional(),
   period: z.enum(PERIODS.map((period => period.key)) as [string, ...string[]]).optional(),
   rankingTab: z.enum(DASHBOARD_RANKING_TABS).optional(),
-  rankingSearch: z.string().trim().max(120).optional(),
-  rankingShowAll: z.enum(['1']).optional(),
+  rankingSearch: routerStringSchema(120).optional(),
+  rankingShowAll: routerPresenceFlagSchema(),
   density: z.enum(DASHBOARD_DENSITIES).optional(),
 });
 
@@ -39,6 +46,7 @@ export type DashboardClientUrlState = {
   searchQuery: string;
   onlyWithBikes: boolean;
   onlyWithAnchors: boolean;
+  onlyFavorites?: boolean;
   mapViewState: DashboardMapViewState;
 };
 
@@ -66,6 +74,7 @@ export function buildDashboardClientSearch(
     q: query || undefined,
     onlyWithBikes: state.onlyWithBikes ? '1' : undefined,
     onlyWithAnchors: state.onlyWithAnchors ? '1' : undefined,
+    onlyFavorites: state.onlyFavorites ? '1' : undefined,
     mapLat: mapView.latitude,
     mapLng: mapView.longitude,
     mapZoom: mapView.zoom,

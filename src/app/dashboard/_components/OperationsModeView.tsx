@@ -5,7 +5,7 @@ import { AlertsPanel } from './AlertsPanel';
 import { BalanceIndexCard } from './BalanceIndexCard';
 import { CriticalStationsPanel } from './CriticalStationsPanel';
 import { DailyInsightsCard } from './DailyInsightsCard';
-import { MapPanel } from './MapPanel';
+import { DashboardMapWorkspace } from './DashboardMapWorkspace';
 import { RankingsTable } from './RankingsTable';
 import { StationPicker } from './StationPicker';
 
@@ -36,11 +36,39 @@ type OperationsModeViewProps = {
   dailyInsight: string;
   topFrictionStationName: string | null;
   activeAlertsCount: number;
+  searchQuery?: string;
+  districtByStationId?: Record<string, string>;
 };
 
 export function OperationsModeView(props: OperationsModeViewProps) {
+  const selectedStation =
+    props.filteredStations.find((station) => station.id === props.selectedStationId) ??
+    props.filteredStations[0] ??
+    null;
+
   return (
     <>
+      <DashboardMapWorkspace
+        stations={props.filteredStations}
+        totalStations={props.totalStations}
+        selectedStation={selectedStation}
+        selectedStationId={props.selectedStationId}
+        onSelectStation={props.onSelectStation}
+        favoriteStationIds={props.favoriteStationIds}
+        onToggleFavorite={props.onToggleFavorite}
+        trendByStationId={props.trendByStationId}
+        nearestStationId={props.nearestStationId}
+        nearestDistanceMeters={props.nearestDistanceMeters}
+        userLocation={props.userLocation}
+        mapViewState={props.mapViewState}
+        onViewStateCommit={props.onViewStateCommit}
+        frictionByStationId={props.frictionByStationId}
+        viewMode="operations"
+        searchQuery={props.searchQuery ?? ''}
+        districtByStationId={props.districtByStationId ?? {}}
+      />
+
+      <div className="mt-6 space-y-6">
       <div className="grid gap-6 lg:grid-cols-3">
         <BalanceIndexCard
           balanceIndex={props.balanceIndex}
@@ -55,40 +83,23 @@ export function OperationsModeView(props: OperationsModeViewProps) {
         <CriticalStationsPanel stations={props.stations} density="compact" />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 lg:items-stretch">
-        <div className="min-w-0 lg:col-span-3">
-          <MapPanel
-            stations={props.filteredStations}
-            totalStations={props.totalStations}
-            viewMode="operations"
-            initialViewState={props.mapViewState}
-            frictionByStationId={props.frictionByStationId}
-            selectedStationId={props.selectedStationId}
-            onSelectStation={props.onSelectStation}
-            favoriteStationIds={props.favoriteStationIds}
-            onToggleFavorite={props.onToggleFavorite}
-            trendByStationId={props.trendByStationId}
-            nearestStationId={props.nearestStationId}
-            nearestDistanceMeters={props.nearestDistanceMeters}
-            userLocation={props.userLocation}
-            onViewStateCommit={props.onViewStateCommit}
-          />
-        </div>
-        <div className="min-w-0 lg:col-span-1">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
           <AlertsPanel alerts={props.alerts} stations={props.stations} density="compact" />
+        </div>
+        <div className="min-w-0">
+          <RankingsTable rankings={props.rankings} stations={props.stations} density="compact" />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-        <RankingsTable rankings={props.rankings} stations={props.stations} density="compact" />
-        <StationPicker
-          stations={props.filteredStations}
-          selectedStationId={props.selectedStationId}
-          onSelectStation={props.onSelectStation}
-          favoriteStationIds={props.favoriteStationIds}
-          trendByStationId={props.trendByStationId}
-          nearestStationId={props.nearestStationId}
-        />
+      <StationPicker
+        stations={props.filteredStations}
+        selectedStationId={props.selectedStationId}
+        onSelectStation={props.onSelectStation}
+        favoriteStationIds={props.favoriteStationIds}
+        trendByStationId={props.trendByStationId}
+        nearestStationId={props.nearestStationId}
+      />
       </div>
     </>
   );

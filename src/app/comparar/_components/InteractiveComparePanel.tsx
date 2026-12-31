@@ -9,6 +9,14 @@ import { CompareMetricColumns } from '@/app/comparar/_components/CompareMetricCo
 import { ComparePresets } from '@/app/comparar/_components/ComparePresets';
 import { CompareTideBands } from '@/app/comparar/_components/CompareTideBands';
 import { CompareVerdictHero } from '@/app/comparar/_components/CompareVerdictHero';
+import { CompareVisualComparison } from '@/app/comparar/_components/CompareVisualComparison';
+import { getComparePhase11Copy } from '@/app/comparar/_components/compare-phase11-copy';
+import {
+  buildInitialCompareState,
+  resolveCompareDimension,
+  resolveCompareOption,
+  swapCompareSelection,
+} from '@/app/comparar/_components/compare-model';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -43,10 +51,10 @@ import { useSavedComparisons, type SavedComparison } from '@/lib/use-saved-compa
 type InteractiveComparePanelProps = {
   data: InteractiveComparisonData;
   initialQuery?: {
-    dimensionId?: string | null;
-    leftId?: string | null;
-    rightId?: string | null;
-    scopeId?: string | null;
+    dimensionId?: string | number | null;
+    leftId?: string | number | null;
+    rightId?: string | number | null;
+    scopeId?: string | number | null;
   };
   locale?: Locale;
 };
@@ -58,73 +66,6 @@ type SelectionState = Record<
     rightId: string;
   }
 >;
-
-function resolveOption(
-  options: InteractiveComparisonOption[],
-  requestedId: string | null | undefined,
-  fallbackIndex: number
-): InteractiveComparisonOption | null {
-  if (requestedId) {
-    const requested = options.find((option) => option.id === requestedId);
-    if (requested) {
-      return requested;
-    }
-  }
-
-  return options[fallbackIndex] ?? options[0] ?? null;
-}
-
-function resolveDimension(
-  data: InteractiveComparisonData,
-  requestedId: string | null | undefined
-): InteractiveComparisonDimension | null {
-  return (
-    data.dimensions.find((dimension) => dimension.id === requestedId) ??
-    data.dimensions[0] ??
-    null
-  );
-}
-
-function buildInitialSelectionState(
-  data: InteractiveComparisonData,
-  initialQuery?: InteractiveComparePanelProps['initialQuery']
-): SelectionState {
-  const initialState = data.dimensions.reduce<SelectionState>((accumulator, dimension) => {
-    accumulator[dimension.id] = {
-      leftId: dimension.defaultLeftId ?? dimension.options[0]?.id ?? '',
-      rightId:
-        dimension.defaultRightId ??
-        dimension.options[1]?.id ??
-        dimension.options[0]?.id ??
-        '',
-    };
-    return accumulator;
-  }, {});
-
-  const requestedDimension = resolveDimension(data, initialQuery?.dimensionId);
-
-  if (!requestedDimension) {
-    return initialState;
-  }
-
-  const optionPool = requestedDimension.options;
-  const requestedLeftId =
-    resolveOption(optionPool, initialQuery?.leftId, 0)?.id ??
-    initialState[requestedDimension.id]?.leftId ??
-    '';
-  const requestedRightId =
-    resolveOption(optionPool, initialQuery?.rightId, 1)?.id ??
-    initialState[requestedDimension.id]?.rightId ??
-    requestedLeftId;
-
-  return {
-    ...initialState,
-    [requestedDimension.id]: {
-      leftId: requestedLeftId,
-      rightId: requestedRightId,
-    },
-  };
-}
 
 function haversineMeters(
   left: { lat: number; lon: number },
@@ -173,25 +114,13 @@ export function InteractiveComparePanel({
   const navigate = useNavigate();
   const t = createDistrictTranslator(locale);
   const ct = createCompareTranslator(locale);
-  const [activeDimensionId, setActiveDimensionId] = useState(() =>
-    resolveDimension(data, initialQuery?.dimensionId)?.id ??
-    data.defaultDimensionId ??
-    data.dimensions[0]?.id ??
-    ''
+  const phase11 = getComparePhase11Copy(locale);
+  const [initialState] = useState(() => buildInitialCompareState(data, initialQuery));
+  const [activeDimensionId, setActiveDimensionId] = useState(() => initialState.activeDimensionId);
+  const [selectionState, setSelectionState] = useState<SelectionState>(
+    () => initialState.selectionState,
   );
-  const [selectionState, setSelectionState] = useState<SelectionState>(() =>
-    buildInitialSelectionState(data, initialQuery)
-  );
-  const [scopeId, setScopeId] = useState<string | null>(() => {
-    const scopes = resolveDimension(data, initialQuery?.dimensionId)?.scopes;
-    if (!scopes || scopes.length === 0) {
-      return null;
-    }
-    const requested = initialQuery?.scopeId;
-    return scopes.some((scope) => scope.id === requested)
-      ? (requested ?? null)
-      : (scopes[0]?.id ?? null);
-  });
+  const [scopeId, setScopeId] = useState<string | null>(() => initialState.scopeId);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [geoState, setGeoState] = useState<'idle' | 'locating' | 'denied' | 'unsupported'>('idle');
@@ -204,11 +133,8 @@ export function InteractiveComparePanel({
   const presets = data.presets ?? [];
 
   const activeDimension = useMemo(
-    () =>
-      data.dimensions.find((dimension) => dimension.id === activeDimensionId) ??
-      data.dimensions[0] ??
-      null,
-    [activeDimensionId, data.dimensions]
+    () => resolveCompareDimension(data, activeDimensionId),
+    [activeDimensionId, data]
   );
 
   const activeScope = useMemo(() => {
@@ -228,8 +154,8 @@ export function InteractiveComparePanel({
       }
     : null;
 
-  const leftOption = resolveOption(optionPool, activeSelection?.leftId, 0);
-  const rightOption = resolveOption(optionPool, activeSelection?.rightId, 1);
+  const leftOption = resolveCompareOption(optionPool, activeSelection?.leftId, 0);
+  const rightOption = resolveCompareOption(optionPool, activeSelection?.rightId, 1);
 
   const verdict = useMemo(() => {
     if (!activeDimension || !leftOption || !rightOption) {
@@ -461,7 +387,9 @@ export function InteractiveComparePanel({
         dimension.options[0]?.id ??
         '',
     };
-    const nextScope = dimension.scopes?.[0]?.id ?? null;
+    const nextScope = dimension.scopes?.some((scope) => scope.id === scopeId)
+      ? scopeId
+      : (dimension.scopes?.[0]?.id ?? null);
     if (nextScope) {
       setScopeId(nextScope);
     }
@@ -483,6 +411,20 @@ export function InteractiveComparePanel({
     setActivePresetId(null);
     setPresetNote(null);
     setSelectionState((state) => ({ ...state, [activeDimension.id]: nextSelection }));
+    syncCompareSelection(activeDimension, nextSelection, activeScope?.id ?? null);
+  }
+
+  function swapSides() {
+    if (!activeDimension || !activeSelection) {
+      return;
+    }
+    const nextSelection = swapCompareSelection(activeSelection);
+    setActivePresetId(null);
+    setPresetNote(null);
+    setSelectionState((state) => ({
+      ...state,
+      [activeDimension.id]: nextSelection,
+    }));
     syncCompareSelection(activeDimension, nextSelection, activeScope?.id ?? null);
   }
 
@@ -610,7 +552,7 @@ export function InteractiveComparePanel({
             {ct('compare.panel.intro')}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
           <span className="ui-chip">{ct('compare.panel.chipDimensions', { count: data.dimensions.length })}</span>
           <span className="ui-chip">
             {ct('compare.panel.chipOptions', {
@@ -618,6 +560,18 @@ export function InteractiveComparePanel({
               dimension: activeDimension.label.toLowerCase(),
             })}
           </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={swapSides}
+            aria-label={phase11.swapAria}
+            title={phase11.swapAria}
+            className="min-h-11"
+          >
+            <span aria-hidden="true">⇄</span>
+            <span>{phase11.swap}</span>
+          </Button>
         </div>
       </div>
 
@@ -889,6 +843,8 @@ export function InteractiveComparePanel({
       ) : null}
 
       <CompareMetricColumns left={leftOption} right={rightOption} locale={locale} />
+
+      <CompareVisualComparison left={leftOption} right={rightOption} locale={locale} />
 
       <CompareTideBands left={leftOption} right={rightOption} locale={locale} />
 

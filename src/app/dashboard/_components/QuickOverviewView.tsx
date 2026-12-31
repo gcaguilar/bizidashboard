@@ -9,7 +9,7 @@ import { appRoutes } from '@/lib/routes';
 import { AlertsTopList, QuickViewErrorBoundary } from './AlertsTopList';
 import { BalanceIndexCard } from './BalanceIndexCard';
 import { DailyInsightsCard } from './DailyInsightsCard';
-import { MapPanel } from './MapPanel';
+import { DashboardMapWorkspace } from './DashboardMapWorkspace';
 import { SystemHealthCard } from './SystemHealthCard';
 
 type StationTrend = 'up' | 'down' | 'flat';
@@ -41,6 +41,8 @@ type QuickOverviewViewProps = {
   updatedText: string;
   topFrictionStationName: string | null;
   alerts: AlertsResponse;
+  searchQuery?: string;
+  districtByStationId?: Record<string, string>;
 };
 
 export function QuickOverviewView({
@@ -61,10 +63,45 @@ export function QuickOverviewView({
   updatedText,
   topFrictionStationName,
   alerts,
+  searchQuery = '',
+  districtByStationId = {},
 }: QuickOverviewViewProps) {
+  const selectedStation =
+    filteredStations.find((station) => station.id === selectedStationId) ??
+    filteredStations[0] ??
+    null;
+
   return (
     <>
-      <div className="grid gap-6 lg:grid-cols-3">
+      <QuickViewErrorBoundary
+        fallback={
+          <div className="flex h-[360px] items-center justify-center rounded-xl bg-[var(--secondary)] text-sm text-[var(--muted)]">
+            No se pudo cargar el mapa rápido.
+          </div>
+        }
+      >
+        <DashboardMapWorkspace
+          stations={filteredStations}
+          totalStations={totalStations}
+          selectedStation={selectedStation}
+          selectedStationId={selectedStationId}
+          onSelectStation={onSelectStation}
+          favoriteStationIds={favoriteStationIds}
+          onToggleFavorite={onToggleFavorite}
+          trendByStationId={trendByStationId}
+          nearestStationId={nearestStationId}
+          nearestDistanceMeters={nearestDistanceMeters}
+          userLocation={userLocation}
+          mapViewState={mapViewState}
+          onViewStateCommit={onViewStateCommit}
+          frictionByStationId={frictionByStationId}
+          viewMode="overview"
+          searchQuery={searchQuery}
+          districtByStationId={districtByStationId}
+        />
+      </QuickViewErrorBoundary>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <SystemHealthCard
           totalStations={systemMetrics.totalStations}
           bikesAvailable={systemMetrics.bikesAvailable}
@@ -83,39 +120,11 @@ export function QuickOverviewView({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 lg:items-stretch">
-        <div className="min-w-0 lg:col-span-3">
-          <QuickViewErrorBoundary
-            fallback={
-              <div className="flex h-[560px] items-center justify-center rounded-xl bg-[var(--secondary)] text-sm text-[var(--muted)]">
-                No se pudo cargar el mapa rápido.
-              </div>
-            }
-          >
-            <MapPanel
-              stations={filteredStations}
-              totalStations={totalStations}
-              viewMode="overview"
-              initialViewState={mapViewState}
-              frictionByStationId={frictionByStationId}
-              selectedStationId={selectedStationId}
-              onSelectStation={onSelectStation}
-              favoriteStationIds={favoriteStationIds}
-              onToggleFavorite={onToggleFavorite}
-              trendByStationId={trendByStationId}
-              nearestStationId={nearestStationId}
-              nearestDistanceMeters={nearestDistanceMeters}
-              userLocation={userLocation}
-              onViewStateCommit={onViewStateCommit}
-            />
-          </QuickViewErrorBoundary>
-        </div>
-        <div className="min-w-0 lg:col-span-1">
-          <AlertsTopList alerts={alerts} limit={5} />
-        </div>
+      <div className="mt-6 min-w-0">
+        <AlertsTopList alerts={alerts} limit={5} />
       </div>
 
-      <section className="grid gap-4 md:grid-cols-2">
+      <section className="mt-6 grid gap-4 md:grid-cols-2">
         <article className="ui-section-card">
           <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-[var(--foreground)]">Operaciones</h3>
           <p className="text-sm text-[var(--muted)]">

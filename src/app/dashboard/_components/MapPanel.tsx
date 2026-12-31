@@ -2,6 +2,8 @@
 
 import { lazy, Suspense } from 'react';
 import { Card } from '@/components/ui/card';
+import { useT } from '@/lib/i18n/use-locale';
+import { getDashboardCopy } from './dashboard-copy';
 import type { DashboardViewMode } from '@/lib/dashboard-modes';
 import type { StationSnapshot } from '@/lib/api-types';
 import type { Coordinates } from '@/lib/geo';
@@ -30,9 +32,10 @@ type MapPanelProps = {
   nearestDistanceMeters?: number | null;
   userLocation?: Coordinates | null;
   onViewStateCommit?: (state: DashboardMapViewState) => void;
+  heightClassName?: string;
+  showStationList?: boolean;
 };
 
-const MAP_HEIGHT = 560;
 export function MapPanel({
   stations,
   totalStations,
@@ -48,26 +51,29 @@ export function MapPanel({
   nearestDistanceMeters,
   userLocation,
   onViewStateCommit,
+  heightClassName = 'h-[380px] sm:h-[440px] lg:h-[500px]',
+  showStationList = true,
 }: MapPanelProps) {
+  const { locale } = useT();
+  const copy = getDashboardCopy(locale).workspace;
   const isFilteredView = stations.length !== totalStations;
   const criticalCount = stations.filter(hasNoAvailability).length;
   const headerTitle =
-    viewMode === 'operations' ? 'Mapa de acción operativa' : 'Mapa general del sistema';
+    viewMode === 'operations' ? copy.mapTitleOperations : copy.mapTitleOverview;
   const headerHint =
     viewMode === 'operations'
-      ? `${criticalCount} estaciones en estado crítico ahora mismo.`
-      : 'Usa el mapa para localizar estaciones, favoritos y zonas con problemas de disponibilidad.';
+      ? copy.mapHintOperations(String(criticalCount))
+      : copy.mapHintOverview;
 
   return (
     <Card
       variant="panel"
-      className="relative w-full"
-      style={{ height: `${MAP_HEIGHT}px` }}
+      className={`relative w-full ${heightClassName}`}
     >
-      <div className="absolute left-4 top-4 z-20 max-w-[75%] rounded-lg border border-[var(--border)] bg-[var(--card)]/90 px-3 py-2 backdrop-blur">
+      <div className="absolute left-4 top-4 z-20 max-w-[min(75%,22rem)] rounded-lg border border-[var(--border)] bg-[var(--card)]/90 px-3 py-2 backdrop-blur">
         <p className="text-xs font-semibold text-[var(--foreground)]">
-          {headerTitle} · {stations.length}/{totalStations} estaciones
-          {isFilteredView ? ' (filtradas)' : ''}
+          {headerTitle} · {copy.mapStationsCount(String(stations.length), String(totalStations))}
+          {isFilteredView ? copy.mapFilteredSuffix : ''}
         </p>
         <p className="mt-1 text-[11px] text-[var(--muted)]">{headerHint}</p>
       </div>
@@ -85,8 +91,9 @@ export function MapPanel({
             {item.label}
           </span>
         ))}
-        <span className="ui-legend-item">★ Borde dorado = favorita</span>
-        <span className="ui-legend-item">Agrupación con su recuento</span>
+        <span className="ui-legend-item" aria-hidden="true">★</span>
+        <span className="ui-legend-item">{copy.mapLegendFavorite}</span>
+        <span className="ui-legend-item">{copy.mapLegendCluster}</span>
       </div>
 
       <div className="h-full w-full">
@@ -97,7 +104,7 @@ export function MapPanel({
               aria-busy="true"
               className="flex h-full items-center justify-center text-sm text-[var(--muted)]"
             >
-              Cargando mapa…
+              {copy.mapLoading}
             </div>
           }
         >
@@ -115,6 +122,7 @@ export function MapPanel({
             nearestDistanceMeters={nearestDistanceMeters}
             userLocation={userLocation}
             onViewStateCommit={onViewStateCommit}
+            showStationList={showStationList}
           />
         </Suspense>
       </div>

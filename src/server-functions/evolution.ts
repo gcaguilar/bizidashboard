@@ -10,6 +10,9 @@ import {
 import { loadEvolutionMeta, loadEvolutionSeries, type EvolutionMeta } from '@/lib/evolution-series';
 import { appRoutes, toAbsoluteRouteUrl } from '@/lib/routes';
 import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site';
+import { getCityEvents } from '@/lib/city-events';
+import { isGrowthCity } from '@/lib/growth-city';
+import type { EvolutionEventMarker } from '@/app/estadisticas/evolucion/_components/evolution-view-model';
 import { captureExceptionWithContext } from '@/lib/sentry-reporting';
 import { isValidMonthKey } from '@/lib/months';
 import { inputValidator } from '@/server-functions/input-validator';
@@ -81,6 +84,21 @@ export const getEvolutionPageData = createServerFn({ method: 'GET' })
       series = emptySeries(granularity, month, generatedAt);
     }
 
+    const events: EvolutionEventMarker[] = isGrowthCity()
+      ? getCityEvents({ now: generatedAt })
+          .filter((event) => event.status !== 'cancelled')
+          .map((event) => ({
+            id: event.id,
+            year: event.year,
+            slug: event.slug,
+            title: event.title,
+            from: event.from,
+            to: event.to,
+            category: event.category,
+            isPublicHoliday: event.isPublicHoliday,
+          }))
+      : [];
+
     const canonicalPath = appRoutes.statsEvolucion();
     const breadcrumbs = createRootBreadcrumbs(
       navBreadcrumb('stats'),
@@ -132,6 +150,7 @@ export const getEvolutionPageData = createServerFn({ method: 'GET' })
       breadcrumbs,
       structuredData,
       initialParams: { granularity, month },
+      events,
     };
   });
 

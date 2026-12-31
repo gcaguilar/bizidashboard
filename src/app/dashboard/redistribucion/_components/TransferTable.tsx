@@ -9,14 +9,19 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import type { TransferRecommendation } from '@/types/rebalancing';
+import { useT } from '@/lib/i18n/use-locale';
+import { getDashboardRedistributionCopy } from './dashboard-redistribution-copy';
 
 type Props = { transfers: TransferRecommendation[] };
 
 export function TransferTable({ transfers }: Props) {
+  const { locale } = useT();
+  const copy = getDashboardRedistributionCopy(locale);
+
   if (transfers.length === 0) {
     return (
       <Card className="p-8 text-center text-sm text-[var(--muted)]">
-        No hay transferencias sugeridas en este momento. Las estaciones están dentro de banda o se autocorrigen.
+        {copy.empty.transfers}
       </Card>
     );
   }

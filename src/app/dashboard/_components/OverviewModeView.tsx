@@ -8,7 +8,7 @@ import { appRoutes } from '@/lib/routes';
 import { AlertsTopList } from './AlertsTopList';
 import { BalanceIndexCard } from './BalanceIndexCard';
 import { DailyInsightsCard } from './DailyInsightsCard';
-import { MapPanel } from './MapPanel';
+import { DashboardMapWorkspace } from './DashboardMapWorkspace';
 import { SystemHealthCard } from './SystemHealthCard';
 import { NetworkBriefing } from './NetworkBriefing';
 import { buildNetworkBriefing } from '@/lib/network-briefing';
@@ -48,6 +48,8 @@ type OverviewModeViewProps = {
   topFrictionStationName: string | null;
   alerts: AlertsResponse;
   baseline?: NetworkBriefingBaseline | null;
+  searchQuery?: string;
+  districtByStationId?: Record<string, string>;
 };
 
 export function OverviewModeView({
@@ -72,6 +74,8 @@ export function OverviewModeView({
   topFrictionStationName,
   alerts,
   baseline,
+  searchQuery = '',
+  districtByStationId = {},
 }: OverviewModeViewProps) {
   const statusLabel =
     status.pipeline.healthStatus === 'healthy'
@@ -93,9 +97,34 @@ export function OverviewModeView({
     baseline: baseline ?? null,
   });
 
+  const selectedStation =
+    filteredStations.find((station) => station.id === selectedStationId) ??
+    filteredStations[0] ??
+    null;
+
   return (
     <>
       <NetworkBriefingViewTracker />
+      <DashboardMapWorkspace
+        stations={filteredStations}
+        totalStations={totalStations}
+        selectedStation={selectedStation}
+        selectedStationId={selectedStationId}
+        onSelectStation={onSelectStation}
+        favoriteStationIds={favoriteStationIds}
+        onToggleFavorite={onToggleFavorite}
+        trendByStationId={trendByStationId}
+        nearestStationId={nearestStationId}
+        nearestDistanceMeters={nearestDistanceMeters}
+        userLocation={userLocation}
+        mapViewState={mapViewState}
+        onViewStateCommit={onViewStateCommit}
+        frictionByStationId={frictionByStationId}
+        viewMode="overview"
+        searchQuery={searchQuery}
+        districtByStationId={districtByStationId}
+      />
+      <div className="mt-6 space-y-6">
       <NetworkBriefing
         briefing={briefing}
         state={status.dataState === 'error' ? 'error' : status.dataState === 'partial' || status.dataState === 'no_coverage' ? 'incomplete' : 'ready'}
@@ -138,26 +167,8 @@ export function OverviewModeView({
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 lg:items-stretch">
-        <div className="min-w-0 lg:col-span-3">
-          <MapPanel
-            stations={filteredStations}
-            totalStations={totalStations}
-            viewMode="overview"
-            initialViewState={mapViewState}
-            frictionByStationId={frictionByStationId}
-            selectedStationId={selectedStationId}
-            onSelectStation={onSelectStation}
-            favoriteStationIds={favoriteStationIds}
-            onToggleFavorite={onToggleFavorite}
-            trendByStationId={trendByStationId}
-            nearestStationId={nearestStationId}
-            nearestDistanceMeters={nearestDistanceMeters}
-            userLocation={userLocation}
-            onViewStateCommit={onViewStateCommit}
-          />
-        </div>
-        <div className="min-w-0 lg:col-span-1">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
           <AlertsTopList alerts={alerts} limit={5} />
         </div>
       </div>
@@ -183,6 +194,7 @@ export function OverviewModeView({
           </Button>
         </article>
       </section>
+      </div>
     </>
   );
 }

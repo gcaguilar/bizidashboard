@@ -8,7 +8,6 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { Button } from '@/components/ui/button';
 import {
   bucketKeyForDay,
-  formatFrameLabel,
   getEvolutionActivityColor,
   getEvolutionAvailabilityColor,
   getEvolutionMarkerRadius,
@@ -19,9 +18,11 @@ import {
 } from '@/lib/evolution-model';
 import { MAP_FONT_STACK, resolveMapStyle } from '@/lib/map-style';
 import { formatInteger } from '@/lib/format';
-
+import type { Locale } from '@/lib/i18n/locales';
 import { getInstanceConfig } from '@/lib/instance-config';
 import { getDefaultDashboardMapView } from '@/lib/map-view-state';
+import type { EvolutionCopy } from './evolution-copy';
+import { formatFrameLabelLocalized } from './evolution-view-model';
 
 function getDefaultView() {
   const view = getDefaultDashboardMapView();
@@ -160,7 +161,7 @@ function colorFor(
     : getEvolutionAvailabilityColor(value, capacity);
 }
 
-type EvolutionMapProps = {
+export type EvolutionMapProps = {
   stations: EvolutionSeriesStation[];
   values: Record<string, EvolutionFrameValue>;
   granularity: EvolutionGranularity;
@@ -169,6 +170,8 @@ type EvolutionMapProps = {
   selectedStationId: string | null;
   onSelectStation: (stationId: string | null) => void;
   reducedMotion: boolean;
+  locale: Locale;
+  copy: EvolutionCopy;
 };
 
 export function EvolutionMap({
@@ -180,12 +183,17 @@ export function EvolutionMap({
   selectedStationId,
   onSelectStation,
   reducedMotion,
+  locale,
+  copy,
 }: EvolutionMapProps) {
   const mapRef = useRef<MapRef | null>(null);
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
   const [showDistricts, setShowDistricts] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [hasError, setHasError] = useState(false);
+
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -281,12 +289,18 @@ export function EvolutionMap({
   const selectedValue = selectedStationId ? values[selectedStationId] : undefined;
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-xl">
-      <div className="absolute right-3 top-3 z-20 flex flex-col gap-2">
+    <div
+      role="region"
+      aria-label={copy.mapRegionLabel}
+      className="relative h-full w-full overflow-hidden"
+    >
+      <div className="absolute right-2 top-2 z-30 flex flex-col gap-1.5">
         <Button
           variant="icon-button"
           size="icon"
-          aria-label="Acercar mapa"
+          className="h-11 w-11 bg-[var(--card)]/90 shadow-sm backdrop-blur"
+          aria-label={copy.mapZoomIn}
+          title={copy.mapZoomIn}
           onClick={() => mapRef.current?.getMap()?.zoomIn({ duration: 240 })}
         >
           +
@@ -294,38 +308,53 @@ export function EvolutionMap({
         <Button
           variant="icon-button"
           size="icon"
-          aria-label="Alejar mapa"
+          className="h-11 w-11 bg-[var(--card)]/90 shadow-sm backdrop-blur"
+          aria-label={copy.mapZoomOut}
+          title={copy.mapZoomOut}
           onClick={() => mapRef.current?.getMap()?.zoomOut({ duration: 240 })}
         >
           −
         </Button>
-        <Button variant="icon-button" size="icon" aria-label="Centrar mapa" onClick={fitNetwork}>
+        <Button
+          variant="icon-button"
+          size="icon"
+          className="h-11 w-11 bg-[var(--card)]/90 shadow-sm backdrop-blur"
+          aria-label={copy.mapCenter}
+          title={copy.mapCenter}
+          onClick={fitNetwork}
+        >
           ⌖
         </Button>
-      </div>
-
-      <div className="absolute left-3 top-3 z-20 flex flex-wrap gap-2">
         <Button
           variant="chip"
           size="sm"
+          className="min-h-11 bg-[var(--card)]/90 px-2 text-[var(--foreground)] shadow-sm backdrop-blur"
           aria-pressed={showDistricts}
+          aria-label={showDistricts ? copy.mapHideDistricts : copy.mapShowDistricts}
+          title={showDistricts ? copy.mapHideDistricts : copy.mapShowDistricts}
           onClick={() => setShowDistricts((visible) => !visible)}
         >
-          {showDistricts ? 'Ocultar distritos' : 'Ver distritos'}
+          ▦
         </Button>
         <Button
           variant="chip"
           size="sm"
-          aria-pressed={!isDark}
+          className="min-h-11 bg-[var(--card)]/90 px-2 text-[var(--foreground)] shadow-sm backdrop-blur"
+          aria-pressed={isDark}
+          aria-label={isDark ? copy.mapLight : copy.mapDark}
+          title={isDark ? copy.mapLight : copy.mapDark}
           onClick={() => setIsDark((dark) => !dark)}
         >
-          {isDark ? 'Mapa claro' : 'Mapa oscuro'}
+          ◐
         </Button>
       </div>
 
       {hasError && !isReady ? (
-        <div role="status" className="absolute inset-x-4 top-20 z-20 mx-auto max-w-sm rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-center text-xs text-[var(--muted)] shadow-md">
-          El mapa base está tardando. Los marcadores seguirán actualizándose igualmente.
+        <div
+          role="status"
+          className="absolute inset-x-4 top-20 z-30 mx-auto max-w-sm rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-center text-xs text-[var(--muted)] shadow-md"
+        >
+          {copy.mapTimeout}
         </div>
       ) : null}
 
@@ -376,16 +405,26 @@ export function EvolutionMap({
           >
             <div className="min-w-[190px] text-[var(--foreground)]">
               <p className="text-sm font-bold">{selected.name}</p>
-              <p className="mt-1 text-[11px] text-[var(--muted)]">{formatFrameLabel(frameKey, granularity)}</p>
+              <p className="mt-1 text-[11px] text-[var(--muted)]">
+                {formatFrameLabelLocalized(frameKey, granularity, locale)}
+              </p>
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                <span>Bicis: <strong>{formatInteger(Math.round(selectedValue.bikes))}</strong></span>
-                <span>Huecos: <strong>{formatInteger(Math.round(selectedValue.anchors))}</strong></span>
-                <span>Ocupación: <strong>{Math.round(selectedValue.occupancy * 100)}%</strong></span>
-                <span>Rotación: <strong>{selectedValue.demand.toFixed(1)}/día</strong></span>
+                <span>
+                  {copy.stationBikes}: <strong>{formatInteger(Math.round(selectedValue.bikes), locale)}</strong>
+                </span>
+                <span>
+                  {copy.stationAnchors}: <strong>{formatInteger(Math.round(selectedValue.anchors), locale)}</strong>
+                </span>
+                <span>
+                  {copy.stationOccupancy}: <strong>{Math.round(selectedValue.occupancy * 100)}%</strong>
+                </span>
+                <span>
+                  {copy.stationRotation}: <strong>{selectedValue.demand.toFixed(1)}</strong>
+                </span>
               </div>
               <p className="mt-2 text-[10px] leading-snug text-[var(--muted)]">
-                {selectedValue.stale ? 'Valor recurrente de un hueco de datos. ' : ''}
-                Primera observación: {selected.firstDay ?? 'sin datos'}. Última: {selected.lastDay ?? 'sin datos'}.
+                {selectedValue.stale ? `${copy.stationStaleNote} ` : ''}
+                {copy.stationPopupFirst}: {selected.firstDay ?? '—'}. {copy.stationPopupLast}: {selected.lastDay ?? '—'}.
               </p>
             </div>
           </Popup>
