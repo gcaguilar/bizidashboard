@@ -2,13 +2,15 @@ import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import { createReportTranslator } from '@/lib/i18n/reports';
 import type { MonthlyReport } from '@/lib/monthly-report';
 import { getActivityIndexUnits } from '@/lib/product-copy';
+import { uniqueStrings } from '@/app/informes/_components/report-model';
 
 type ReportConclusionsProps = {
   report: MonthlyReport;
   locale?: Locale;
+  id?: string;
 };
 
-export function ReportConclusions({ report, locale = DEFAULT_LOCALE }: ReportConclusionsProps) {
+export function ReportConclusions({ report, locale = DEFAULT_LOCALE, id = 'conclusiones' }: ReportConclusionsProps) {
   const { recommendations, highlights, weekdayWeekendProfile, monthlyConclusions } = report;
   const t = createReportTranslator(locale);
   const activityIndexUnits = getActivityIndexUnits(locale);
@@ -30,14 +32,14 @@ export function ReportConclusions({ report, locale = DEFAULT_LOCALE }: ReportCon
 
   // Primero las conclusiones concretas del mes (franja, barrio, día atípico),
   // después el patrón semanal y por último las recomendaciones generales.
-  const conclusions = [
+  const conclusions = uniqueStrings([
     ...monthlyConclusions,
     ...(weekPattern ? [weekPattern] : []),
     ...recommendations,
-  ];
+  ]);
 
   return (
-    <section className="grid gap-4 xl:grid-cols-2">
+    <section id={id} className="grid scroll-mt-24 gap-4 xl:grid-cols-2">
       <article className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.conclusions.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">

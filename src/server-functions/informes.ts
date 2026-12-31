@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import { combineDataStates, resolveDataState } from '@/lib/data-state';
 import { formatMonthLabel, isValidMonthKey, previousMonthKey, REPORT_MONTHS_WINDOW } from '@/lib/months';
@@ -8,6 +9,9 @@ import { buildFallbackDatasetSnapshot } from '@/services/shared-data';
 import { getSiteUrl, getBrandName, getCityName, getSystemName } from '@/lib/site';
 import { buildItemListStructuredData } from '@/lib/structured-data';
 import { buildMonthlyTemporalComparison, buildPeriodCoverage } from '@/lib/temporal-comparison';
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/lib/i18n/locales';
+import { localizeMonthlyReport } from '@/lib/i18n/reports';
+import { inputValidator } from '@/server-functions/input-validator';
 
 function resolvePublishedMonths(availableMonths: string[], monthlySeriesKeys: string[]): string[] {
   const monthSet = new Set<string>();
@@ -51,7 +55,17 @@ function filterMonthsWithSeries(months: string[], monthlySeries: Array<{ monthKe
   return filtered.length > 0 ? filtered : months;
 }
 
-export const getReportsIndexPageData = createServerFn({ method: 'GET' }).handler(async () => {
+const IndexInputSchema = z
+  .object({
+    locale: z.enum(LOCALES).default(DEFAULT_LOCALE),
+  })
+  .optional()
+  .transform((input) => ({ locale: input?.locale ?? DEFAULT_LOCALE }));
+
+export const getReportsIndexPageData = createServerFn({ method: 'GET' })
+  .validator(inputValidator(IndexInputSchema))
+  .handler(async ({ data }: { data: { locale: Locale } }) => {
+  const { locale } = data;
   const [{ fetchCachedDailyDemandCurve, fetchCachedMonthlyDemandCurve }, { fetchAvailableDataMonths, fetchHistoryMetadata, fetchSharedDatasetSnapshot, fetchStatus }] = await Promise.all([
     import('@/lib/analytics-series'),
     import('@/lib/api'),
@@ -98,11 +112,33 @@ export const getReportsIndexPageData = createServerFn({ method: 'GET' }).handler
   const months = filterMonthsWithSeries(monthsSource, monthlySeries);
   const monthMap = Object.fromEntries(monthlySeries.map((row) => [row.monthKey, row]));
   const latestMonth = months[0] ?? null;
+  const currentMonth = nowIso.slice(0, 7);
+  const latestClosedMonth = months.find((month) => month < currentMonth) ?? null;
+  const provisionalMonth = months.find((month) => month === currentMonth) ?? null;
+  let latestClosedReport: Awaited<ReturnType<typeof import('@/lib/monthly-report').buildMonthlyReport>> | null = null;
+
+  if (latestClosedMonth) {
+    const { buildMonthlyReport } = await import('@/lib/monthly-report');
+    latestClosedReport = await buildMonthlyReport(latestClosedMonth, nowIso).catch((error) => {
+      captureExceptionWithContext(error, {
+        area: 'reports.index',
+        operation: 'buildLatestClosedReport',
+        extra: { month: latestClosedMonth },
+      });
+      return null;
+    });
+  }
   const recentDemandRows = recentDemand.map((row) => ({
     day: row.day,
     demandScore: Number(row.demandScore),
     sampleCount: Number(row.sampleCount),
   }));
+  const provisionalCoverage = provisionalMonth
+    ? buildPeriodCoverage(provisionalMonth, recentDemandRows, nowIso)
+    : null;
+  const localizedClosedReport = latestClosedReport
+    ? localizeMonthlyReport(latestClosedReport, locale)
+    : null;
   const latestPeriodCoverage = latestMonth
     ? buildPeriodCoverage(latestMonth, recentDemandRows, nowIso)
     : null;
@@ -164,7 +200,12 @@ export const getReportsIndexPageData = createServerFn({ method: 'GET' }).handler
     latestPeriodCoverage,
     latestTrend: latestComparison?.normalizedDemandRatio ?? null,
     latestComparisonLabel: latestComparison?.periodLabel ?? null,
-    currentMonth: nowIso.slice(0, 7),
+    currentMonth,
+    latestClosedMonth,
+    latestClosedConclusions: localizedClosedReport?.monthlyConclusions.slice(0, 3) ?? [],
+    latestClosedCoverage: latestClosedReport?.coverage ?? null,
+    provisionalMonth,
+    provisionalCoverage,
     reportsDataState,
     breadcrumbs,
     structuredData,

@@ -25,6 +25,7 @@ import type { MonthlyReport, MonthlyReportTrends } from '@/lib/monthly-report';
 type ReportChartsProps = {
   report: MonthlyReport;
   locale?: Locale;
+  id?: string;
 };
 
 function dayLabels(t: ReportTranslator): string[] {
@@ -241,7 +242,7 @@ function NetworkHeatmapChart({
   );
 }
 
-export function ReportCharts({ report, locale = DEFAULT_LOCALE }: ReportChartsProps) {
+export function ReportCharts({ report, locale = DEFAULT_LOCALE, id = 'tendencias' }: ReportChartsProps) {
   const t = createReportTranslator(locale);
   const hasMonthly = report.trends.monthly.length > 0;
   const hasHourly = report.trends.hourly.length > 0;
@@ -260,7 +261,7 @@ export function ReportCharts({ report, locale = DEFAULT_LOCALE }: ReportChartsPr
   }, []);
 
   return (
-    <section className="grid gap-4 xl:grid-cols-2">
+    <section id={id} className="grid scroll-mt-24 gap-4 xl:grid-cols-2">
       <article className="ui-section-card xl:col-span-2">
         <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.charts.monthly.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
@@ -275,8 +276,11 @@ export function ReportCharts({ report, locale = DEFAULT_LOCALE }: ReportChartsPr
             </p>
           )}
         </div>
+        <p className="mt-3 text-xs text-[var(--muted)]">
+          {t('report.charts.monthly.denominator')}
+        </p>
         {report.seasonality.ratioVsSeries !== null || report.seasonality.ratioVsPreviousYears !== null ? (
-          <p className="mt-3 text-xs text-[var(--muted)]">{report.seasonality.label}</p>
+          <p className="mt-1 text-xs text-[var(--muted)]">{report.seasonality.label}</p>
         ) : null}
       </article>
 

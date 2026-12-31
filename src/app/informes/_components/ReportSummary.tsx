@@ -2,7 +2,11 @@ import { MetricEvidence } from '@/app/_components/MetricEvidence';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { buildObservatoryEvent } from '@/lib/analytics';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
-import { createReportTranslator, localizeCoverageLabel } from '@/lib/i18n/reports';
+import {
+  createReportTranslator,
+  localizeComparisonPeriodLabel,
+  localizeCoverageLabel,
+} from '@/lib/i18n/reports';
 import {
   evaluateCoverage,
   type CoverageEvaluation,
@@ -15,6 +19,7 @@ type ReportSummaryProps = {
   report: MonthlyReport;
   locale?: Locale;
   coverageState?: Pick<CoverageEvaluation, 'state' | 'label' | 'description'>;
+  id?: string;
 };
 
 const TONE_CLASSES: Record<MonthlyReport['balance']['tone'], string> = {
@@ -28,6 +33,7 @@ export function ReportSummary({
   report,
   locale = DEFAULT_LOCALE,
   coverageState,
+  id = 'resumen',
 }: ReportSummaryProps) {
   const t = createReportTranslator(locale);
   const monthLabel = formatMonthLabel(report.monthKey, locale);
@@ -52,9 +58,14 @@ export function ReportSummary({
           label: localizeCoverageLabel(coverage.label, locale),
         })
       : t('report.summary.noCoverageDays');
+  const comparisonPeriod = localizeComparisonPeriodLabel(comparison.periodLabel, locale);
+  const narrativeKey = (value: string) => value.trim().toLocaleLowerCase();
+  const summaryIsDuplicate =
+    narrativeKey(report.summary) === narrativeKey(balance.headline) ||
+    narrativeKey(report.summary) === narrativeKey(balance.detail);
 
   return (
-    <section className="ui-section-card">
+    <section id={id} className="ui-section-card scroll-mt-24">
       <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
         {t('report.summary.eyebrow')}
       </p>
@@ -67,11 +78,13 @@ export function ReportSummary({
         <p className="mt-1 text-xs text-[var(--muted)]">{balance.detail}</p>
       </div>
 
-      <p className="mt-4 text-sm leading-6 text-[var(--muted)]">{report.summary}</p>
+      {!summaryIsDuplicate ? (
+        <p className="mt-4 text-sm leading-6 text-[var(--muted)]">{report.summary}</p>
+      ) : null}
       <p className="mt-2 text-xs text-[var(--muted)]">
         {coverageNote}
         {comparison.isComparable
-          ? t('report.summary.comparison', { period: comparison.periodLabel })
+          ? t('report.summary.comparison', { period: comparisonPeriod })
           : ''}
       </p>
 

@@ -1,40 +1,147 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { buildSeoHead } from '@/lib/seo-head'
-import { PageShell } from '@/components/layout/page-shell'
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs'
-import { TrackedLink } from '@/app/_components/TrackedLink'
-import { appRoutes, toAbsoluteRouteUrl } from '@/lib/routes'
-import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs'
-import { toJsonLdScript } from '@/lib/structured-data'
-import { getSiteUrl } from '@/lib/site'
-import { getInstanceConfig } from '@/lib/instance-config'
-import { PressHistory } from '@/components/PressHistory'
+import { createFileRoute } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { buildSeoHead } from '@/lib/seo-head';
+import { PageShell } from '@/components/layout/page-shell';
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior';
+import { Alert } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
+import { TrackedLink } from '@/app/_components/TrackedLink';
+import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
+import { appRoutes } from '@/lib/routes';
+import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
+import { toJsonLdScript } from '@/lib/structured-data';
+import { getInstanceConfig } from '@/lib/instance-config';
+import { formatDateTimeLabel } from '@/lib/format';
+import { RouteErrorReporter } from '@/lib/route-error-reporting';
+import { PressHistory } from '@/components/PressHistory';
+import { PressBriefingSections } from '@/app/prensa/_components/PressBriefingSections';
+import { PressCitationSection } from '@/app/prensa/_components/PressCitationSection';
+import { PressContactSection } from '@/app/prensa/_components/PressContactSection';
+import { pressYearForDate } from '@/lib/press-briefing';
+import { getPressYear } from '@/server-functions/press';
+
+export function isValidPressDate(value: string, today = new Date().toISOString().slice(0, 10)): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (value < '1900-01-01' || value > today) return false;
+  return (
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().startsWith(value)
+  );
+}
+
+const relatedLinks = [
+  {
+    href: appRoutes.reports(),
+    label: 'Informes mensuales',
+    description: 'Archivo de informes cerrados con exportaciones PDF, CSV y JSON.',
+  },
+  {
+    href: appRoutes.insights(),
+    label: 'Descubrimientos',
+    description: 'Hallazgos verificables sobre estaciones, barrios y red.',
+  },
+  {
+    href: appRoutes.events(),
+    label: 'Acontecimientos',
+    description: 'Calendario de eventos, festivos y periodos de referencia.',
+  },
+  {
+    href: appRoutes.methodology(),
+    label: 'Metodología',
+    description: 'Qué mide cada cifra, su cobertura y sus límites.',
+  },
+];
 
 export const Route = createFileRoute('/prensa')({
-  validateSearch: (search): { fecha?: string } => {
-    const fecha = search.fecha
-    if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return {}
-    if (fecha < '1900-01-01' || fecha > new Date().toISOString().slice(0, 10)) return {}
-    return Number.isFinite(Date.parse(fecha)) && new Date(fecha).toISOString().startsWith(fecha)
-      ? { fecha } : {}
+  validateSearch: (search: Record<string, unknown>): { fecha?: string } => {
+    const fecha = search.fecha;
+    if (typeof fecha !== 'string' || !isValidPressDate(fecha)) return {};
+    return { fecha };
   },
+  // El loader solo sella la hora de consulta: no consulta base de datos, caché
+  // ni fuentes externas. El archivo y el briefing se cargan en cliente.
+  loader: () => ({ loadedAt: new Date().toISOString() }),
   head: () => {
-    const instance = getInstanceConfig()
+    const instance = getInstanceConfig();
     return buildSeoHead({
       title: `Prensa y datos de ${instance.systemName} ${instance.cityName} | ${instance.brandName}`,
-      description: `Compara fechas, consulta rankings e informes especiales de ${instance.systemName} ${instance.cityName} y descarga gráficos SVG y datos CSV con su metodología.`,
+      description: `Cifras fechadas, comparador, rankings, descubrimientos citables, informes cerrados y descargas de ${instance.systemName} ${instance.cityName} para medios, con metodología y contacto.`,
       path: appRoutes.prensa(),
-    })
+    });
   },
+  errorComponent: PressErrorPage,
+  pendingComponent: PressPendingPage,
   component: PrensaPage,
-})
+});
+
+function PressPendingPage() {
+  return (
+    <PageShell aria-busy="true">
+      <div className="ui-page-hero" role="status">
+        <p className="text-sm text-[var(--muted)]">Cargando sala de prensa…</p>
+        <Skeleton className="h-9 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
+        <div className="flex flex-wrap gap-3">
+          <Skeleton className="h-11 w-36 rounded-xl" />
+          <Skeleton className="h-11 w-40 rounded-xl" />
+        </div>
+      </div>
+      <Skeleton className="h-44 rounded-[var(--radius-lg)]" />
+      <Skeleton className="h-64 rounded-[var(--radius-lg)]" />
+    </PageShell>
+  );
+}
+
+function PressErrorPage({ error }: { error: unknown }) {
+  return (
+    <PageShell>
+      <RouteErrorReporter error={error} area="route.press" />
+      <InteriorHeader
+        title="No se pudo cargar la sala de prensa"
+        description={
+          <Alert variant="danger">
+            Ocurrió un error al cargar los datos de prensa. Intenta recargar en unos minutos o
+            revisa el estado del sistema.
+          </Alert>
+        }
+        actions={
+          <>
+            <a href={appRoutes.prensa()} className="ui-primary-button">
+              Reintentar
+            </a>
+            <TrackedLink href={appRoutes.reports()} className="ui-inline-action">
+              Ver informes
+            </TrackedLink>
+            <TrackedLink href={appRoutes.status()} className="ui-inline-action">
+              Ver estado
+            </TrackedLink>
+          </>
+        }
+      />
+      <RelatedContent title="Más en el observatorio" links={relatedLinks} />
+    </PageShell>
+  );
+}
 
 function PrensaPage() {
-  const { fecha } = Route.useSearch()
-  const navigate = Route.useNavigate()
-  const instance = getInstanceConfig()
-  const siteUrl = getSiteUrl()
-  const breadcrumbs = createRootBreadcrumbs({ label: 'Prensa', href: appRoutes.prensa() })
+  const { fecha } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { loadedAt } = Route.useLoaderData();
+  const instance = getInstanceConfig();
+  // El sitio configurado viaja serializado en la configuración pública;
+  // usar el origen del navegador rompería la hidratación en local/QA.
+  const siteUrl = instance.siteUrl;
+  // Comparte la misma query que PressHistory (misma clave y staleTime) para
+  // mostrar el año y la extracción en la cabecera sin duplicar peticiones.
+  const archiveYear = pressYearForDate(fecha, loadedAt);
+  const { data: pressYearPayload } = useQuery({
+    queryKey: ['press', archiveYear],
+    queryFn: () => getPressYear({ data: archiveYear }),
+    staleTime: 600000,
+  });
+  const latestExtraction = pressYearPayload?.stats?.generated ?? null;
+  const accessedLabel = formatDateTimeLabel(loadedAt);
+  const breadcrumbs = createRootBreadcrumbs({ label: 'Prensa', href: appRoutes.prensa() });
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -42,78 +149,116 @@ function PrensaPage() {
       {
         '@type': 'WebPage',
         name: `Prensa y datos de ${instance.systemName} ${instance.cityName}`,
-        description: `Cifras clave, metodología y contacto de prensa del observatorio independiente ${instance.brandName}.`,
-        url: toAbsoluteRouteUrl(appRoutes.prensa()),
+        description: `Cifras fechadas, comparador, rankings, descubrimientos citables, informes cerrados y contacto de prensa del observatorio independiente ${instance.brandName}.`,
+        url: `${siteUrl}${appRoutes.prensa()}`,
         inLanguage: 'es-ES',
+        dateModified: loadedAt,
         isPartOf: { '@id': `${siteUrl}/#website` },
         about: { '@id': `${siteUrl}/#organization` },
       },
     ],
-  }
+  };
 
   return (
     <PageShell>
-      <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }} />
-      <SiteBreadcrumbs items={breadcrumbs} />
-      <header className="ui-page-hero">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Prensa</p>
-        <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-          Datos de {instance.systemName} {instance.cityName} para medios
-        </h1>
-        <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-          {instance.brandName} es un observatorio independiente que reutiliza el feed público GBFS de {instance.systemName} {instance.cityName}.
-          Las cifras son una foto fechada: indica la fecha y hora de consulta porque la disponibilidad cambia cada pocos minutos.
-        </p>
-      </header>
+      <PublicPageViewTracker pageType="press" template="press_room" pageSlug="prensa" />
+      <script
+        type="application/ld+json"
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }}
+      />
 
-      <PressHistory picked={fecha ?? ''} setPicked={(date) => {
-        void navigate({ search: date ? { fecha: date } : {}, resetScroll: false, replace: true })
-      }} />
+      <InteriorHeader
+        title={`Datos de ${instance.systemName} ${instance.cityName} para medios`}
+        description={
+          <p>
+            {instance.brandName} es un observatorio independiente que reutiliza el feed público
+            GBFS de {instance.systemName} {instance.cityName}. Las cifras son una foto fechada:
+            indica la fecha y hora de consulta porque la disponibilidad cambia cada pocos minutos.
+          </p>
+        }
+        breadcrumbs={breadcrumbs.map((item, index) => ({
+          label: item.label,
+          href:
+            index === breadcrumbs.length - 1
+              ? undefined
+              : item.href ?? undefined,
+        }))}
+        meta={
+          <>
+            <span className="ui-chip">Archivo {archiveYear}</span>
+            {latestExtraction ? (
+              <span className="ui-chip">
+                Extracción:{' '}
+                <time dateTime={latestExtraction}>
+                  {formatDateTimeLabel(latestExtraction)}
+                </time>
+              </span>
+            ) : null}
+          </>
+        }
+        actions={
+          <>
+            <a href="#cifras" className="ui-inline-action">
+              Cifras fechadas
+            </a>
+            <a href="#archivo" className="ui-inline-action">
+              Archivo y comparador
+            </a>
+            <a href="#descubrimientos" className="ui-inline-action">
+              Descubrimientos
+            </a>
+            <a href="#informe" className="ui-inline-action">
+              Informe cerrado
+            </a>
+            <a href="#contacto" className="ui-primary-button">
+              Contacto de prensa
+            </a>
+          </>
+        }
+      />
 
-      <section className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Cómo citar</h2>
-        <p className="mt-3 rounded-lg border border-[var(--border)] bg-[var(--secondary)] p-3 text-sm text-[var(--foreground)]">
-          {instance.brandName} (2026). Observatorio independiente de {instance.systemName} {instance.cityName}. Consultado el [fecha] en {siteUrl}
-        </p>
-        <p className="mt-3 text-sm text-[var(--muted)]">
-          Si usas una métrica concreta, enlaza a la página o informe consultado e incluye la hora de la última muestra.
-          El «índice de actividad» no cuenta viajes ni equivale al número oficial de viajes.
-        </p>
-      </section>
+      <PressHistory
+        picked={fecha ?? ''}
+        setPicked={(date) => {
+          void navigate({
+            search: date ? { fecha: date } : {},
+            resetScroll: false,
+            replace: true,
+          });
+        }}
+        loadedAt={loadedAt}
+        siteUrl={siteUrl}
+      />
 
-      <section className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Qué podemos aportar</h2>
-        <ul className="mt-3 space-y-2 text-sm text-[var(--muted)]">
-          <li>· Series de disponibilidad y uso por estación, barrio y franja horaria.</li>
-          <li>· Rankings de fricción: estaciones con más horas sin bicis o sin anclajes.</li>
-          <li>· Informes mensuales con evolución, comparativas y conclusiones.</li>
-          <li>· Contexto metodológico para no confundir actividad estimada con viajes oficiales.</li>
-        </ul>
-      </section>
+      <PressBriefingSections
+        siteUrl={siteUrl}
+        brandName={instance.brandName}
+        systemName={instance.systemName}
+        cityName={instance.cityName}
+        accessedLabel={accessedLabel}
+        loadedAt={loadedAt}
+        socialImagePath={instance.ogImagePath}
+      />
 
-      <section className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Contacto de prensa</h2>
-        <p className="mt-3 text-sm text-[var(--muted)]">
-          Para entrevistas, datos adicionales o gráficos, usa los canales configurados en la página de contacto.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          {instance.links.contactUrl ? (
-            <a href={instance.links.contactUrl} target="_blank" rel="noopener noreferrer" className="ui-primary-button">Contacto de prensa</a>
-          ) : null}
-          {instance.links.ownerUrl ? (
-            <a href={instance.links.ownerUrl} target="_blank" rel="noopener noreferrer" className="ui-inline-action">Contactar con el proyecto</a>
-          ) : null}
-          <TrackedLink href={appRoutes.contacto()} className="ui-inline-action">Ir a contacto</TrackedLink>
-          <a href={`${siteUrl}${instance.ogImagePath}`} className="ui-inline-action" download>Descargar imagen social</a>
-        </div>
-      </section>
+      <PressCitationSection
+        brandName={instance.brandName}
+        systemName={instance.systemName}
+        cityName={instance.cityName}
+        siteUrl={siteUrl}
+        loadedAt={loadedAt}
+      />
 
-      <section className="ui-section-card">
-        <h2 className="text-xl font-black text-[var(--foreground)]">Independencia</h2>
-        <p className="mt-3 text-sm text-[var(--muted)]">
-          {instance.brandName} no representa a la administración ni al operador de {instance.systemName} {instance.cityName}. Es un proyecto independiente que reutiliza datos publicados en formato GBFS.
-        </p>
-      </section>
+      <PressContactSection
+        brandName={instance.brandName}
+        systemName={instance.systemName}
+        cityName={instance.cityName}
+        contactUrl={instance.links.contactUrl}
+        ownerUrl={instance.links.ownerUrl}
+        socialImageUrl={`${siteUrl}${instance.ogImagePath}`}
+      />
+
+      <RelatedContent title="Más en el observatorio" links={relatedLinks} />
     </PageShell>
-  )
+  );
 }

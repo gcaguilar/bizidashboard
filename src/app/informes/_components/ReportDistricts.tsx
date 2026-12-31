@@ -7,6 +7,7 @@ import { getActivityIndexUnits } from '@/lib/product-copy';
 type ReportDistrictsProps = {
   report: MonthlyReport;
   locale?: Locale;
+  id?: string;
 };
 
 function maxOf(districts: DistrictMonthSummary[], selector: (district: DistrictMonthSummary) => number): number {
@@ -66,13 +67,13 @@ function DistrictList({
   );
 }
 
-export function ReportDistricts({ report, locale = DEFAULT_LOCALE }: ReportDistrictsProps) {
+export function ReportDistricts({ report, locale = DEFAULT_LOCALE, id = 'barrios' }: ReportDistrictsProps) {
   const { mostActive, leastActive, undersupplied } = report.districts;
   const t = createReportTranslator(locale);
   const activityIndexUnits = getActivityIndexUnits(locale);
 
   return (
-    <section className="grid gap-4 xl:grid-cols-3">
+    <section id={id} className="grid scroll-mt-24 gap-4 xl:grid-cols-3">
       <article className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.districts.mostActive.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">{t('report.districts.mostActive.intro')}</p>

@@ -11,6 +11,7 @@ import {
 import { resetInstanceConfig } from '@/lib/instance-config';
 import { buildSeoHead } from '@/lib/seo-head';
 import { Route as HomeRoute } from '@/app/index';
+import { translateReport } from '@/lib/i18n/reports';
 
 const SEO_DESTINATION_ROLE_MAP = {
   dashboard_conclusions: 'dashboard',
@@ -113,7 +114,7 @@ describe('seo navigation contract', () => {
     const source = readFileSync(path.join(process.cwd(), 'src/app/about.tsx'), 'utf8');
 
     expect(source).toContain("'@type': 'AboutPage'");
-    expect(source).toContain("publisher: { '@id': `${getSiteUrl()}/#organization` }");
+    expect(source).toContain("publisher: { '@id': `${siteUrl}/#organization` }");
     expect(source).toContain('buildBreadcrumbStructuredData(breadcrumbs)');
     expect(source).toContain('Qué ofrece {brand}');
   });
@@ -124,9 +125,23 @@ describe('seo navigation contract', () => {
       'utf8'
     );
 
-    expect(source).toContain('Abrir último informe');
-    expect(source).toContain('Último mes con informe');
-    expect(source).toContain('Cada informe resume un periodo concreto');
+    expect(source).toContain("t('report.index.openLatest'");
+    expect(source).toContain("t('report.index.stat.latest')");
+    expect(source).toContain("t('report.index.list.intro'");
+    expect(
+      translateReport('es', 'report.index.openLatest', {
+        month: 'marzo de 2026',
+      }),
+    ).toContain('Abrir último informe');
+    expect(translateReport('es', 'report.index.stat.latest')).toBe(
+      'Último mes con informe',
+    );
+    expect(
+      translateReport('es', 'report.index.list.intro', {
+        system: 'bici pública',
+        city: 'Zaragoza',
+      }),
+    ).toContain('Cada informe resume un periodo concreto');
   });
 
   it('keeps the API landing copy natural in Spanish', () => {

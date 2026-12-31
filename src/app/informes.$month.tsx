@@ -2,16 +2,13 @@ import { ActivityIndexHint } from '@/app/_components/ActivityIndexHint';
 import { createFileRoute } from '@tanstack/react-router'
 import { lazy, Suspense, useEffect } from 'react'
 import { DataStateNotice } from '@/app/_components/DataStateNotice'
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs'
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { buildBreadcrumbStructuredData, createReportBreadcrumb, type BreadcrumbItem } from '@/lib/breadcrumbs'
 import { shouldShowDataStateNotice } from '@/lib/data-state'
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales'
 import {
   createReportTranslator,
-  localizeCoverageLabel,
-  localizeReportEventCategory,
-  localizeReportEventLabel,
+  localizeComparisonPeriodLabel,
 } from '@/lib/i18n/reports'
 import { localizeStructuredData, localizedUrl } from '@/lib/i18n/seo'
 import { useLocale } from '@/lib/i18n/use-locale'
@@ -21,6 +18,7 @@ import { appRoutes } from '@/lib/routes'
 import { growthOgPath } from '@/lib/growth-og'
 import { formatInteger, formatPercent, formatRatioDelta } from '@/lib/format'
 import { PageShell } from '@/components/layout/page-shell'
+import { InteriorHeader, RelatedContent } from '@/components/layout/interior'
 import { EmptyStateCard } from '@/components/ui/empty-state-card'
 import { getReportMonthPageData } from '@/server-functions/informes-month'
 import {
@@ -40,7 +38,10 @@ import { ReportConclusions } from '@/app/informes/_components/ReportConclusions'
 import { ReportExportBar } from '@/app/informes/_components/ReportExportBar';
 import { ReportRedistribution } from '@/app/informes/_components/ReportRedistribution';
 import { ReportDemandFlow } from '@/app/informes/_components/ReportDemandFlow';
-import { ReportEventSource } from '@/app/informes/_components/ReportEventSource';
+import { ReportEvents } from '@/app/informes/_components/ReportEvents';
+import { ReportSectionNav, type ReportSectionNavItem } from '@/app/informes/_components/ReportSectionNav';
+import { ReportAdjacentMonths } from '@/app/informes/_components/ReportAdjacentMonths';
+import { reportDailyAverage } from '@/app/informes/_components/report-model';
 
 function resolveRouteLocale(match: unknown): Locale {
   return (
@@ -175,7 +176,7 @@ function InformesMonthErrorPage({ error }: { error: unknown }) {
 function ReportChartsFallback({ locale }: { locale: Locale }) {
   const t = createReportTranslator(locale)
   return (
-    <section className="ui-section-card" aria-busy="true">
+    <section id="tendencias" className="ui-section-card scroll-mt-24" aria-busy="true">
       <p className="text-sm text-[var(--muted)]">{t('report.month.charts.loading')}</p>
     </section>
   );
@@ -239,13 +240,46 @@ export function buildReportMonthStructuredData(input: {
   return localizeStructuredData(rawStructuredData, locale)
 }
 
+export function buildReportSectionNavItems(locale: Locale): ReportSectionNavItem[] {
+  const t = createReportTranslator(locale)
+  return [
+    { id: 'resumen', label: t('report.month.toc.summary') },
+    { id: 'tendencias', label: t('report.month.toc.trends') },
+    { id: 'flujo-diario', label: t('report.month.toc.demandFlow') },
+    { id: 'barrios', label: t('report.month.toc.districts') },
+    { id: 'problemas', label: t('report.month.toc.problems') },
+    { id: 'redistribucion', label: t('report.month.toc.redistribution') },
+    { id: 'anomalias', label: t('report.month.toc.anomalies') },
+    { id: 'conclusiones', label: t('report.month.toc.conclusions') },
+    { id: 'eventos', label: t('report.month.toc.events') },
+    { id: 'descargar', label: t('report.month.toc.export') },
+  ]
+}
+
 function InformesMonthPage() {
-  const { month, monthRow, report, nearbyMonths, dataState, coverageState, events, unavailable } = Route.useLoaderData()
+  const {
+    month,
+    monthRow,
+    report,
+    nearbyMonths,
+    adjacentMonths,
+    dataState,
+    coverageState,
+    events,
+    unavailable,
+  } = Route.useLoaderData()
   const locale = useLocale()
   const t = createReportTranslator(locale)
   const activityIndexUnits = getActivityIndexUnits(locale)
   const monthLabel = formatMonthLabel(month, locale)
   const breadcrumbs = buildReportMonthBreadcrumbs(month, locale)
+  const adjacent = adjacentMonths ?? { previous: null, next: null };
+  const navItems = buildReportSectionNavItems(locale);
+  const comparisonPeriod = localizeComparisonPeriodLabel(report.comparison.periodLabel, locale);
+  const dailyAverage = reportDailyAverage(
+    report.headline.demandScore,
+    report.coverage.coveredDays,
+  );
 
   // Los graficos son un chunk perezoso. La pagina espera a que ReportCharts
   // avise de que ya esta montado (o a un margen de seguridad si el informe no
@@ -298,38 +332,53 @@ function InformesMonthPage() {
       })
     : null
 
+  const relatedLinks = [
+    ...nearbyMonths.slice(0, 2).map((relatedMonth) => ({
+      href: appRoutes.reportMonth(relatedMonth),
+      label: formatMonthLabel(relatedMonth, locale),
+      description: t('report.index.item.title', {
+        month: formatMonthLabel(relatedMonth, locale),
+      }),
+    })),
+    {
+      href: appRoutes.reports(),
+      label: t('report.month.action.backArchive'),
+    },
+    {
+      href: appRoutes.prensa(),
+      label: t('report.index.press.action'),
+    },
+  ];
+
   return (
     <PageShell data-report-print data-report-export-root>
       {structuredData ? (
         <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }} />
       ) : null}
-      <div className="mx-auto mb-4 w-full max-w-[1280px] ui-print-hide">
-        <SiteBreadcrumbs items={breadcrumbs} />
+      <div className="ui-print-hide">
+        <InteriorHeader
+          title={t('report.month.hero.title', { month: monthLabel })}
+          description={<>{t('report.month.hero.intro')}</>}
+          breadcrumbs={breadcrumbs.map((item) => ({
+            label: item.label,
+            href: item.href ?? undefined,
+          }))}
+          meta={
+            <>
+              {report.comparison.isComparable ? (
+                <span className="ui-chip">
+                  {comparisonPeriod}
+                </span>
+              ) : null}
+              {!report.coverage.isClosed ? (
+                <span className="ui-chip border-[var(--warning)]/50 text-[var(--warning)]">
+                  {t('report.index.provisional.badge')}
+                </span>
+              ) : null}
+            </>
+          }
+        />
       </div>
-      <header className="ui-page-hero">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-4xl">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-              {t('report.month.hero.eyebrow')}
-            </p>
-            <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-              {t('report.month.hero.title', { month: monthLabel })}
-            </h1>
-            <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-              {t('report.month.hero.intro')}
-            </p>
-            {report.coverage.expectedDays > 0 ? (
-              <p className="mt-3 text-xs font-semibold text-[var(--primary)]">
-                {t('report.month.coverage', {
-                  label: localizeCoverageLabel(report.coverage.label, locale),
-                  covered: report.coverage.coveredDays,
-                  expected: report.coverage.expectedDays,
-                })}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </header>
       {shouldShowDataStateNotice(dataState) ? (
         <DataStateNotice
           state={dataState}
@@ -342,179 +391,172 @@ function InformesMonthPage() {
       ) : null}
       {monthRow ? (
         <>
-          <ReportSummary report={report} locale={locale} coverageState={coverageState} />
-
-          {(events.length > 0 || unavailable.length > 0) && (
-            <details className="ui-section-card space-y-3">
-              <summary className="cursor-pointer text-xl font-black">
-                {t('report.month.events.title', { count: events.length })}
-              </summary>
-              {unavailable.length > 0 && (
-                <p role="status">
-                  {t('report.month.events.partial', { sources: unavailable.join(' · ') })}
-                </p>
-              )}
-              <p className="text-sm text-[var(--muted)]">
-                {t('report.month.events.intro')}
-              </p>
-              <ul className="divide-y divide-[var(--border)] text-sm">
-                {events.map((event, i) => (
-                  <li key={i} className="flex flex-wrap justify-between gap-2 py-3">
-                    <div>
-                      <a className="font-bold underline" href={`${appRoutes.prensa()}?fecha=${event.from}`}>
-                        {event.from}{event.to !== event.from && ` → ${event.to}`} · {localizeReportEventCategory(event.category, locale)} · {localizeReportEventLabel(event.label, locale)}
-                      </a>
-                      {event.cityEventPath ? (
-                        <>
-                          {' '}
-                          <a className="text-xs underline" href={event.cityEventPath}>
-                            {t('report.month.events.cityEventLink')}
-                          </a>
-                        </>
-                      ) : null}
-                      <div className="text-[var(--muted)]">
-                        <ReportEventSource event={event} locale={locale} />
-                      </div>
-                    </div>
-                    <span>
-                      {event.occupancy === null
-                        ? t('report.month.events.noSamples')
-                        : t(
-                            event.days === 1
-                              ? 'report.month.events.occupancyOne'
-                              : 'report.month.events.occupancyOther',
-                            {
-                              occupancy: formatPercent(event.occupancy),
-                              days: event.days,
-                            },
-                          )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-
-          <ReportExportBar
-            month={month}
-            locale={locale}
-            shareUrl={localizedUrl(appRoutes.reportMonth(month), locale)}
-            shareText={t('report.month.share.text', {
-              system: getSystemName(),
-              city: getCityName(),
-              month: monthLabel,
-            })}
-          />
-
-          <section className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
-            <article className="ui-section-card">
-              <p className="stat-label">
-                {locale === DEFAULT_LOCALE ? 'Índice de actividad' : t('report.month.stat.activityIndex')}{' '}
-                <ActivityIndexHint />
-              </p>
-              <p className="stat-value">{formatInteger(report.headline.demandScore, locale)}</p>
-              <p className="text-xs text-[var(--muted)]">{activityIndexUnits.total}</p>
-              <p className="text-xs text-[var(--muted)]">
-                {report.headline.demandDeltaRatio !== null
-                  ? t('report.month.stat.vsPreviousMonth', {
-                      delta: formatRatioDelta(report.headline.demandDeltaRatio),
-                    })
-                  : t('report.month.stat.noComparison')}
-              </p>
-            </article>
-            <article className="ui-section-card">
-              <p className="stat-label">{t('report.month.stat.occupancy')}</p>
-              <p className="stat-value">{formatPercent(report.headline.avgOccupancy)}</p>
-              <p className="text-xs text-[var(--muted)]">
-                {report.headline.occupancyDeltaRatio !== null
-                  ? t('report.month.stat.vsPreviousMonth', {
-                      delta: formatRatioDelta(report.headline.occupancyDeltaRatio),
-                    })
-                  : t('report.month.stat.noComparison')}
-              </p>
-            </article>
-            <article className="ui-section-card">
-              <p className="stat-label">{t('report.month.stat.activeStations')}</p>
-              <p className="stat-value">{formatInteger(report.headline.activeStations, locale)}</p>
-            </article>
-            <article className="ui-section-card">
-              <p className="stat-label">{t('report.month.stat.days')}</p>
-              <p className="stat-value">{report.coverage.coveredDays}</p>
-              <p className="text-xs text-[var(--muted)]">
-                {t('report.month.stat.daysOf', { expected: report.coverage.expectedDays })}
-              </p>
-            </article>
-            <article className="ui-section-card">
-              <p className="stat-label">{t('report.month.stat.peakHour')}</p>
-              <p className="stat-value">
-                {report.headline.peakHour !== null ? `${String(report.headline.peakHour).padStart(2, '0')}:00` : '—'}
-              </p>
-            </article>
-            <article className="ui-section-card">
-              <p className="stat-label">{t('report.month.stat.anomalies')}</p>
-              <p className="stat-value">{report.anomalies.length}</p>
-              <p className="text-xs text-[var(--muted)]">{t('report.month.stat.anomaliesNote')}</p>
-            </article>
-          </section>
-
-          <Suspense fallback={<ReportChartsFallback locale={locale} />}>
-            <ReportCharts report={report} locale={locale} />
-          </Suspense>
-
-          <ReportDemandFlow
-            dailyDemand={report.trends.daily}
-            windowLabel={monthLabel}
-            requestedDays={report.coverage.expectedDays}
+          <ReportAdjacentMonths
+            previous={adjacent.previous}
+            next={adjacent.next}
             locale={locale}
           />
 
-          <ReportDistricts report={report} locale={locale} />
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start">
+            <ReportSectionNav items={navItems} locale={locale} />
+            <div className="min-w-0 space-y-4 lg:order-1">
+              <ReportSummary
+                id="resumen"
+                report={report}
+                locale={locale}
+                coverageState={coverageState}
+              />
 
-          <ReportProblems report={report} locale={locale} />
+              <section className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
+                <article className="ui-section-card">
+                  <p className="stat-label">
+                    {locale === DEFAULT_LOCALE ? 'Índice de actividad' : t('report.month.stat.activityIndex')}{' '}
+                    <ActivityIndexHint />
+                  </p>
+                  <p className="stat-value">{formatInteger(report.headline.demandScore, locale)}</p>
+                  <p className="text-xs text-[var(--muted)]">
+                    {t('report.month.stat.total')} · {activityIndexUnits.total}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-[var(--foreground)]">
+                    {t('report.month.stat.dailyAverage')}:{' '}
+                    {dailyAverage !== null
+                      ? t('report.month.stat.perDay', {
+                          value: formatInteger(Math.round(dailyAverage), locale),
+                          unit: activityIndexUnits.perDay,
+                        })
+                      : t('report.month.stat.noComparison')}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">
+                    {report.headline.demandDeltaRatio !== null
+                      ? t('report.month.stat.comparisonPeriod', {
+                          delta: formatRatioDelta(report.headline.demandDeltaRatio),
+                          period: comparisonPeriod,
+                        })
+                      : t('report.month.stat.noComparison')}
+                  </p>
+                </article>
+                <article className="ui-section-card">
+                  <p className="stat-label">{t('report.month.stat.occupancy')}</p>
+                  <p className="stat-value">{formatPercent(report.headline.avgOccupancy)}</p>
+                  <p className="text-xs text-[var(--muted)]">
+                    {report.headline.occupancyDeltaRatio !== null
+                      ? t('report.month.stat.comparisonPeriod', {
+                          delta: formatRatioDelta(report.headline.occupancyDeltaRatio),
+                          period: comparisonPeriod,
+                        })
+                      : t('report.month.stat.noComparison')}
+                  </p>
+                </article>
+                <article className="ui-section-card">
+                  <p className="stat-label">{t('report.month.stat.activeStations')}</p>
+                  <p className="stat-value">{formatInteger(report.headline.activeStations, locale)}</p>
+                </article>
+                <article className="ui-section-card">
+                  <p className="stat-label">{t('report.month.stat.days')}</p>
+                  <p className="stat-value">{report.coverage.coveredDays}</p>
+                  <p className="text-xs text-[var(--muted)]">
+                    {t('report.month.stat.daysOf', { expected: report.coverage.expectedDays })}
+                  </p>
+                </article>
+                <article className="ui-section-card">
+                  <p className="stat-label">{t('report.month.stat.peakHour')}</p>
+                  <p className="stat-value">
+                    {report.headline.peakHour !== null ? `${String(report.headline.peakHour).padStart(2, '0')}:00` : '—'}
+                  </p>
+                </article>
+                <article className="ui-section-card">
+                  <p className="stat-label">{t('report.month.stat.anomalies')}</p>
+                  <p className="stat-value">{report.anomalies.length}</p>
+                  <p className="text-xs text-[var(--muted)]">{t('report.month.stat.anomaliesNote')}</p>
+                </article>
+              </section>
 
-          <ReportRedistribution report={report} locale={locale} />
+              <Suspense fallback={<ReportChartsFallback locale={locale} />}>
+                <ReportCharts id="tendencias" report={report} locale={locale} />
+              </Suspense>
 
-          <ReportAnomalies report={report} locale={locale} />
+              <ReportDemandFlow
+                id="flujo-diario"
+                dailyDemand={report.trends.daily}
+                windowLabel={monthLabel}
+                requestedDays={report.coverage.expectedDays}
+                locale={locale}
+              />
 
-          <ReportConclusions report={report} locale={locale} />
+              <ReportDistricts id="barrios" report={report} locale={locale} />
 
-          <section className="grid gap-4 lg:grid-cols-3 ui-print-hide">
-            <article className="ui-section-card lg:col-span-2">
-              <h2 className="text-xl font-black text-[var(--foreground)]">
-                {t('report.month.action.exploreTitle')}
-              </h2>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <TrackedLink href={appRoutes.dashboardConclusions({ month })} ctaEvent={{ source: 'report_month', ctaId: 'open_dashboard', destination: 'dashboard_conclusions', entityType: 'report', monthPresent: true, sourceRole: 'hub', destinationRole: 'dashboard', transitionKind: 'to_dashboard' }} className="ui-primary-button">
-                  {t('report.month.action.analyzeMonth')}
-                </TrackedLink>
-                <TrackedLink href={appRoutes.statsViajes()} ctaEvent={{ source: 'report_month', ctaId: 'view_series', destination: 'stats_viajes', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">
-                  {locale === DEFAULT_LOCALE ? 'Ver la serie mensual' : t('report.month.action.viewSeries')}
-                </TrackedLink>
-                <TrackedLink href={appRoutes.statsBarrios()} ctaEvent={{ source: 'report_month', ctaId: 'view_districts', destination: 'stats_barrios', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">
-                  {t('report.month.action.compareDistricts')}
-                </TrackedLink>
-                <TrackedLink href={appRoutes.reports()} trackingEvent={buildObservatoryEvent('report_opened', { surface: 'public', routeKey: 'monthly_report', source: 'report_month_archive' })} className="ui-inline-action">
-                  {t('report.month.action.backArchive')}
-                </TrackedLink>
-              </div>
-            </article>
-            <article className="ui-section-card">
-              <h2 className="text-xl font-black text-[var(--foreground)]">
-                {t('report.month.other.title')}
-              </h2>
-              {nearbyMonths.length === 0 ? (
-                <p className="mt-3 text-sm text-[var(--muted)]">{t('report.month.other.empty')}</p>
-              ) : (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {nearbyMonths.map((relatedMonth) => (
-                    <TrackedLink key={relatedMonth} href={appRoutes.reportMonth(relatedMonth)} ctaEvent={{ source: 'report_month', ctaId: 'nearby_month', destination: 'monthly_report', entityType: 'report', monthPresent: true, sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">
-                      {formatMonthLabel(relatedMonth, locale)}
+              <ReportProblems id="problemas" report={report} locale={locale} />
+
+              <ReportRedistribution id="redistribucion" report={report} locale={locale} />
+
+              <ReportAnomalies id="anomalias" report={report} locale={locale} />
+
+              <ReportConclusions id="conclusiones" report={report} locale={locale} />
+
+              <ReportEvents
+                id="eventos"
+                events={events}
+                unavailable={unavailable}
+                locale={locale}
+              />
+
+              <ReportExportBar
+                month={month}
+                locale={locale}
+                report={report}
+                available={Boolean(monthRow) && report.hasReport && report.coverage.coveredDays > 0}
+                shareUrl={localizedUrl(appRoutes.reportMonth(month), locale)}
+                shareText={t('report.month.share.text', {
+                  system: getSystemName(),
+                  city: getCityName(),
+                  month: monthLabel,
+                })}
+              />
+
+              <section className="grid gap-4 lg:grid-cols-3 ui-print-hide">
+                <article className="ui-section-card lg:col-span-2">
+                  <h2 className="text-xl font-black text-[var(--foreground)]">
+                    {t('report.month.action.exploreTitle')}
+                  </h2>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <TrackedLink href={appRoutes.dashboardConclusions({ month })} ctaEvent={{ source: 'report_month', ctaId: 'open_dashboard', destination: 'dashboard_conclusions', entityType: 'report', monthPresent: true, sourceRole: 'hub', destinationRole: 'dashboard', transitionKind: 'to_dashboard' }} className="ui-primary-button">
+                      {t('report.month.action.analyzeMonth')}
                     </TrackedLink>
-                  ))}
-                </div>
-              )}
-            </article>
-          </section>
+                    <TrackedLink href={appRoutes.statsViajes()} ctaEvent={{ source: 'report_month', ctaId: 'view_series', destination: 'stats_viajes', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">
+                      {locale === DEFAULT_LOCALE ? 'Ver la serie mensual' : t('report.month.action.viewSeries')}
+                    </TrackedLink>
+                    <TrackedLink href={appRoutes.statsBarrios()} ctaEvent={{ source: 'report_month', ctaId: 'view_districts', destination: 'stats_barrios', sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">
+                      {t('report.month.action.compareDistricts')}
+                    </TrackedLink>
+                    <TrackedLink href={appRoutes.reports()} trackingEvent={buildObservatoryEvent('report_opened', { surface: 'public', routeKey: 'monthly_report', source: 'report_month_archive' })} className="ui-inline-action">
+                      {t('report.month.action.backArchive')}
+                    </TrackedLink>
+                  </div>
+                </article>
+                <article className="ui-section-card">
+                  <h2 className="text-xl font-black text-[var(--foreground)]">
+                    {t('report.month.other.title')}
+                  </h2>
+                  {nearbyMonths.length === 0 ? (
+                    <p className="mt-3 text-sm text-[var(--muted)]">{t('report.month.other.empty')}</p>
+                  ) : (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {nearbyMonths.map((relatedMonth) => (
+                        <TrackedLink key={relatedMonth} href={appRoutes.reportMonth(relatedMonth)} ctaEvent={{ source: 'report_month', ctaId: 'nearby_month', destination: 'monthly_report', entityType: 'report', monthPresent: true, sourceRole: 'hub', destinationRole: 'hub', transitionKind: 'within_public' }} className="ui-inline-action">
+                          {formatMonthLabel(relatedMonth, locale)}
+                        </TrackedLink>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              </section>
+
+              <RelatedContent
+                title={t('report.month.related.title')}
+                links={relatedLinks}
+              />
+            </div>
+          </div>
         </>
       ) : (
         <EmptyStateCard

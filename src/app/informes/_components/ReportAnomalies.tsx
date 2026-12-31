@@ -12,16 +12,17 @@ import { getActivityIndexUnits } from '@/lib/product-copy';
 type ReportAnomaliesProps = {
   report: MonthlyReport;
   locale?: Locale;
+  id?: string;
 };
 
-export function ReportAnomalies({ report, locale = DEFAULT_LOCALE }: ReportAnomaliesProps) {
+export function ReportAnomalies({ report, locale = DEFAULT_LOCALE, id = 'anomalias' }: ReportAnomaliesProps) {
   const { anomalies } = report;
   const t = createReportTranslator(locale);
   const activityIndexUnits = getActivityIndexUnits(locale);
 
   if (anomalies.length === 0) {
     return (
-      <section className="ui-section-card">
+      <section id={id} className="ui-section-card scroll-mt-24">
         <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.anomalies.title')}</h2>
         <p className="mt-3 text-sm text-[var(--muted)]">
           {t('report.anomalies.empty')}
@@ -31,7 +32,7 @@ export function ReportAnomalies({ report, locale = DEFAULT_LOCALE }: ReportAnoma
   }
 
   return (
-    <section className="ui-section-card">
+    <section id={id} className="ui-section-card scroll-mt-24">
       <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.anomalies.title')}</h2>
       <p className="mt-1 text-sm text-[var(--muted)]">
         {t('report.anomalies.intro')}

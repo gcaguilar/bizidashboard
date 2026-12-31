@@ -1,16 +1,20 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useMemo } from 'react';
 import { buildSeoHead } from '@/lib/seo-head';
 import { DataStateNotice } from '@/app/_components/DataStateNotice';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
-import { SiteBreadcrumbs } from '@/app/_components/SiteBreadcrumbs';
 import { TrackedLink } from '@/app/_components/TrackedLink';
+import { InteriorHeader } from '@/components/layout/interior';
+import { RelatedContent } from '@/components/layout/interior';
 import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
 import { shouldShowDataStateNotice } from '@/lib/data-state';
 import { formatRatioDelta, formatInteger, formatPercent } from '@/lib/format';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales';
 import {
   createReportTranslator,
+  localizeComparisonPeriodLabel,
   localizeCoverageLabel,
+  localizeMonthlyReport,
 } from '@/lib/i18n/reports';
 import { localizedUrl } from '@/lib/i18n/seo';
 import { useLocale } from '@/lib/i18n/use-locale';
@@ -21,6 +25,15 @@ import { PageShell } from '@/components/layout/page-shell';
 import { getReportsIndexPageData } from '@/server-functions/informes';
 import { buildItemListStructuredData, toJsonLdScript } from '@/lib/structured-data';
 import { getActivityIndexUnits } from '@/lib/product-copy';
+import { ReportAnnualEvolution } from '@/app/informes/_components/ReportAnnualEvolution';
+import {
+  archiveDemandTrendFor,
+  filterMonthsByYear,
+  resolveReportArchivePeriods,
+  resolveReportYears,
+  selectClosedConclusions,
+  type ReportMonthlyRow,
+} from '@/app/informes/_components/report-model';
 
 /**
  * El archivo cambia cuando se publica un mes nuevo, no en cada peticion. Se
@@ -38,6 +51,12 @@ function resolveRouteLocale(match: unknown): Locale {
 }
 
 export const Route = createFileRoute('/informes/')({
+  validateSearch: (search: Record<string, unknown>): { year?: string } => {
+    const year = typeof search.year === 'string' && /^\d{4}$/.test(search.year)
+      ? search.year
+      : undefined;
+    return year ? { year } : {};
+  },
   headers: () => ({
     'Cache-Control': REPORTS_INDEX_CACHE_CONTROL,
   }),
@@ -53,7 +72,10 @@ export const Route = createFileRoute('/informes/')({
       locale,
     });
   },
-  loader: () => getReportsIndexPageData(),
+  loader: ({ context }: { context?: { locale?: Locale } }) =>
+    getReportsIndexPageData({
+      data: { locale: context?.locale ?? DEFAULT_LOCALE },
+    }),
   component: ReportsIndexPage,
 });
 
@@ -110,6 +132,7 @@ export function buildReportsIndexStructuredData(input: {
 }
 
 function ReportsIndexPage() {
+  const loaderData = Route.useLoaderData();
   const {
     months,
     monthMap,
@@ -119,15 +142,12 @@ function ReportsIndexPage() {
     latestComparisonLabel,
     currentMonth,
     reportsDataState,
-  } = Route.useLoaderData();
+  } = loaderData;
+  const search = (Route.useSearch?.() ?? {}) as { year?: string };
+  const navigate = Route.useNavigate?.();
   const locale = useLocale();
   const t = createReportTranslator(locale);
-  const monthlyRows = new Map(Object.entries(monthMap));
   const activityIndexUnits = getActivityIndexUnits(locale);
-  const latestTrendLabel =
-    latestComparisonLabel === 'mismos días del mes anterior'
-      ? t('report.index.trend.vsSameDays')
-      : t('report.index.trend.vsPreviousMonth');
   const system = getSystemName();
   const city = getCityName();
   const breadcrumbs = buildReportsIndexBreadcrumbs(locale);
@@ -137,33 +157,84 @@ function ReportsIndexPage() {
     breadcrumbs,
   });
 
-  // Para las filas del archivo comparamos solo meses ya cerrados: el mes en
-  // curso es parcial y su total crudo no es comparable con un mes completo.
-  // Normalizamos por dias para que no dependa de tener 28, 30 o 31 dias.
-  function demandTrendFor(month: string): number | null {
-    if (!currentMonth || month >= currentMonth) {
-      return null;
+  const monthlyRows = useMemo(
+    () =>
+      Object.values(monthMap ?? {}) as ReportMonthlyRow[],
+    [monthMap],
+  );
+  const monthlyByKey = useMemo(
+    () => new Map(monthlyRows.map((row) => [row.monthKey, row])),
+    [monthlyRows],
+  );
+  const periods = useMemo(
+    () => resolveReportArchivePeriods(months ?? [], currentMonth ?? ''),
+    [months, currentMonth],
+  );
+  const years = useMemo(() => resolveReportYears(months ?? []), [months]);
+  const selectedYear =
+    search.year && years.includes(search.year) ? search.year : null;
+  const filteredMonths = useMemo(
+    () => filterMonthsByYear(months ?? [], selectedYear),
+    [months, selectedYear],
+  );
+  const evolutionYear =
+    selectedYear ??
+    periods.latestClosedMonth?.slice(0, 4) ??
+    years[0] ??
+    currentMonth?.slice(0, 4) ??
+    '';
+
+  const latestClosedMonth =
+    loaderData.latestClosedMonth ?? periods.latestClosedMonth;
+  const provisionalMonth =
+    loaderData.provisionalMonth ?? periods.provisionalMonth;
+  // Compatibilidad con loaders antiguos que devolvían el informe completo; el
+  // loader actual solo envía las conclusiones ya localizadas y la cobertura.
+  const legacyClosedReportRaw = (
+    loaderData as { latestClosedReport?: import('@/lib/monthly-report').MonthlyReport | null }
+  ).latestClosedReport;
+  const legacyClosedReport = legacyClosedReportRaw
+    ? localizeMonthlyReport(legacyClosedReportRaw, locale)
+    : null;
+  const closedConclusions = selectClosedConclusions(
+    loaderData.latestClosedConclusions ?? legacyClosedReport?.monthlyConclusions ?? [],
+    3,
+  );
+  const latestClosedCoverage = loaderData.latestClosedCoverage ?? legacyClosedReport?.coverage ?? null;
+  const provisionalCoverage = loaderData.provisionalCoverage ?? null;
+  const latestTrendLabel = latestComparisonLabel
+    ? localizeComparisonPeriodLabel(latestComparisonLabel, locale)
+    : null;
+
+  const coverageForMonth = (month: string) => {
+    if (latestClosedMonth === month) {
+      return latestClosedCoverage;
     }
-
-    const referenceMonth = previousMonthKey(month);
-    const row = monthlyRows.get(month);
-    const referenceRow = referenceMonth ? monthlyRows.get(referenceMonth) : undefined;
-    const monthDays = monthDayCount(month);
-    const referenceDays = referenceMonth ? monthDayCount(referenceMonth) : 0;
-
-    if (!row || !referenceRow || monthDays <= 0 || referenceDays <= 0 || referenceRow.demandScore <= 0) {
-      return null;
+    if (provisionalMonth === month) {
+      return provisionalCoverage;
     }
-
-    const monthRate = row.demandScore / monthDays;
-    const referenceRate = referenceRow.demandScore / referenceDays;
-
-    if (referenceRate <= 0) {
-      return null;
+    if (latestMonth === month) {
+      return latestPeriodCoverage;
     }
+    return null;
+  };
 
-    return (monthRate - referenceRate) / referenceRate;
-  }
+  const updateYear = (year: string) => {
+    if (!navigate) {
+      return;
+    }
+    void navigate({
+      search: (previous: Record<string, unknown>) => ({
+        ...previous,
+        year: year || undefined,
+      }),
+      replace: false,
+    });
+  };
+
+  const resolvedProvisionalCoverage = provisionalMonth
+    ? coverageForMonth(provisionalMonth)
+    : null;
 
   return (
     <PageShell>
@@ -171,49 +242,15 @@ function ReportsIndexPage() {
 
       <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }} />
 
-      <div className="mx-auto mb-4 w-full max-w-[1280px]">
-        <SiteBreadcrumbs items={breadcrumbs} />
-      </div>
-
-      <header className="ui-page-hero">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-4xl">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-              {t('report.index.hero.eyebrow')}
-            </p>
-            <h1 className="mt-2 text-3xl font-black leading-tight text-[var(--foreground)] md:text-4xl">
-              {t('report.index.hero.title', { system, city })}
-            </h1>
-            <p className="mt-3 text-sm text-[var(--muted)] md:text-base">
-              {t('report.index.hero.intro')}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-col gap-3">
-          {latestMonth ? (
-            <TrackedLink
-              href={appRoutes.reportMonth(latestMonth)}
-              ctaEvent={{
-                source: 'reports_hero',
-                ctaId: 'report_open',
-                destination: 'monthly_report',
-                entityType: 'report',
-                monthPresent: true,
-                sourceRole: 'hub',
-                destinationRole: 'hub',
-                transitionKind: 'within_public',
-              }}
-              className="ui-primary-button inline-flex w-fit items-center gap-2 text-base"
-            >
-              {locale === DEFAULT_LOCALE
-                ? `Abrir último informe: ${formatMonthLabel(latestMonth, locale)}`
-                : t('report.index.openLatest', {
-                    month: formatMonthLabel(latestMonth, locale),
-                  })}
-            </TrackedLink>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+      <InteriorHeader
+        title={t('report.index.hero.title', { system, city })}
+        description={<>{t('report.index.hero.intro')}</>}
+        breadcrumbs={breadcrumbs.map((item) => ({
+          label: item.label,
+          href: item.href ?? undefined,
+        }))}
+        meta={
+          <>
             <span className="ui-chip">
               {t(
                 months.length === 1
@@ -222,12 +259,11 @@ function ReportsIndexPage() {
                 { count: months.length },
               )}
             </span>
-            {latestPeriodCoverage ? (
+            {latestClosedMonth && latestClosedCoverage ? (
               <span className="ui-chip">
-                {t('report.index.chip.coverage', {
-                  label: localizeCoverageLabel(latestPeriodCoverage.label, locale),
-                  covered: latestPeriodCoverage.coveredDays,
-                  expected: latestPeriodCoverage.expectedDays,
+                {t('report.index.coverage', {
+                  covered: latestClosedCoverage.coveredDays,
+                  expected: latestClosedCoverage.expectedDays,
                 })}
               </span>
             ) : null}
@@ -241,8 +277,50 @@ function ReportsIndexPage() {
                     ? t('report.index.chip.trendUp')
                     : t('report.index.chip.trendDown')}
                 </span>{' '}
-                {formatRatioDelta(latestTrend)} {latestTrendLabel}
+                {formatRatioDelta(latestTrend)}
+                {latestTrendLabel ? ` ${latestTrendLabel}` : ''}
               </span>
+            ) : null}
+          </>
+        }
+        actions={
+          <>
+            {latestClosedMonth ? (
+              <TrackedLink
+                href={appRoutes.reportMonth(latestClosedMonth)}
+                ctaEvent={{
+                  source: 'reports_hero',
+                  ctaId: 'report_open',
+                  destination: 'monthly_report',
+                  entityType: 'report',
+                  monthPresent: true,
+                  sourceRole: 'hub',
+                  destinationRole: 'hub',
+                  transitionKind: 'within_public',
+                }}
+                className="ui-primary-button inline-flex items-center gap-2 text-base"
+              >
+                {t('report.index.closed.open')}: {formatMonthLabel(latestClosedMonth, locale)}
+              </TrackedLink>
+            ) : latestMonth ? (
+              <TrackedLink
+                href={appRoutes.reportMonth(latestMonth)}
+                ctaEvent={{
+                  source: 'reports_hero',
+                  ctaId: 'report_open',
+                  destination: 'monthly_report',
+                  entityType: 'report',
+                  monthPresent: true,
+                  sourceRole: 'hub',
+                  destinationRole: 'hub',
+                  transitionKind: 'within_public',
+                }}
+                className="ui-primary-button inline-flex items-center gap-2 text-base"
+              >
+                {t('report.index.openLatest', {
+                  month: formatMonthLabel(latestMonth, locale),
+                })}
+              </TrackedLink>
             ) : null}
             <TrackedLink
               href={appRoutes.statsViajes()}
@@ -257,21 +335,9 @@ function ReportsIndexPage() {
             >
               {t('report.index.action.viewMonthlyEvolution')}
             </TrackedLink>
-          </div>
-        </div>
-      </header>
-
-      <section className="ui-section-card flex flex-wrap items-center justify-between gap-4">
-        <div className="max-w-2xl">
-          <h2 className="text-xl font-black">{t('report.index.press.title')}</h2>
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            {t('report.index.press.body')}
-          </p>
-        </div>
-        <TrackedLink className="ui-primary-button" href={appRoutes.prensa()}>
-          {t('report.index.press.action')}
-        </TrackedLink>
-      </section>
+          </>
+        }
+      />
 
       {shouldShowDataStateNotice(reportsDataState) ? (
         <DataStateNotice
@@ -284,14 +350,172 @@ function ReportsIndexPage() {
         />
       ) : null}
 
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+        <section className="ui-section-card" aria-labelledby="latest-closed-heading">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+            {t('report.index.closed.eyebrow')}
+          </p>
+          <h2 id="latest-closed-heading" className="mt-2 text-xl font-black text-[var(--foreground)]">
+            {latestClosedMonth
+              ? t('report.index.closed.title', {
+                  month: formatMonthLabel(latestClosedMonth, locale),
+                })
+              : t('report.index.noData')}
+          </h2>
+          {latestClosedCoverage ? (
+            <p className="mt-2 text-xs text-[var(--muted)]">
+              {t('report.index.coverage', {
+                covered: latestClosedCoverage.coveredDays,
+                expected: latestClosedCoverage.expectedDays,
+              })}{' '}
+              ·{' '}
+              {localizeCoverageLabel(latestClosedCoverage.label, locale)}
+            </p>
+          ) : null}
+
+          {latestClosedMonth ? (
+            <>
+              <h3 className="mt-4 text-sm font-bold text-[var(--foreground)]">
+                {t('report.index.closed.conclusions')}
+              </h3>
+              {closedConclusions.length > 0 ? (
+                <ol className="mt-2 space-y-2 text-sm text-[var(--muted)]">
+                  {closedConclusions.map((conclusion, index) => (
+                    <li
+                      key={`${conclusion}-${index}`}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--secondary)] px-4 py-3"
+                    >
+                      <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--primary)]/15 text-[10px] font-bold text-[var(--primary)]">
+                        {index + 1}
+                      </span>
+                      {conclusion}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-2 text-sm text-[var(--muted)]">
+                  {t('report.index.closed.noConclusions')}
+                </p>
+              )}
+              <TrackedLink
+                href={appRoutes.reportMonth(latestClosedMonth)}
+                ctaEvent={{
+                  source: 'reports_archive',
+                  ctaId: 'report_open',
+                  destination: 'monthly_report',
+                  entityType: 'report',
+                  monthPresent: true,
+                  sourceRole: 'hub',
+                  destinationRole: 'hub',
+                  transitionKind: 'within_public',
+                }}
+                className="ui-inline-action mt-4 inline-flex"
+              >
+                {t('report.index.closed.open')}
+              </TrackedLink>
+            </>
+          ) : (
+            <p className="mt-3 text-sm text-[var(--muted)]">{t('report.index.archive.empty')}</p>
+          )}
+        </section>
+
+        {provisionalMonth ? (
+          <section
+            className="ui-section-card border-[var(--warning)]/50 bg-[var(--warning)]/5"
+            aria-labelledby="provisional-report-heading"
+          >
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+              {t('report.index.provisional.eyebrow')}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <h2 id="provisional-report-heading" className="text-xl font-black text-[var(--foreground)]">
+                {t('report.index.provisional.title', {
+                  month: formatMonthLabel(provisionalMonth, locale),
+                })}
+              </h2>
+              <span className="ui-chip border-[var(--warning)]/50 text-[var(--warning)]">
+                {t('report.index.provisional.badge')}
+              </span>
+            </div>
+            <p className="mt-2 text-sm text-[var(--muted)]">
+              {t('report.index.provisional.body')}
+            </p>
+            {resolvedProvisionalCoverage ? (
+              <p className="mt-2 text-xs font-semibold text-[var(--foreground)]">
+                {t('report.index.provisional.coverage', {
+                  label: localizeCoverageLabel(resolvedProvisionalCoverage.label, locale),
+                  covered: resolvedProvisionalCoverage.coveredDays,
+                  expected: resolvedProvisionalCoverage.expectedDays,
+                })}
+              </p>
+            ) : null}
+            <TrackedLink
+              href={appRoutes.reportMonth(provisionalMonth)}
+              ctaEvent={{
+                source: 'reports_hero',
+                ctaId: 'report_open',
+                destination: 'monthly_report',
+                entityType: 'report',
+                monthPresent: true,
+                sourceRole: 'hub',
+                destinationRole: 'hub',
+                transitionKind: 'within_public',
+              }}
+              className="ui-secondary-button mt-3 inline-flex"
+            >
+              {t('report.index.provisional.open')}
+            </TrackedLink>
+          </section>
+        ) : null}
+      </div>
+
+      <section className="ui-section-card flex flex-wrap items-center justify-between gap-4">
+        <div className="max-w-2xl">
+          <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.index.press.title')}</h2>
+          <p className="mt-2 text-sm text-[var(--muted)]">{t('report.index.press.body')}</p>
+        </div>
+        <TrackedLink className="ui-primary-button" href={appRoutes.prensa()}>
+          {t('report.index.press.action')}
+        </TrackedLink>
+      </section>
+
+      <section className="ui-section-card">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-black text-[var(--foreground)]">
+              {t('report.index.list.title')}
+            </h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              {t('report.index.list.intro', { system, city })}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="reports-year-filter" className="text-xs font-semibold text-[var(--muted)]">
+              {t('report.index.year.label')}
+            </label>
+            <select
+              id="reports-year-filter"
+              value={selectedYear ?? ''}
+              onChange={(event) => updateYear(event.target.value)}
+              className="min-h-11 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            >
+              <option value="">{t('report.index.year.all')}</option>
+              {years.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </section>
+
       <section className="grid gap-3 md:grid-cols-3">
         <article className="ui-section-card py-3">
-          <p className="stat-label">
-            {locale === DEFAULT_LOCALE ? 'Último mes con informe' : t('report.index.stat.latest')}
-          </p>
+          <p className="stat-label">{t('report.index.stat.latest')}</p>
           <p className="stat-value">
-            {latestMonth
-              ? formatMonthLabel(latestMonth, locale)
+            {latestClosedMonth
+              ? formatMonthLabel(latestClosedMonth, locale)
               : t('report.index.noData')}
           </p>
         </article>
@@ -309,89 +533,160 @@ function ReportsIndexPage() {
         </article>
       </section>
 
-      <section className="ui-section-card">
+      {evolutionYear ? (
+        <ReportAnnualEvolution
+          monthlyRows={monthlyRows}
+          year={evolutionYear}
+          currentMonth={currentMonth}
+          locale={locale}
+        />
+      ) : null}
+
+      <section className="ui-section-card" aria-labelledby="reports-archive-heading">
         <div className="mb-3">
-          <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.index.list.title')}</h2>
+          <h2 id="reports-archive-heading" className="text-xl font-black text-[var(--foreground)]">
+            {t('report.index.archive.title')}
+          </h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            {locale === DEFAULT_LOCALE ? (
-              <>
-                Aquí puedes consultar el histórico de {system} {city} mes a mes. Cada informe resume un periodo concreto y te lleva a sus barrios, estaciones y rankings.
-              </>
-            ) : (
-              t('report.index.list.intro', { system, city })
-            )}
+            {selectedYear
+              ? t('report.index.archive.filtered', {
+                  count: filteredMonths.length,
+                  year: selectedYear,
+                })
+              : t('report.index.list.intro', { system, city })}
           </p>
         </div>
 
-        <div className="space-y-3">
-          {months.map((month) => {
-            const row = monthlyRows.get(month);
-            const trend = demandTrendFor(month);
-            const monthLabel = formatMonthLabel(month, locale);
+        {filteredMonths.length === 0 ? (
+          <p className="text-sm text-[var(--muted)]">{t('report.index.archive.empty')}</p>
+        ) : (
+          <div className="space-y-3">
+            {filteredMonths.map((month) => {
+              const row = monthlyByKey.get(month);
+              const referenceMonth = previousMonthKey(month);
+              const referenceRow = referenceMonth
+                ? monthlyByKey.get(referenceMonth)
+                : undefined;
+              const trend = archiveDemandTrendFor(
+                month,
+                row,
+                referenceRow,
+                currentMonth,
+              );
+              const monthLabel = formatMonthLabel(month, locale);
+              const coverage = coverageForMonth(month);
+              const isProvisional = Boolean(provisionalMonth && month === provisionalMonth);
+              const monthDays = row ? monthDayCount(month) : 0;
+              const dailyAverage = row && monthDays > 0 ? row.demandScore / monthDays : null;
 
-            return (
-              <TrackedLink
-                key={month}
-                href={appRoutes.reportMonth(month)}
-                ctaEvent={{
-                  source: 'reports_archive',
-                  ctaId: 'report_open',
-                  destination: 'monthly_report',
-                  entityType: 'report',
-                  monthPresent: true,
-                  sourceRole: 'hub',
-                  destinationRole: 'hub',
-                  transitionKind: 'within_public',
-                }}
-                className="ui-surface-block ui-surface-block-interactive flex items-center justify-between gap-3 px-4 py-3"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-[var(--foreground)]">
-                    {t('report.index.item.title', { month: monthLabel })}
-                  </p>
-                  <p className="text-[11px] text-[var(--muted)]">
-                    {row
-                      ? t('report.index.item.metrics', {
-                          index: formatInteger(row.demandScore, locale),
-                          units: activityIndexUnits.total,
-                          occupancy: formatPercent(row.avgOccupancy),
-                          stations: formatInteger(row.activeStations, locale),
-                        })
-                      : t('report.index.item.fallback')}
-                  </p>
-                  {month === latestMonth && latestPeriodCoverage ? (
-                    <p className="mt-1 text-[11px] font-semibold text-[var(--primary)]">
-                      {t('report.index.chip.coverage', {
-                        label: localizeCoverageLabel(latestPeriodCoverage.label, locale),
-                        covered: latestPeriodCoverage.coveredDays,
-                        expected: latestPeriodCoverage.expectedDays,
-                      })}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  {trend !== null ? (
-                    <span
-                      className={`text-[11px] font-bold ${trend >= 0 ? 'text-[var(--primary)]' : 'text-[var(--warning)]'}`}
-                    >
-                      <span aria-hidden="true">{trend >= 0 ? '▲' : '▼'}</span>
-                      <span className="sr-only">
-                        {trend >= 0
-                          ? t('report.index.chip.trendUp')
-                          : t('report.index.chip.trendDown')}
-                      </span>{' '}
-                      {formatRatioDelta(trend)}
+              return (
+                <TrackedLink
+                  key={month}
+                  href={appRoutes.reportMonth(month)}
+                  ctaEvent={{
+                    source: 'reports_archive',
+                    ctaId: 'report_open',
+                    destination: 'monthly_report',
+                    entityType: 'report',
+                    monthPresent: true,
+                    sourceRole: 'hub',
+                    destinationRole: 'hub',
+                    transitionKind: 'within_public',
+                  }}
+                  className="ui-surface-block ui-surface-block-interactive flex items-center justify-between gap-3 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-[var(--foreground)]">
+                        {t('report.index.item.title', { month: monthLabel })}
+                      </p>
+                      {isProvisional ? (
+                        <span className="ui-chip text-[10px]">
+                          {t('report.index.provisional.badge')}
+                        </span>
+                      ) : null}
+                    </div>
+                    {row ? (
+                      <>
+                        <p className="mt-1 text-[11px] text-[var(--muted)]">
+                          {t('report.index.archive.total', {
+                            value: formatInteger(row.demandScore, locale),
+                            unit: activityIndexUnits.total,
+                          })}
+                          {' · '}
+                          {t('report.index.archive.daily', {
+                            value: dailyAverage !== null
+                              ? formatInteger(Math.round(dailyAverage), locale)
+                              : '—',
+                            unit: activityIndexUnits.perDay,
+                          })}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--muted)]">
+                          {t('report.index.item.occupancyStations', {
+                            occupancy: formatPercent(row.avgOccupancy),
+                            stations: formatInteger(row.activeStations, locale),
+                          })}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-[var(--muted)]">
+                        {t('report.index.item.fallback')}
+                      </p>
+                    )}
+                    {isProvisional && coverage ? (
+                      <p className="mt-1 text-[11px] font-semibold text-[var(--primary)]">
+                        {t('report.index.archive.provisional', {
+                          covered: coverage.coveredDays,
+                          expected: coverage.expectedDays,
+                        })}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    {trend !== null ? (
+                      <span
+                        className={`text-[11px] font-bold ${trend >= 0 ? 'text-[var(--primary)]' : 'text-[var(--warning)]'}`}
+                      >
+                        <span aria-hidden="true">{trend >= 0 ? '▲' : '▼'}</span>
+                        <span className="sr-only">
+                          {trend >= 0
+                            ? t('report.index.chip.trendUp')
+                            : t('report.index.chip.trendDown')}
+                        </span>{' '}
+                        {t('report.index.archive.trend', {
+                          delta: formatRatioDelta(trend),
+                        })}
+                      </span>
+                    ) : null}
+                    <span className="text-xs font-bold text-[var(--primary)]">
+                      {t('report.index.item.open')}
                     </span>
-                  ) : null}
-                  <span className="text-xs font-bold text-[var(--primary)]">
-                    {t('report.index.item.open')}
-                  </span>
-                </div>
-              </TrackedLink>
-            );
-          })}
-        </div>
+                  </div>
+                </TrackedLink>
+              );
+            })}
+          </div>
+        )}
       </section>
+
+      <RelatedContent
+        title={t('report.index.press.title')}
+        links={[
+          {
+            href: appRoutes.prensa(),
+            label: t('report.index.press.action'),
+            description: t('report.index.press.body'),
+          },
+          {
+            href: appRoutes.statsViajes(),
+            label: t('report.index.action.viewMonthlyEvolution'),
+          },
+          {
+            href: appRoutes.status(),
+            label: t('report.index.dataState.action'),
+          },
+        ]}
+      />
     </PageShell>
   );
 }

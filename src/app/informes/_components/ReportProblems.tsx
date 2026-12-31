@@ -8,6 +8,7 @@ import type { MonthlyReport } from '@/lib/monthly-report';
 type ReportProblemsProps = {
   report: MonthlyReport;
   locale?: Locale;
+  id?: string;
 };
 
 function minutesLabel(minutes: number): string {
@@ -19,12 +20,12 @@ function minutesLabel(minutes: number): string {
   return `${hours.toFixed(1)} h`;
 }
 
-export function ReportProblems({ report, locale = DEFAULT_LOCALE }: ReportProblemsProps) {
+export function ReportProblems({ report, locale = DEFAULT_LOCALE, id = 'problemas' }: ReportProblemsProps) {
   const { worstFriction, worstMorning, longestEpisodes } = report.problemSpots;
   const t = createReportTranslator(locale);
 
   return (
-    <section className="grid gap-4 xl:grid-cols-3">
+    <section id={id} className="grid scroll-mt-24 gap-4 xl:grid-cols-3">
       <article className="ui-section-card">
         <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.problems.friction.title')}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">

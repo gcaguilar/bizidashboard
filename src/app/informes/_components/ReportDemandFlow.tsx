@@ -18,6 +18,7 @@ type ReportDemandFlowProps = {
   windowLabel: string;
   requestedDays: number;
   locale?: Locale;
+  id?: string;
 };
 
 const MAX_VISIBLE_BARS = 12;
@@ -57,6 +58,7 @@ export function ReportDemandFlow({
   windowLabel,
   requestedDays,
   locale = DEFAULT_LOCALE,
+  id = 'flujo-diario',
 }: ReportDemandFlowProps) {
   const t = createReportTranslator(locale);
   const rows = (() => {
@@ -97,7 +99,7 @@ export function ReportDemandFlow({
   ];
 
   return (
-    <section className="ui-section-card h-full">
+    <section id={id} className="ui-section-card h-full scroll-mt-24">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-bold uppercase tracking-[0.1em] text-[var(--foreground)]">

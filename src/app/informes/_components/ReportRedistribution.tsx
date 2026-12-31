@@ -9,6 +9,7 @@ import { getActivityIndexUnits } from '@/lib/product-copy';
 type ReportRedistributionProps = {
   report: MonthlyReport;
   locale?: Locale;
+  id?: string;
 };
 
 /**
@@ -20,6 +21,7 @@ type ReportRedistributionProps = {
 export function ReportRedistribution({
   report,
   locale = DEFAULT_LOCALE,
+  id = 'redistribucion',
 }: ReportRedistributionProps) {
   const { redistribution } = report;
   const t = createReportTranslator(locale);
@@ -31,7 +33,7 @@ export function ReportRedistribution({
     frictionHours > 0 ? (redistribution.fullHours / frictionHours) * redistribution.networkFrictionRate : 0;
 
   return (
-    <section className="ui-section-card">
+    <section id={id} className="ui-section-card scroll-mt-24">
       <h2 className="text-xl font-black text-[var(--foreground)]">{t('report.redistribution.title')}</h2>
       <p className="mt-1 text-sm text-[var(--muted)]">
         {t('report.redistribution.summary', {
