@@ -68,28 +68,42 @@ export async function getMonthlyStationMetrics(monthKey: string): Promise<Monthl
       morningHours: unknown;
     }>
   >`
-    SELECT
-      "stationId",
-      ${coalesceSumDemand()} AS "demandScore",
-      COALESCE(AVG("occupancyAvg"), 0) AS "avgOccupancy",
-      COUNT(*) FILTER (WHERE "bikesAvg" <= 1) AS "emptyHours",
-      COUNT(*) FILTER (WHERE "anchorsAvg" <= 1) AS "fullHours",
-      COUNT(*) AS "totalHours",
-      COUNT(DISTINCT ((("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::date)) AS "activeDays",
-      COUNT(*) FILTER (
-        WHERE EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::int BETWEEN 7 AND 9
-          AND "bikesAvg" <= 1
-      ) AS "morningEmptyHours",
-      COUNT(*) FILTER (
-        WHERE EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::int BETWEEN 7 AND 9
-          AND "anchorsAvg" <= 1
-      ) AS "morningFullHours",
-      COUNT(*) FILTER (
-        WHERE EXTRACT(HOUR FROM ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text)::int BETWEEN 7 AND 9
-      ) AS "morningHours"
-    FROM "HourlyStationStat"
-    WHERE "bucketStart" >= ${start}::timestamp
-      AND "bucketStart" < ${endExclusive}::timestamp
+    WITH local_hours AS (
+      SELECT "stationId", "bikesMin", "bikesMax", "anchorsMin", "anchorsMax",
+        "occupancyAvg", "bikesAvg" <= 1 AS empty, "anchorsAvg" <= 1 AS full_station,
+        ("bucketStart" AT TIME ZONE 'UTC') AT TIME ZONE ${getInstanceTimezone()}::text AS local_time
+      FROM "HourlyStationStat"
+      WHERE "bucketStart" >= ${start}::timestamp
+        AND "bucketStart" < ${endExclusive}::timestamp
+      -- Evita que PostgreSQL repita la conversion horaria en cada filtro.
+      OFFSET 0
+    ), daily AS (
+      SELECT "stationId", local_time::date,
+        ${coalesceSumDemand()} AS demand,
+        SUM("occupancyAvg") AS occupancy,
+        COUNT(*) FILTER (WHERE empty) AS empty_hours,
+        COUNT(*) FILTER (WHERE full_station) AS full_hours,
+        COUNT(*) AS hours,
+        COUNT(*) FILTER (WHERE empty AND morning) AS morning_empty,
+        COUNT(*) FILTER (WHERE full_station AND morning) AS morning_full,
+        COUNT(*) FILTER (WHERE morning) AS morning_hours
+      FROM (
+        SELECT *, local_time::time >= TIME '07:00' AND local_time::time < TIME '10:00' AS morning
+        FROM local_hours
+      ) h
+      GROUP BY "stationId", local_time::date
+    )
+    SELECT "stationId",
+      SUM(demand)::bigint AS "demandScore",
+      SUM(occupancy) / SUM(hours)::float8 AS "avgOccupancy",
+      SUM(empty_hours)::bigint AS "emptyHours",
+      SUM(full_hours)::bigint AS "fullHours",
+      SUM(hours)::bigint AS "totalHours",
+      COUNT(*) AS "activeDays",
+      SUM(morning_empty)::bigint AS "morningEmptyHours",
+      SUM(morning_full)::bigint AS "morningFullHours",
+      SUM(morning_hours)::bigint AS "morningHours"
+    FROM daily
     GROUP BY "stationId";
   `;
 
