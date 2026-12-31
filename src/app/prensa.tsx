@@ -1,3 +1,4 @@
+import { PressGallery } from './prensa/_components/PressGallery';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { getPressBriefing } from '@/server-functions/press-briefing';
@@ -229,7 +230,11 @@ function PrensaPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: toJsonLdScript(buildBreadcrumbStructuredData(breadcrumbs)),
+          __html: toJsonLdScript({
+            '@context':'https://schema.org',
+            ...buildBreadcrumbStructuredData(breadcrumbs),
+            itemListElement:breadcrumbs.map(({label,href},i)=>({'@type':'ListItem',position:i+1,name:label,item:siteUrl+href})),
+          }),
         }}
       />
       <InteriorHeader
@@ -254,6 +259,16 @@ function PrensaPage() {
             >
               Contactar con prensa
             </a>
+            {getInstanceConfig().id === 'zaragoza' && (
+              <a
+                className="ui-inline-action"
+                download
+                href={appRoutes.pressKit()}
+                onClick={() => pressAction('press_kit_download')}
+              >
+                Descargar kit de prensa
+              </a>
+            )}
             <a className="ui-inline-action" href="#citar">
               Cómo citar
             </a>
@@ -406,12 +421,32 @@ function PrensaPage() {
       </section>
       <section id="descargas">
         <h2 className={heading}>Gráficos para publicar</h2>
-        <a
-          className="ui-inline-action"
-          href={report?.href ?? appRoutes.reports()}
-        >
-          Consultar gráficos en los informes
-        </a>
+        {report?.charts?.length ? (
+          <PressGallery
+            charts={report.charts}
+            source={
+              'Fuente: ' +
+              brandName +
+              ' · GBFS ' +
+              systemName +
+              ' · ' +
+              siteUrl +
+              report.href +
+              ' · ' +
+              report.generatedAt.slice(0, 10)
+            }
+          />
+        ) : (
+          <a className="ui-inline-action" href={appRoutes.reports()}>
+            Consultar gráficos en los informes
+          </a>
+        )}
+        <p className="text-sm">
+          Indica fuente y fecha.{' '}
+          <a className="underline" href={appRoutes.avisoLegal()}>
+            Condiciones de uso
+          </a>
+        </p>
       </section>
       <section>
         <h2 className={heading}>¿Estás preparando un reportaje?</h2>

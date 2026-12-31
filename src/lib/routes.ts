@@ -83,6 +83,7 @@ export const appRoutes = {
   rankings: () => '/estadisticas/rankings',
   special: () => '/informes/especiales',
   prensa: () => '/prensa',
+  pressKit: () => '/datosbizi-kit-prensa.zip',
   contacto: () => '/contacto',
   privacidad: () => '/privacidad',
   avisoLegal: () => '/aviso-legal',

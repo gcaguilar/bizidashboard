@@ -1,3 +1,4 @@
+import { publicationCharts, type PublicationChart } from './press-charts';
 import { selectStories } from './press-selection';
 import type { DataState } from '@/lib/data-state';
 import type { CoverageEvaluation } from '@/lib/metric-registry-coverage';
@@ -60,6 +61,7 @@ export type PressClosedReportSummary = {
   highlights?: string[];
   districts?: number;
   series?: number[];
+  charts?: PublicationChart[];
   balance: ReportBalance;
   summary: string;
   href: string;
@@ -242,6 +244,7 @@ export function buildClosedReportSummary(
       report.highlights?.slice(0, 3).map((h) => h.title + ' · ' + h.detail) ??
       [],
     districts: report.districts?.all?.length ?? 0,
+    charts: publicationCharts(report),
     series:
       report.trends?.daily
         ?.filter((d) => d.sampleCount > 0)

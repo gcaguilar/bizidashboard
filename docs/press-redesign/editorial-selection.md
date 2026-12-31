@@ -1,0 +1,4 @@
+# Criterios de edición
+Se parte del catálogo público cacheado. La ficha debe tener título, resumen, metodología, fecha cerrada, índice público, cobertura completa con muestras y referencia positiva. Las anomalías y los efectos de acontecimientos requieren día, valor y referencia corroborados por el informe. Si no hay candidatos se mantiene el acceso a Descubre.
+
+selectStories permite configurar featured, excluded, stableHours y scoring. Pesos de interés, magnitud, actualidad, legibilidad y novedad de 30, 20, 20, 15 y 15 %. Se usa la fecha del catálogo agrupada en intervalos de 24 horas. Los empates se resuelven por identificador. Se eligen hasta cuatro fichas, sin repetir estación, slug, título o identificador y con máximo dos por tipo del motor. El tipo y la traducción editorial proceden del catálogo.
