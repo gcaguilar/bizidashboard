@@ -7,7 +7,7 @@ describe('home cache contract', () => {
 
     expect(headers['Cache-Control']).toBe(HOME_CACHE_CONTROL);
     expect(headers['Cache-Control']).toBe(
-      'public, max-age=300, s-maxage=1800, stale-while-revalidate=3600'
+      'public, max-age=60, s-maxage=120, stale-while-revalidate=120'
     );
   });
 });

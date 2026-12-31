@@ -296,8 +296,11 @@ describe('seo navigation contract', () => {
     const source = readFileSync(path.join(process.cwd(), 'src/app/index.tsx'), 'utf8');
 
     expect(source).toContain("'@type': 'FAQPage'");
-    expect(source).toContain('id="home-faq-title"');
-    expect(source).toContain('HOME_FAQ.map((item)');
+    expect(source).toContain('<HomeFAQ');
+    const faq = readFileSync(path.join(process.cwd(), 'src/app/_components/home/HomeFAQ.tsx'), 'utf8');
+    expect(faq).toContain('id="home-faq-title"');
+    expect(faq).toContain('getHomeFaqItems(locale)');
+    expect(faq).toContain('items.map((item)');
     expect(source).toContain('name: getBrandName()');
   });
 

@@ -16,6 +16,10 @@ export const homeMessages = defineArea({
     'home.hero.title': 'Entiende cómo está {system} {city} ahora',
     'home.hero.subtitle':
       'Consulta bicis y huecos disponibles, detecta estaciones con problemas y descubre cómo cambia la red con el tiempo.',
+    'home.intro.title': '{city} en bicicleta.',
+    'home.intro.nearby': 'Estaciones cercanas',
+    'home.intro.subtitle':
+      'Encuentra una bicicleta, consulta tu estación y descubre cómo se mueve {city}.',
     'home.hero.networkStatus': 'Ver estado de la red',
     'home.hero.monthlyReports': 'Ver informes mensuales',
     'home.faq.title': 'Preguntas frecuentes',
@@ -232,6 +236,10 @@ export const homeMessages = defineArea({
     'home.hero.title': 'Understand how {system} {city} is doing right now',
     'home.hero.subtitle':
       'Check available bikes and free docks, spot stations with problems and see how the network changes over time.',
+    'home.intro.title': '{city} by bike.',
+    'home.intro.nearby': 'Nearby stations',
+    'home.intro.subtitle':
+      'Find a bike, check your station and discover how {city} moves.',
     'home.hero.networkStatus': 'See network status',
     'home.hero.monthlyReports': 'See monthly reports',
     'home.faq.title': 'Frequently asked questions',

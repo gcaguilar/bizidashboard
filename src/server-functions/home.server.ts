@@ -3,6 +3,8 @@ import type { Locale } from '@/lib/i18n/locales'
 import { getStationSeoRows } from '@/lib/seo-stations'
 import type { StationSeoSummary } from '@/lib/seo-stations'
 import type { HomeDiagnosisSummary } from '@/lib/home-diagnosis'
+import { buildHomeDistribution } from '@/lib/home-distribution'
+import { selectDailyInsight } from '@/lib/insights/home-daily'
 import { buildNetworkBriefing } from '@/lib/network-briefing'
 import { hasNoAvailability } from '@/lib/network-health'
 import { slugifyDistrictName } from '@/lib/seo-districts'
@@ -11,6 +13,7 @@ import { buildFallbackDatasetSnapshot, buildFallbackStatus } from '@/services/sh
 import { fetchComparableNetworkBaseline } from '@/lib/network-briefing-baseline'
 import type { CriticalDistrictCount, DistrictOption } from '@/server-functions/home'
 import type { Insight } from '@/lib/insights/types'
+import type { StationSnapshot } from '@/lib/api-types'
 
 // Solo viaja al HTML lo que la portada pinta: el resto del ranking (horas punta,
 // indexabilidad, etc.) no se usa en cliente. La red completa se pide a /api/stations.
@@ -28,6 +31,110 @@ function toHomeDiagnosisSummary(row: StationSeoSummary): HomeDiagnosisSummary {
         }
       : null,
   }
+}
+
+type AvailabilityShares = {
+  emptyShare: number
+  fullShare: number
+}
+
+function getAvailabilityShares(row: StationSeoSummary): AvailabilityShares | null {
+  const availability = row.availability
+  if (!availability) return null
+
+  const emptyHours = Number(availability.emptyHours ?? 0)
+  const fullHours = Number(availability.fullHours ?? 0)
+  const totalHours = Number(availability.totalHours)
+
+  if (
+    !Number.isFinite(emptyHours) ||
+    !Number.isFinite(fullHours) ||
+    !Number.isFinite(totalHours) ||
+    totalHours <= 0 ||
+    emptyHours < 0 ||
+    fullHours < 0
+  ) {
+    return null
+  }
+
+  return {
+    emptyShare: emptyHours / totalHours,
+    fullShare: fullHours / totalHours,
+  }
+}
+
+function buildProblemStations(stationRows: StationSeoSummary[]): HomeDiagnosisSummary[] {
+  const validRows = stationRows.flatMap((row) => {
+    const shares = getAvailabilityShares(row)
+    return shares ? [{ row, ...shares }] : []
+  })
+
+  const topEmpty = [...validRows]
+    .sort((a, b) => b.emptyShare - a.emptyShare)
+    .slice(0, 5)
+  const topFull = [...validRows]
+    .sort((a, b) => b.fullShare - a.fullShare)
+    .slice(0, 5)
+
+  const seenStationIds = new Set<string>()
+  const problem: HomeDiagnosisSummary[] = []
+  for (const entry of [...topEmpty, ...topFull]) {
+    const stationId = entry.row.station.id
+    if (seenStationIds.has(stationId)) continue
+    seenStationIds.add(stationId)
+    problem.push(toHomeDiagnosisSummary(entry.row))
+  }
+  return problem
+}
+
+function buildSafeHomeDistribution(stations: StationSnapshot[]) {
+  try {
+    return buildHomeDistribution(stations)
+  } catch {
+    try {
+      return buildHomeDistribution([]) ?? null
+    } catch {
+      return null
+    }
+  }
+}
+
+function resolveLastSampleAt(
+  stationRows: StationSeoSummary[],
+  dataset: {
+    lastUpdated?: { lastSampleAt?: string | null } | null
+    coverage?: { lastRecordedAt?: string | null } | null
+  } | null | undefined,
+): string | null {
+  const candidates: string[] = []
+
+  for (const row of stationRows) {
+    const recordedAt = row.station?.recordedAt
+    if (typeof recordedAt === 'string' && recordedAt.length > 0) {
+      candidates.push(recordedAt)
+    }
+  }
+
+  const datasetLastSampleAt = dataset?.lastUpdated?.lastSampleAt
+  if (typeof datasetLastSampleAt === 'string' && datasetLastSampleAt.length > 0) {
+    candidates.push(datasetLastSampleAt)
+  }
+
+  const coverageLastRecordedAt = dataset?.coverage?.lastRecordedAt
+  if (typeof coverageLastRecordedAt === 'string' && coverageLastRecordedAt.length > 0) {
+    candidates.push(coverageLastRecordedAt)
+  }
+
+  let latest: { value: string; time: number } | null = null
+  for (const candidate of candidates) {
+    const time = new Date(candidate).getTime()
+    if (!Number.isFinite(time)) continue
+    if (!latest || time > latest.time) {
+      latest = { value: candidate, time }
+    }
+  }
+
+  return latest?.value ?? null
 }
 
 /** Builds the home payload; `locale` only affects the generated network sentences. */
@@ -50,30 +157,26 @@ export async function loadHomePageData(locale: Locale = DEFAULT_LOCALE) {
     .slice(0, 5)
     .map(toHomeDiagnosisSummary)
 
-  const problem = [...stationRows]
-    .filter(s => s.availability != null)
-    .sort((a, b) => {
-      const aHours = Number(a.availability?.emptyHours ?? 0) + Number(a.availability?.fullHours ?? 0)
-      const bHours = Number(b.availability?.emptyHours ?? 0) + Number(b.availability?.fullHours ?? 0)
-      return bHours - aHours
-    })
-    .slice(0, 5)
-    .map(toHomeDiagnosisSummary)
+  const problem = buildProblemStations(stationRows)
 
   // Todos los indicadores de red se calculan sobre el mismo conjunto (todas las
   // estaciones con datos), igual que el semáforo: así las cifras cuadran entre sí.
+  const stations = stationRows.map((row) => row.station)
   const bikesAvailable = stationRows.reduce((sum, r) => sum + r.station.bikesAvailable, 0)
   const anchorsFreeTotal = stationRows.reduce((sum, r) => sum + r.station.anchorsFree, 0)
   const criticalStationsCount = stationRows.filter(r => hasNoAvailability(r.station)).length
 
   const briefing = buildNetworkBriefing({
-    stations: stationRows.map((row) => row.station),
+    stations,
     activeAlertsCount: alerts.alerts.filter((alert) => alert.isActive).length,
     coverageDays: dataset.coverage.totalDays,
     lastUpdatedAt: status.quality.freshness.lastUpdated ?? dataset.lastUpdated.lastSampleAt,
     pipelineHealthy: status.pipeline.healthStatus === 'healthy',
     baseline,
   }, locale)
+
+  const distribution = buildSafeHomeDistribution(stations)
+  const lastSampleAt = resolveLastSampleAt(stationRows, dataset)
 
   const criticalDistrictsByName = new Map<string, CriticalDistrictCount>()
   for (const row of stationRows) {
@@ -114,10 +217,18 @@ export async function loadHomePageData(locale: Locale = DEFAULT_LOCALE) {
   try {
     const { getCachedPublicInsights } = await import('@/lib/insights/catalog')
     const catalog = await getCachedPublicInsights()
-    featuredInsight = catalog?.insights[0] ?? null
-    featuredInsightMonthKey = featuredInsight ? catalog?.targetMonthKey ?? null : null
+    if (catalog) {
+      try {
+        featuredInsight = selectDailyInsight(catalog.insights, new Date())
+        featuredInsightMonthKey = featuredInsight ? catalog.targetMonthKey ?? null : null
+      } catch {
+        featuredInsight = null
+        featuredInsightMonthKey = null
+      }
+    }
   } catch {
     featuredInsight = null
+    featuredInsightMonthKey = null
   }
 
   return {
@@ -126,12 +237,14 @@ export async function loadHomePageData(locale: Locale = DEFAULT_LOCALE) {
     bikesAvailable,
     activeStationsCount: stationRows.length,
     generatedAt: new Date().toISOString(),
+    lastSampleAt,
     briefing,
     anchorsFreeTotal,
     criticalStationsCount,
     health: briefing.health,
     topCriticalDistricts,
     districts,
+    distribution,
     featuredInsight,
     featuredInsightMonthKey,
   }

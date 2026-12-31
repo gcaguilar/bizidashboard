@@ -11,6 +11,7 @@ import {
   buildExportResultEvent,
   buildFilterApplyEvent,
   buildFilterClearEvent,
+  buildHomeSectionViewEvent,
   buildLegacyInteractionEvent,
   buildNavigationClickEvent,
   buildPanelCloseEvent,
@@ -97,6 +98,54 @@ describe('analytics tracking helpers', () => {
         template: 'monthly_report',
       },
     });
+  });
+
+  it('builds sanitized home section views without page view or briefing noise', () => {
+    expect(
+      buildHomeSectionViewEvent({
+        surface: 'public',
+        routeKey: 'home',
+        section: 'featured_insight',
+      })
+    ).toEqual({
+      name: 'home_section_view',
+      payload: {
+        surface: 'public',
+        route_key: 'home',
+        section: 'featured_insight',
+      },
+    });
+
+    expect(
+      buildHomeSectionViewEvent({
+        surface: 'public',
+        routeKey: 'home',
+        section: 'Featured-Insight',
+      }).payload
+    ).toEqual({
+      surface: 'public',
+      route_key: 'home',
+      section: 'featured_insight',
+    });
+
+    for (const hostileSection of [
+      'alice@example.com',
+      '/dashboard/estaciones/401?edit=1',
+      '401',
+      'vecino particular',
+    ]) {
+      const event = buildHomeSectionViewEvent({
+        surface: 'public',
+        routeKey: 'home',
+        section: hostileSection,
+      });
+      expect(event.payload).toEqual({
+        surface: 'public',
+        route_key: 'home',
+        section: 'unknown',
+      });
+      expect(JSON.stringify(event)).not.toContain(hostileSection);
+    }
   });
 
   it('buckets search submissions without including the search text', () => {
@@ -241,6 +290,7 @@ describe('analytics tracking helpers', () => {
 describe('extended analytics event catalog', () => {
   const ALL_TRACKED_NAMES: AnalyticsTrackedEventName[] = [
     'public_page_view',
+    'home_section_view',
     'dashboard_page_view',
     'navigation_click',
     'cta_click',
@@ -359,6 +409,12 @@ describe('extended analytics event catalog', () => {
   };
 
   const BUILDER_CASES: BuilderCase[] = [
+    {
+      name: 'home_section_view',
+      build: buildHomeSectionViewEvent,
+      input: { surface: 'public', routeKey: 'home', section: 'hero' },
+      expected: { surface: 'public', route_key: 'home', section: 'hero' },
+    },
     {
       name: 'search_results_view',
       build: buildSearchResultsViewEvent,

@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { DEFAULT_LOCALE, LOCALES } from '@/lib/i18n/locales'
 import type { Locale } from '@/lib/i18n/locales'
 import type { HomeDiagnosisSummary } from '@/lib/home-diagnosis'
+import type { buildHomeDistribution } from '@/lib/home-distribution'
+import type { Insight } from '@/lib/insights/types'
 import type { buildNetworkBriefing } from '@/lib/network-briefing'
 import type { NetworkHealth } from '@/lib/network-health'
 import { inputValidator } from '@/server-functions/input-validator'
@@ -23,6 +25,10 @@ export type HomePageData = {
   health: NetworkHealth
   topCriticalDistricts: CriticalDistrictCount[]
   districts: DistrictOption[]
+  distribution: ReturnType<typeof buildHomeDistribution> | null
+  lastSampleAt: string | null
+  featuredInsight: Insight | null
+  featuredInsightMonthKey: string | null
 }
 
 const HomePageInputSchema = z

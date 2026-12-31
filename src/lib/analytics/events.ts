@@ -34,6 +34,7 @@ export type AnalyticsDashboard =
 
 export type AnalyticsTrackedEventName =
   | 'public_page_view'
+  | 'home_section_view'
   | 'dashboard_page_view'
   | 'navigation_click'
   | 'cta_click'
@@ -174,6 +175,17 @@ export const ANALYTICS_EVENT_CATALOG = defineEvents({
     allowedProperties: ['surface', 'route_key', 'page_type', 'template'],
     requiredProperties: ['surface', 'route_key'],
     productQuestion: 'Which public page types are visited?',
+    dashboard: 'navigation_engagement',
+    privacy: 'anonymous_aggregate',
+  },
+  home_section_view: {
+    name: 'home_section_view',
+    description: 'A main home section became visible in the viewport.',
+    category: 'navigation',
+    components: ['HomeVisibilityTracker'],
+    allowedProperties: ['surface', 'route_key', 'section'],
+    requiredProperties: ['surface', 'route_key', 'section'],
+    productQuestion: 'Which main home sections do visitors actually see?',
     dashboard: 'navigation_engagement',
     privacy: 'anonymous_aggregate',
   },
@@ -1062,6 +1074,12 @@ type PublicPageViewInput = {
   template: string;
 };
 
+type HomeSectionViewInput = {
+  surface: AnalyticsSurface;
+  routeKey: string;
+  section: string;
+};
+
 type DashboardPageViewInput = {
   routeKey: string;
   pageType: string;
@@ -1336,6 +1354,28 @@ export function buildPublicPageViewEvent({
     ...basePayload('public', routeKey),
     page_type: pageType,
     template,
+  });
+}
+
+const HOME_SECTION_TOKEN_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/;
+
+/** Keeps only a short stable snake_case section token; anything else is unknown. */
+function normalizeHomeSectionToken(section: string): string {
+  const normalized = section.trim().toLowerCase();
+  if (!HOME_SECTION_TOKEN_PATTERN.test(normalized)) {
+    return 'unknown';
+  }
+  return normalized.replace(/-/g, '_');
+}
+
+export function buildHomeSectionViewEvent({
+  surface,
+  routeKey,
+  section,
+}: HomeSectionViewInput): AnalyticsTrackedEvent {
+  return buildEvent('home_section_view', {
+    ...basePayload(surface, routeKey),
+    section: normalizeHomeSectionToken(section),
   });
 }
 
