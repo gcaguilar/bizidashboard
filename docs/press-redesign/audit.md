@@ -1,6 +1,6 @@
 # Auditoría previa
 No hay AGENTS.md en main. Revisados README, CONTEXT, package.json y workflows. Vite/TanStack Start, PostgreSQL por instancia. CI en PR con DB de pruebas. Publicación de imágenes excluye PR.
- 
+
 Funcionalidad | Componente actual | Fuente de datos | Ubicación futura | Acción
 ---|---|---|---|---
 Fecha, cifras, incidencias, equivalentes | prensa.tsx, PressHistory | getPressYear, DailyStationStat UTC, caché ciudad/año/día 1 h | Archivo | separar
