@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -53,17 +52,17 @@ describe('HeaderSearch', () => {
   it('focuses the combobox when opened by pointer/tap and exposes accessible trigger state', async () => {
     const trigger = renderHeaderSearch();
 
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(trigger).toHaveAccessibleName();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('aria-label')).toBeTruthy();
     expect(trigger.querySelector('[aria-hidden="true"]')?.textContent).toBe('🔍');
 
     fireEvent.click(trigger, { pointerType: 'touch' });
 
     const input = screen.getByRole('combobox');
-    await waitFor(() => expect(input).toHaveFocus());
-    expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(input).toHaveAttribute('placeholder');
-    expect(input).toHaveAccessibleName();
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(input.getAttribute('placeholder')).toBeTruthy();
+    expect(input.getAttribute('aria-label')).toBeTruthy();
   });
 
   it('opens and focuses the combobox from keyboard activation with Enter and Space', async () => {
@@ -73,43 +72,55 @@ describe('HeaderSearch', () => {
     fireEvent.keyDown(trigger, { key: 'Enter' });
 
     const input = screen.getByRole('combobox');
-    await waitFor(() => expect(input).toHaveFocus());
+    await waitFor(() => expect(document.activeElement).toBe(input));
 
     fireEvent.keyDown(input, { key: 'Escape' });
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(screen.queryByRole('combobox')).toBeNull();
 
     fireEvent.keyDown(trigger, { key: ' ' });
     const reopened = screen.getByRole('combobox');
-    await waitFor(() => expect(reopened).toHaveFocus());
+    await waitFor(() => expect(document.activeElement).toBe(reopened));
   });
 
   it('Escape closes the search, clears the query and restores focus to the magnifier', async () => {
     const trigger = renderHeaderSearch();
 
     fireEvent.click(trigger);
-    const input = screen.getByRole('combobox');
-    await waitFor(() => expect(input).toHaveFocus());
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(input));
 
     fireEvent.change(input, { target: { value: 'pla' } });
-    expect(input).toHaveValue('pla');
+    expect(input.value).toBe('pla');
 
     fireEvent.keyDown(input, { key: 'Escape' });
 
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
 
     fireEvent.click(trigger);
-    expect(screen.getByRole('combobox')).toHaveValue('');
+    expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('');
   });
 
   it('keeps a 44x44 mobile magnifier target while preserving the icon and visual style', () => {
     const trigger = renderHeaderSearch();
 
-    expect(trigger).toHaveClass('min-h-11', 'min-w-11', 'justify-center', 'p-0');
-    expect(trigger).toHaveClass('rounded-lg', 'text-[var(--muted)]', 'focus-visible:ring-2');
-    expect(trigger).toHaveClass('lg:min-h-9', 'lg:min-w-0', 'lg:px-2', 'lg:py-1');
-    expect(trigger).toHaveTextContent('🔍');
+    for (const className of [
+      'min-h-11',
+      'min-w-11',
+      'justify-center',
+      'p-0',
+      'rounded-lg',
+      'text-[var(--muted)]',
+      'focus-visible:ring-2',
+      'lg:min-h-9',
+      'lg:min-w-0',
+      'lg:px-2',
+      'lg:py-1',
+    ]) {
+      expect(trigger.classList.contains(className)).toBe(true);
+    }
+    expect(trigger.textContent).toContain('🔍');
   });
 });
