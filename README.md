@@ -175,6 +175,9 @@ official TanStack Start integration (`@sentry/tanstackstart-react`).
 Runtime (server + jobs):
 
 - `SENTRY_DSN` for server/jobs events (falls back to `VITE_SENTRY_DSN`).
+- Server and jobs report by default only with `NODE_ENV=production`. Set
+  `APP_ENV=local` when running a production build locally. `SENTRY_ENABLED=true`
+  or `false` overrides these defaults; a DSN is still required.
 - `SENTRY_TRACE_SAMPLE_RATE` (falls back to `VITE_SENTRY_TRACE_SAMPLE_RATE`).
 - `APP_ENV` to override the reported environment (defaults to `NODE_ENV`).
 - `SENTRY_DYNACONF_RELEASE` as the release fallback (`GIT_SHA` wins in CI/Docker).
@@ -183,6 +186,8 @@ Runtime (server + jobs):
 Build-time (inlined into the browser bundle by Vite):
 
 - `VITE_SENTRY_DSN`, or `SENTRY_DSN` as a fallback (a single DSN configures both sides).
+- Development, loopback hosts and `VITE_APP_ENV=local` disable browser reporting
+  by default. `VITE_SENTRY_ENABLED=true` or `false` overrides these checks.
 - `VITE_SENTRY_TRACE_SAMPLE_RATE`.
 - `VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE` (default `0.05`) and
   `VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE` (default `1.0`).

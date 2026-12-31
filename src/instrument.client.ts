@@ -8,16 +8,28 @@
  */
 import * as Sentry from '@sentry/tanstackstart-react'
 import { isClientError } from '@/lib/http-error'
-import { parseSentrySampleRate, SENTRY_DATA_COLLECTION, SENTRY_TUNNEL_PATH } from '@/lib/sentry-config'
+import {
+  parseSentrySampleRate,
+  SENTRY_DATA_COLLECTION,
+  SENTRY_TUNNEL_PATH,
+  shouldEnableSentryClient,
+} from '@/lib/sentry-config'
 
 // Inlined at build time by Vite. `vite.config.ts` aliases `SENTRY_DSN` into this
 // value when `VITE_SENTRY_DSN` is not set, so a single `SENTRY_DSN` configures
 // both the browser and the server. (A DSN is a public value.)
 const dsn = import.meta.env.VITE_SENTRY_DSN
+const enabled = shouldEnableSentryClient({
+  dsn,
+  isDev: import.meta.env.DEV,
+  hostname: typeof window !== 'undefined' ? window.location.hostname : undefined,
+  appEnv: import.meta.env.VITE_APP_ENV,
+  enabledFlag: import.meta.env.VITE_SENTRY_ENABLED,
+})
 
 Sentry.init({
   dsn,
-  enabled: Boolean(dsn),
+  enabled,
   tunnel: SENTRY_TUNNEL_PATH,
   // `release` is injected at build time by the Sentry Vite plugin
   // (`__SENTRY_RELEASE__`), so we intentionally don't override it here.
@@ -77,7 +89,7 @@ function loadReplay() {
     })
 }
 
-if (dsn && typeof window !== 'undefined') {
+if (enabled && typeof window !== 'undefined') {
   if ('requestIdleCallback' in window) {
     window.requestIdleCallback(loadReplay, { timeout: 5_000 })
   } else {

@@ -8,15 +8,25 @@
  */
 import * as Sentry from '@sentry/tanstackstart-react'
 import { isClientError } from '@/lib/http-error'
-import { parseSentrySampleRate, SENTRY_DATA_COLLECTION } from '@/lib/sentry-config'
+import {
+  parseSentrySampleRate,
+  SENTRY_DATA_COLLECTION,
+  shouldEnableSentryServer,
+} from '@/lib/sentry-config'
 
-const dsn = process.env.SENTRY_DSN || process.env.VITE_SENTRY_DSN
+const dsn = process.env.SENTRY_DSN || process.env.VITE_SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN
+const enabled = shouldEnableSentryServer({
+  dsn,
+  nodeEnv: process.env.NODE_ENV,
+  appEnv: process.env.APP_ENV,
+  enabledFlag: process.env.SENTRY_ENABLED,
+})
 
 Sentry.init({
   dsn,
-  enabled: Boolean(dsn) && process.env.NODE_ENV !== 'test',
+  enabled,
   release: process.env.GIT_SHA || process.env.SENTRY_DYNACONF_RELEASE,
-  environment: process.env.APP_ENV ?? process.env.NODE_ENV,
+  environment: process.env.APP_ENV || process.env.NODE_ENV,
 
   tracesSampleRate: parseSentrySampleRate(
     process.env.SENTRY_TRACE_SAMPLE_RATE || process.env.VITE_SENTRY_TRACE_SAMPLE_RATE,
