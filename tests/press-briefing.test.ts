@@ -1,3 +1,4 @@
+import { validatePressInsight, selectStories } from '@/lib/press-selection';
 import { describe, expect, it } from 'vitest';
 import {
   buildClosedReportSummary,
@@ -61,7 +62,9 @@ function insight(overrides: Partial<Insight> = {}): Insight {
   };
 }
 
-function reportMonthInput(overrides: Partial<PressReportMonthInput> = {}): PressReportMonthInput {
+function reportMonthInput(
+  overrides: Partial<PressReportMonthInput> = {},
+): PressReportMonthInput {
   const report = {
     monthKey: '2026-11',
     generatedAt: '2026-12-01T05:10:00.000Z',
@@ -120,7 +123,9 @@ function reportMonthInput(overrides: Partial<PressReportMonthInput> = {}): Press
 
 describe('press briefing helpers', () => {
   it('resolves the archive year from the date query and falls back to the UTC year', () => {
-    expect(pressYearForDate('2025-03-09', '2026-12-31T23:00:00.000Z')).toBe(2025);
+    expect(pressYearForDate('2025-03-09', '2026-12-31T23:00:00.000Z')).toBe(
+      2025,
+    );
     expect(pressYearForDate(undefined, '2026-12-31T23:00:00.000Z')).toBe(2026);
     expect(pressYearForDate('bad', '2026-12-31T23:00:00.000Z')).toBe(2026);
   });
@@ -129,15 +134,20 @@ describe('press briefing helpers', () => {
     expect(
       selectLatestClosedReportMonth(
         ['2026-12', '2026-11', '2026-10', 'bad'],
-        '2026-12-31T12:00:00.000Z'
-      )
+        '2026-12-31T12:00:00.000Z',
+      ),
     ).toBe('2026-11');
 
     // 1 December 02:00 UTC is still inside the 4h seal grace for November.
     expect(
-      selectLatestClosedReportMonth(['2026-11', '2026-10'], '2026-12-01T02:00:00.000Z')
+      selectLatestClosedReportMonth(
+        ['2026-11', '2026-10'],
+        '2026-12-01T02:00:00.000Z',
+      ),
     ).toBe('2026-10');
-    expect(selectLatestClosedReportMonth([], '2026-12-31T12:00:00.000Z')).toBeNull();
+    expect(
+      selectLatestClosedReportMonth([], '2026-12-31T12:00:00.000Z'),
+    ).toBeNull();
   });
 
   it('builds citable insights from published indexable findings and caps the list', () => {
@@ -149,7 +159,12 @@ describe('press briefing helpers', () => {
         insight({ id: 'a', slug: 'uno' }),
         insight({ id: 'b', slug: 'oculto', indexable: false }),
         insight({ id: 'c', slug: 'borrador', status: 'draft' }),
-        insight({ id: 'd', slug: 'dos', title: 'Segundo hallazgo' }),
+        insight({
+          id: 'd',
+          slug: 'dos',
+          entityId: '102',
+          title: 'Segundo hallazgo',
+        }),
         insight({ id: 'e', slug: 'tres' }),
         insight({ id: 'f', slug: 'cuatro' }),
         insight({ id: 'g', slug: 'cinco' }),
@@ -159,12 +174,10 @@ describe('press briefing helpers', () => {
     const result = buildPressInsightItems(input);
     expect(result.status).toBe('ok');
     expect(result.monthKey).toBe('2026-11');
-    expect(result.items).toHaveLength(4);
+    expect(result.items).toHaveLength(2);
     expect(result.items.map((item) => item.href)).toEqual([
       '/descubre/2026/11/uno',
       '/descubre/2026/11/dos',
-      '/descubre/2026/11/tres',
-      '/descubre/2026/11/cuatro',
     ]);
     expect(result.items[0]).toMatchObject({
       title: 'Mejora en Plaza España',
@@ -175,7 +188,9 @@ describe('press briefing helpers', () => {
       coverageLabel: 'mes completo',
     });
 
-    expect(buildPressInsightItems({ ...input, insights: [] }).status).toBe('empty');
+    expect(buildPressInsightItems({ ...input, insights: [] }).status).toBe(
+      'empty',
+    );
     expect(buildPressInsightItems({ ...input, degraded: true })).toMatchObject({
       status: 'degraded',
       items: [],
@@ -198,34 +213,49 @@ describe('press briefing helpers', () => {
       },
     });
 
-    expect(buildClosedReportSummary(reportMonthInput({ dataState: 'error' }))).toBeNull();
+    expect(
+      buildClosedReportSummary(reportMonthInput({ dataState: 'error' })),
+    ).toBeNull();
     expect(
       buildClosedReportSummary(
         reportMonthInput({
           report: { ...valid.report, hasReport: false } as MonthlyReport,
-        })
-      )
+        }),
+      ),
     ).toBeNull();
     expect(
       buildClosedReportSummary(
         reportMonthInput({
           report: {
             ...valid.report,
-            coverage: { ...valid.report.coverage, isClosed: false, coveredDays: 0 },
+            coverage: {
+              ...valid.report.coverage,
+              isClosed: false,
+              coveredDays: 0,
+            },
           } as MonthlyReport,
-        })
-      )
+        }),
+      ),
     ).toBeNull();
   });
 
   it('builds deterministic loading and error placeholders', () => {
-    expect(buildPressBriefingPlaceholder('loading', '2026-12-31T12:00:00.000Z')).toEqual({
+    expect(
+      buildPressBriefingPlaceholder('loading', '2026-12-31T12:00:00.000Z'),
+    ).toEqual({
       generatedAt: '2026-12-31T12:00:00.000Z',
-      insights: { status: 'loading', monthKey: null, generatedAt: null, items: [] },
+      insights: {
+        status: 'loading',
+        monthKey: null,
+        generatedAt: null,
+        items: [],
+      },
       closedReport: null,
       closedReportState: 'loading',
     });
-    expect(buildPressBriefingPlaceholder('error', '2026-12-31T12:00:00.000Z')).toMatchObject({
+    expect(
+      buildPressBriefingPlaceholder('error', '2026-12-31T12:00:00.000Z'),
+    ).toMatchObject({
       closedReportState: 'error',
       insights: { status: 'unavailable' },
     });
@@ -256,7 +286,7 @@ describe('press briefing helpers', () => {
         reportsIndex: null,
         insightsIndex: null,
         closedReportData: null,
-      })
+      }),
     ).toMatchObject({
       closedReport: null,
       closedReportState: 'error',
@@ -269,7 +299,7 @@ describe('press briefing helpers', () => {
         reportsIndex: { months: ['2026-12'] },
         insightsIndex: null,
         closedReportData: null,
-      })
+      }),
     ).toMatchObject({
       closedReport: null,
       closedReportState: 'empty',
@@ -285,9 +315,9 @@ describe('press briefing helpers', () => {
         year: 2026,
         accessedDateLabel: '31/12/2026 10:00',
         url: 'https://datosbizi.com/prensa?fecha=2026-11-30',
-      })
+      }),
     ).toBe(
-      'DatosBizi (2026). Observatorio independiente de Bizi Zaragoza Zaragoza. Consultado el 31/12/2026 10:00 en https://datosbizi.com/prensa?fecha=2026-11-30'
+      'DatosBizi (2026). Observatorio independiente de Bizi Zaragoza Zaragoza. Consultado el 31/12/2026 10:00 en https://datosbizi.com/prensa?fecha=2026-11-30',
     );
 
     expect(
@@ -299,9 +329,47 @@ describe('press briefing helpers', () => {
         accessedDateLabel: '31/12/2026',
         url: 'https://datosbizi.com/informes/2026-11',
         subject: 'Informe mensual de noviembre de 2026',
-      })
+      }),
     ).toContain(
-      'DatosBizi (2026). Informe mensual de noviembre de 2026. Consultado el 31/12/2026 en https://datosbizi.com/informes/2026-11'
+      'DatosBizi (2026). Informe mensual de noviembre de 2026. Consultado el 31/12/2026 en https://datosbizi.com/informes/2026-11',
     );
+  });
+});
+
+describe('press quality gates', () => {
+  const at = '2026-12-01T00:00:00Z';
+  it.each<Partial<Insight>>([
+    { baselineValue: 0 },
+    { periodEnd: '2027-01-01' },
+    { variationKind: 'percentage_points' },
+    { variation: 2.75 },
+    { comparisonStart: '2026-10-12' },
+    { metric: 'raw_count', comparisonStart: '2026-09-10' },
+    { slug: '' },
+    { coverage: { ...insight().coverage, sampleCount: 0 } },
+    { coverage: { ...insight().coverage, coveredDays: 20 } },
+    {
+      type: 'unusual_day',
+      slug: 'unusual-day-2026-11-02',
+      value: 30794,
+      baselineValue: 8220,
+      variation: 2.7462,
+    },
+  ])('rejects unsafe candidate %#', (patch) => {
+    expect(validatePressInsight(insight(patch), at).canPublishInPress).toBe(
+      false,
+    );
+  });
+  it('keeps normalized full months across a year change and honors exclusions', () => {
+    const jan = insight({
+      periodStart: '2026-01-01',
+      periodEnd: '2026-01-31',
+      comparisonStart: '2025-12-01',
+      comparisonEnd: '2025-12-31',
+    });
+    expect(selectStories([jan], at)).toHaveLength(1);
+    expect(
+      selectStories([jan], at, undefined, { excluded: [jan.slug] }),
+    ).toHaveLength(0);
   });
 });

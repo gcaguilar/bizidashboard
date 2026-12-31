@@ -36,3 +36,10 @@ export function getCategoricalColor(index: number): string {
 
   return CATEGORICAL_PALETTE[Math.floor(index) % CATEGORICAL_PALETTE.length];
 }
+
+// The downloadable publication artwork is always printed on white.
+export const PUBLICATION_PALETTE = {
+  ink: '#192637',
+  axis: '#718094',
+  series: '#b51030',
+} as const;

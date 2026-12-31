@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './app/__root'
 import { Route as IndexRouteImport } from './app/index'
 import { Route as SplatRouteImport } from './app/$'
 import { Route as AboutRouteImport } from './app/about'
+import { Route as ArchivoRouteImport } from './app/archivo'
 import { Route as AvisoLegalRouteImport } from './app/aviso-legal'
 import { Route as BarriosBiziZaragozaRouteImport } from './app/barrios-bizi-zaragoza'
 import { Route as BiciradarRouteImport } from './app/biciradar'
@@ -71,12 +72,14 @@ import { Route as EstadisticasEstacionesRouteRouteImport } from './app/estadisti
 import { Route as EstadisticasEvolucionRouteImport } from './app/estadisticas/evolucion'
 import { Route as EstadisticasHorariosRouteImport } from './app/estadisticas/horarios'
 import { Route as EstadisticasMapaRouteImport } from './app/estadisticas/mapa'
+import { Route as EstadisticasRankingsRouteImport } from './app/estadisticas/rankings'
 import { Route as EstadisticasRedistribucionRouteImport } from './app/estadisticas/redistribucion'
 import { Route as EstadisticasViajesRouteImport } from './app/estadisticas/viajes'
 import { Route as EventosIndexRouteImport } from './app/eventos/index'
 import { Route as EventosYearRouteImport } from './app/eventos.$year'
 import { Route as InformesIndexRouteImport } from './app/informes/index'
 import { Route as InformesMonthRouteImport } from './app/informes.$month'
+import { Route as InformesEspecialesRouteImport } from './app/informes/especiales'
 import { Route as ManifestWebmanifestRouteImport } from './app/manifest.webmanifest'
 import { Route as ApiAlertsIndexRouteImport } from './app/api/alerts/index'
 import { Route as ApiAlertsHistoryRouteRouteImport } from './app/api/alerts/history/route'
@@ -150,6 +153,11 @@ const SplatRoute = SplatRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArchivoRoute = ArchivoRouteImport.update({
+  id: '/archivo',
+  path: '/archivo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AvisoLegalRoute = AvisoLegalRouteImport.update({
@@ -455,6 +463,11 @@ const EstadisticasMapaRoute = EstadisticasMapaRouteImport.update({
   path: '/mapa',
   getParentRoute: () => EstadisticasRouteRoute,
 } as any)
+const EstadisticasRankingsRoute = EstadisticasRankingsRouteImport.update({
+  id: '/rankings',
+  path: '/rankings',
+  getParentRoute: () => EstadisticasRouteRoute,
+} as any)
 const EstadisticasRedistribucionRoute =
   EstadisticasRedistribucionRouteImport.update({
     id: '/redistribucion',
@@ -484,6 +497,11 @@ const InformesIndexRoute = InformesIndexRouteImport.update({
 const InformesMonthRoute = InformesMonthRouteImport.update({
   id: '/$month',
   path: '/$month',
+  getParentRoute: () => InformesRoute,
+} as any)
+const InformesEspecialesRoute = InformesEspecialesRouteImport.update({
+  id: '/especiales',
+  path: '/especiales',
   getParentRoute: () => InformesRoute,
 } as any)
 const ManifestWebmanifestRoute = ManifestWebmanifestRouteImport.update({
@@ -800,6 +818,7 @@ export interface FileRoutesByFullPath {
   '/estadisticas': typeof EstadisticasRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
+  '/archivo': typeof ArchivoRoute
   '/aviso-legal': typeof AvisoLegalRoute
   '/barrios-bizi-zaragoza': typeof BarriosBiziZaragozaRoute
   '/biciradar': typeof BiciradarRoute
@@ -853,10 +872,12 @@ export interface FileRoutesByFullPath {
   '/estadisticas/evolucion': typeof EstadisticasEvolucionRoute
   '/estadisticas/horarios': typeof EstadisticasHorariosRoute
   '/estadisticas/mapa': typeof EstadisticasMapaRoute
+  '/estadisticas/rankings': typeof EstadisticasRankingsRoute
   '/estadisticas/redistribucion': typeof EstadisticasRedistribucionRoute
   '/estadisticas/viajes': typeof EstadisticasViajesRoute
   '/eventos/$year': typeof EventosYearRouteWithChildren
   '/informes/$month': typeof InformesMonthRoute
+  '/informes/especiales': typeof InformesEspecialesRoute
   '/manifest/webmanifest': typeof ManifestWebmanifestRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/descubre/': typeof DescubreIndexRoute
@@ -927,6 +948,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
+  '/archivo': typeof ArchivoRoute
   '/aviso-legal': typeof AvisoLegalRoute
   '/barrios-bizi-zaragoza': typeof BarriosBiziZaragozaRoute
   '/biciradar': typeof BiciradarRoute
@@ -977,10 +999,12 @@ export interface FileRoutesByTo {
   '/estadisticas/evolucion': typeof EstadisticasEvolucionRoute
   '/estadisticas/horarios': typeof EstadisticasHorariosRoute
   '/estadisticas/mapa': typeof EstadisticasMapaRoute
+  '/estadisticas/rankings': typeof EstadisticasRankingsRoute
   '/estadisticas/redistribucion': typeof EstadisticasRedistribucionRoute
   '/estadisticas/viajes': typeof EstadisticasViajesRoute
   '/eventos/$year': typeof EventosYearRouteWithChildren
   '/informes/$month': typeof InformesMonthRoute
+  '/informes/especiales': typeof InformesEspecialesRoute
   '/manifest/webmanifest': typeof ManifestWebmanifestRoute
   '/dashboard': typeof DashboardIndexRoute
   '/descubre': typeof DescubreIndexRoute
@@ -1054,6 +1078,7 @@ export interface FileRoutesById {
   '/estadisticas': typeof EstadisticasRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
+  '/archivo': typeof ArchivoRoute
   '/aviso-legal': typeof AvisoLegalRoute
   '/barrios-bizi-zaragoza': typeof BarriosBiziZaragozaRoute
   '/biciradar': typeof BiciradarRoute
@@ -1107,10 +1132,12 @@ export interface FileRoutesById {
   '/estadisticas/evolucion': typeof EstadisticasEvolucionRoute
   '/estadisticas/horarios': typeof EstadisticasHorariosRoute
   '/estadisticas/mapa': typeof EstadisticasMapaRoute
+  '/estadisticas/rankings': typeof EstadisticasRankingsRoute
   '/estadisticas/redistribucion': typeof EstadisticasRedistribucionRoute
   '/estadisticas/viajes': typeof EstadisticasViajesRoute
   '/eventos/$year': typeof EventosYearRouteWithChildren
   '/informes/$month': typeof InformesMonthRoute
+  '/informes/especiales': typeof InformesEspecialesRoute
   '/manifest/webmanifest': typeof ManifestWebmanifestRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/descubre/': typeof DescubreIndexRoute
@@ -1185,6 +1212,7 @@ export interface FileRouteTypes {
     | '/estadisticas'
     | '/$'
     | '/about'
+    | '/archivo'
     | '/aviso-legal'
     | '/barrios-bizi-zaragoza'
     | '/biciradar'
@@ -1238,10 +1266,12 @@ export interface FileRouteTypes {
     | '/estadisticas/evolucion'
     | '/estadisticas/horarios'
     | '/estadisticas/mapa'
+    | '/estadisticas/rankings'
     | '/estadisticas/redistribucion'
     | '/estadisticas/viajes'
     | '/eventos/$year'
     | '/informes/$month'
+    | '/informes/especiales'
     | '/manifest/webmanifest'
     | '/dashboard/'
     | '/descubre/'
@@ -1312,6 +1342,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/about'
+    | '/archivo'
     | '/aviso-legal'
     | '/barrios-bizi-zaragoza'
     | '/biciradar'
@@ -1362,10 +1393,12 @@ export interface FileRouteTypes {
     | '/estadisticas/evolucion'
     | '/estadisticas/horarios'
     | '/estadisticas/mapa'
+    | '/estadisticas/rankings'
     | '/estadisticas/redistribucion'
     | '/estadisticas/viajes'
     | '/eventos/$year'
     | '/informes/$month'
+    | '/informes/especiales'
     | '/manifest/webmanifest'
     | '/dashboard'
     | '/descubre'
@@ -1438,6 +1471,7 @@ export interface FileRouteTypes {
     | '/estadisticas'
     | '/$'
     | '/about'
+    | '/archivo'
     | '/aviso-legal'
     | '/barrios-bizi-zaragoza'
     | '/biciradar'
@@ -1491,10 +1525,12 @@ export interface FileRouteTypes {
     | '/estadisticas/evolucion'
     | '/estadisticas/horarios'
     | '/estadisticas/mapa'
+    | '/estadisticas/rankings'
     | '/estadisticas/redistribucion'
     | '/estadisticas/viajes'
     | '/eventos/$year'
     | '/informes/$month'
+    | '/informes/especiales'
     | '/manifest/webmanifest'
     | '/dashboard/'
     | '/descubre/'
@@ -1568,6 +1604,7 @@ export interface RootRouteChildren {
   EstadisticasRouteRoute: typeof EstadisticasRouteRouteWithChildren
   SplatRoute: typeof SplatRoute
   AboutRoute: typeof AboutRoute
+  ArchivoRoute: typeof ArchivoRoute
   AvisoLegalRoute: typeof AvisoLegalRoute
   BarriosBiziZaragozaRoute: typeof BarriosBiziZaragozaRoute
   BiciradarRoute: typeof BiciradarRoute
@@ -1685,6 +1722,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/archivo': {
+      id: '/archivo'
+      path: '/archivo'
+      fullPath: '/archivo'
+      preLoaderRoute: typeof ArchivoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/aviso-legal': {
@@ -2100,6 +2144,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EstadisticasMapaRouteImport
       parentRoute: typeof EstadisticasRouteRoute
     }
+    '/estadisticas/rankings': {
+      id: '/estadisticas/rankings'
+      path: '/rankings'
+      fullPath: '/estadisticas/rankings'
+      preLoaderRoute: typeof EstadisticasRankingsRouteImport
+      parentRoute: typeof EstadisticasRouteRoute
+    }
     '/estadisticas/redistribucion': {
       id: '/estadisticas/redistribucion'
       path: '/redistribucion'
@@ -2140,6 +2191,13 @@ declare module '@tanstack/react-router' {
       path: '/$month'
       fullPath: '/informes/$month'
       preLoaderRoute: typeof InformesMonthRouteImport
+      parentRoute: typeof InformesRoute
+    }
+    '/informes/especiales': {
+      id: '/informes/especiales'
+      path: '/especiales'
+      fullPath: '/informes/especiales'
+      preLoaderRoute: typeof InformesEspecialesRouteImport
       parentRoute: typeof InformesRoute
     }
     '/manifest/webmanifest': {
@@ -2632,6 +2690,7 @@ interface EstadisticasRouteRouteChildren {
   EstadisticasEvolucionRoute: typeof EstadisticasEvolucionRoute
   EstadisticasHorariosRoute: typeof EstadisticasHorariosRoute
   EstadisticasMapaRoute: typeof EstadisticasMapaRoute
+  EstadisticasRankingsRoute: typeof EstadisticasRankingsRoute
   EstadisticasRedistribucionRoute: typeof EstadisticasRedistribucionRoute
   EstadisticasViajesRoute: typeof EstadisticasViajesRoute
   EstadisticasIndexRoute: typeof EstadisticasIndexRoute
@@ -2644,6 +2703,7 @@ const EstadisticasRouteRouteChildren: EstadisticasRouteRouteChildren = {
   EstadisticasEvolucionRoute: EstadisticasEvolucionRoute,
   EstadisticasHorariosRoute: EstadisticasHorariosRoute,
   EstadisticasMapaRoute: EstadisticasMapaRoute,
+  EstadisticasRankingsRoute: EstadisticasRankingsRoute,
   EstadisticasRedistribucionRoute: EstadisticasRedistribucionRoute,
   EstadisticasViajesRoute: EstadisticasViajesRoute,
   EstadisticasIndexRoute: EstadisticasIndexRoute,
@@ -2654,11 +2714,13 @@ const EstadisticasRouteRouteWithChildren =
 
 interface InformesRouteChildren {
   InformesMonthRoute: typeof InformesMonthRoute
+  InformesEspecialesRoute: typeof InformesEspecialesRoute
   InformesIndexRoute: typeof InformesIndexRoute
 }
 
 const InformesRouteChildren: InformesRouteChildren = {
   InformesMonthRoute: InformesMonthRoute,
+  InformesEspecialesRoute: InformesEspecialesRoute,
   InformesIndexRoute: InformesIndexRoute,
 }
 
@@ -2684,6 +2746,7 @@ const rootRouteChildren: RootRouteChildren = {
   EstadisticasRouteRoute: EstadisticasRouteRouteWithChildren,
   SplatRoute: SplatRoute,
   AboutRoute: AboutRoute,
+  ArchivoRoute: ArchivoRoute,
   AvisoLegalRoute: AvisoLegalRoute,
   BarriosBiziZaragozaRoute: BarriosBiziZaragozaRoute,
   BiciradarRoute: BiciradarRoute,

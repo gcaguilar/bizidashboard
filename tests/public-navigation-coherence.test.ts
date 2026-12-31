@@ -28,7 +28,7 @@ describe('public navigation coherence', () => {
     expect(PUBLIC_NAV_GROUPS.map((group) => group.items.map((item) => item.label))).toEqual([
       ['Mapa', 'Estaciones', 'Destinos', 'Planificar', 'BiciRadar'],
       ['Barrios', 'Horarios', 'Evolución', 'Descubrimientos', 'Acontecimientos'],
-      ['Informes', 'Comparador', 'Redistribución', 'Estado', 'Actividad'],
+      ['Informes', 'Archivo histórico', 'Comparador', 'Redistribución', 'Estado', 'Actividad'],
       ['API', 'Metodología', 'Prensa', 'Sobre', 'Contacto', 'Conector MCP'],
     ]);
     expect(PUBLIC_NAV_ITEMS).toEqual(PUBLIC_NAV_GROUPS.flatMap((group) => group.items));

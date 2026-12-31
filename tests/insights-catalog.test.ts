@@ -350,7 +350,7 @@ describe('insights catalog dedupe, repeat suppression and idempotence', () => {
 
   it('derives stable cache keys and TTLs for live and closed months', () => {
     const key = insightsCatalogCacheKey('zaragoza', '2026-03', withInsightsConfig());
-    expect(key).toContain('insights:catalog:v1:1:insights-v1:zaragoza:2026-03');
+    expect(key).toContain('insights:catalog:v2:1:insights-v1:zaragoza:2026-03');
     expect(insightsCatalogTtlSeconds('2026-03', NOW)).toBe(24 * 60 * 60);
     expect(insightsCatalogTtlSeconds('2026-04', NOW)).toBe(30 * 60);
   });

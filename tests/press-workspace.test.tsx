@@ -15,6 +15,7 @@ vi.mock('@/server-functions/press', () => ({
 import { PressHistory, type PressHistoryProps } from '@/components/PressHistory';
 
 const pressData = {
+  affected: [],
   events: [
     {
       from: '2026-10-10',

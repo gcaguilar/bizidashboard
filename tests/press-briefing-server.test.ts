@@ -81,6 +81,7 @@ function reportFor(monthKey: string, generatedAt: string) {
     generatedAt,
     coverage: {
       ...buildMonthlyReportFixture().coverage,
+      isComplete: true, coveredDays: 31, expectedDays: 31,
       monthKey,
       startAt: `${monthKey}-01T00:00:00.000Z`,
       endAt: `${monthKey}-28T00:00:00.000Z`,
@@ -184,10 +185,10 @@ describe('press briefing server loader', () => {
     expect(briefing.closedReportState).toBe('available');
     expect(briefing.closedReport).toMatchObject({ month: '2026-03' });
     expect(briefing.insights.status).toBe('ok');
-    expect(briefing.insights.items.map((item) => item.slug)).toEqual(['uno', 'dos']);
+    expect(briefing.insights.items.map((item) => item.slug)).toEqual(['dos']);
     expect(findManyMock).not.toHaveBeenCalled();
     expect(withCacheMock).toHaveBeenCalledWith(
-      'press:briefing:v1:zaragoza:2026-04',
+      'press:briefing:v2:zaragoza:2026-04',
       300,
       expect.any(Function)
     );

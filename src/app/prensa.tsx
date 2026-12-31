@@ -1,5 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { PressGallery } from './prensa/_components/PressGallery';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { useEffect } from 'react';
+import { getPressBriefing } from '@/server-functions/press-briefing';
+import { buildPressCitation } from '@/lib/press-briefing';
+import { pressAction } from '@/lib/press-events';
+import { PressCopyButton } from './prensa/_components/PressCopyButton';
+import { NewsContact } from './prensa/_components/NewsContact';
 import { buildSeoHead } from '@/lib/seo-head';
 import { PageShell } from '@/components/layout/page-shell';
 import { InteriorHeader, RelatedContent } from '@/components/layout/interior';
@@ -8,19 +14,18 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { TrackedLink } from '@/app/_components/TrackedLink';
 import { PublicPageViewTracker } from '@/app/_components/PublicPageViewTracker';
 import { appRoutes } from '@/lib/routes';
-import { buildBreadcrumbStructuredData, createRootBreadcrumbs } from '@/lib/breadcrumbs';
+import {
+  buildBreadcrumbStructuredData,
+  createRootBreadcrumbs,
+} from '@/lib/breadcrumbs';
 import { toJsonLdScript } from '@/lib/structured-data';
 import { getInstanceConfig } from '@/lib/instance-config';
 import { formatDateTimeLabel } from '@/lib/format';
 import { RouteErrorReporter } from '@/lib/route-error-reporting';
-import { PressHistory } from '@/components/PressHistory';
-import { PressBriefingSections } from '@/app/prensa/_components/PressBriefingSections';
-import { PressCitationSection } from '@/app/prensa/_components/PressCitationSection';
-import { PressContactSection } from '@/app/prensa/_components/PressContactSection';
-import { pressYearForDate } from '@/lib/press-briefing';
-import { getPressYear } from '@/server-functions/press';
-
-export function isValidPressDate(value: string, today = new Date().toISOString().slice(0, 10)): boolean {
+export function isValidPressDate(
+  value: string,
+  today = new Date().toISOString().slice(0, 10),
+): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   if (value < '1900-01-01' || value > today) return false;
   return (
@@ -29,43 +34,28 @@ export function isValidPressDate(value: string, today = new Date().toISOString()
   );
 }
 
-const relatedLinks = [
-  {
-    href: appRoutes.reports(),
-    label: 'Informes mensuales',
-    description: 'Archivo de informes cerrados con exportaciones PDF, CSV y JSON.',
-  },
-  {
-    href: appRoutes.insights(),
-    label: 'Descubrimientos',
-    description: 'Hallazgos verificables sobre estaciones, barrios y red.',
-  },
-  {
-    href: appRoutes.events(),
-    label: 'Acontecimientos',
-    description: 'Calendario de eventos, festivos y periodos de referencia.',
-  },
-  {
-    href: appRoutes.methodology(),
-    label: 'Metodología',
-    description: 'Qué mide cada cifra, su cobertura y sus límites.',
-  },
-];
-
 export const Route = createFileRoute('/prensa')({
   validateSearch: (search: Record<string, unknown>): { fecha?: string } => {
     const fecha = search.fecha;
     if (typeof fecha !== 'string' || !isValidPressDate(fecha)) return {};
     return { fecha };
   },
-  // El loader solo sella la hora de consulta: no consulta base de datos, caché
-  // ni fuentes externas. El archivo y el briefing se cargan en cliente.
-  loader: () => ({ loadedAt: new Date().toISOString() }),
+  beforeLoad: ({ search, location }) => {
+    if (search.fecha)
+      throw redirect({
+        href: appRoutes.archive() + location.searchStr,
+        replace: true,
+      });
+  },
+  loader: async () => ({
+    loadedAt: new Date().toISOString(),
+    briefing: await getPressBriefing().catch(() => null),
+  }),
   head: () => {
     const instance = getInstanceConfig();
     return buildSeoHead({
-      title: `Prensa y datos de ${instance.systemName} ${instance.cityName} | ${instance.brandName}`,
-      description: `Cifras fechadas, comparador, rankings, descubrimientos citables, informes cerrados y descargas de ${instance.systemName} ${instance.cityName} para medios, con metodología y contacto.`,
+      title: `Sala de prensa | ${instance.brandName} ${instance.cityName}`,
+      description: `Informes, gráficos y estadísticas sobre la bicicleta pública de ${instance.cityName}. Consulta datos abiertos y contacta con ${instance.brandName}.`,
       path: appRoutes.prensa(),
     });
   },
@@ -100,8 +90,8 @@ function PressErrorPage({ error }: { error: unknown }) {
         title="No se pudo cargar la sala de prensa"
         description={
           <Alert variant="danger">
-            Ocurrió un error al cargar los datos de prensa. Intenta recargar en unos minutos o
-            revisa el estado del sistema.
+            Ocurrió un error al cargar los datos de prensa. Intenta recargar en
+            unos minutos o revisa el estado del sistema.
           </Alert>
         }
         actions={
@@ -109,7 +99,10 @@ function PressErrorPage({ error }: { error: unknown }) {
             <a href={appRoutes.prensa()} className="ui-primary-button">
               Reintentar
             </a>
-            <TrackedLink href={appRoutes.reports()} className="ui-inline-action">
+            <TrackedLink
+              href={appRoutes.reports()}
+              className="ui-inline-action"
+            >
               Ver informes
             </TrackedLink>
             <TrackedLink href={appRoutes.status()} className="ui-inline-action">
@@ -118,147 +111,383 @@ function PressErrorPage({ error }: { error: unknown }) {
           </>
         }
       />
-      <RelatedContent title="Más en el observatorio" links={relatedLinks} />
+      <RelatedContent
+        title="Más en el observatorio"
+        links={tools.map(([, label, href]) => ({ label, href }))}
+      />
     </PageShell>
   );
 }
 
-function PrensaPage() {
-  const { fecha } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const { loadedAt } = Route.useLoaderData();
-  const instance = getInstanceConfig();
-  // El sitio configurado viaja serializado en la configuración pública;
-  // usar el origen del navegador rompería la hidratación en local/QA.
-  const siteUrl = instance.siteUrl;
-  // Comparte la misma query que PressHistory (misma clave y staleTime) para
-  // mostrar el año y la extracción en la cabecera sin duplicar peticiones.
-  const archiveYear = pressYearForDate(fecha, loadedAt);
-  const { data: pressYearPayload } = useQuery({
-    queryKey: ['press', archiveYear],
-    queryFn: () => getPressYear({ data: archiveYear }),
-    staleTime: 600000,
-  });
-  const latestExtraction = pressYearPayload?.stats?.generated ?? null;
-  const accessedLabel = formatDateTimeLabel(loadedAt);
-  const breadcrumbs = createRootBreadcrumbs({ label: 'Prensa', href: appRoutes.prensa() });
-  const structuredData = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      buildBreadcrumbStructuredData(breadcrumbs),
-      {
-        '@type': 'WebPage',
-        name: `Prensa y datos de ${instance.systemName} ${instance.cityName}`,
-        description: `Cifras fechadas, comparador, rankings, descubrimientos citables, informes cerrados y contacto de prensa del observatorio independiente ${instance.brandName}.`,
-        url: `${siteUrl}${appRoutes.prensa()}`,
-        inLanguage: 'es-ES',
-        dateModified: loadedAt,
-        isPartOf: { '@id': `${siteUrl}/#website` },
-        about: { '@id': `${siteUrl}/#organization` },
-      },
-    ],
-  };
+const tools = [
+  ['archivo', '¿Qué ocurrió en una fecha concreta?', appRoutes.archive()],
+  ['acontecimientos', '¿Cómo afectó un acontecimiento?', appRoutes.events()],
+  ['comparar', '¿Qué diferencias hay entre barrios?', appRoutes.compare()],
+  ['rankings', '¿Qué estaciones tienen más problemas?', appRoutes.rankings()],
+  ['datos', '¿Cómo descargo datos o consulto la API?', appRoutes.developers()],
+  ['metodologia', '¿Cómo se calcula cada indicador?', appRoutes.methodology()],
+] as const;
 
+function Trend({ values, label }: { values: number[]; label: string }) {
+  if (values.length < 2) return null;
+  const max = Math.max(...values),
+    min = Math.min(...values);
+  return (
+    <figure className="my-4 text-[var(--primary)]">
+      <svg
+        viewBox="0 0 400 98"
+        role="img"
+        aria-label={label}
+        className="w-full"
+      >
+        <polyline
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          points={values
+            .map((v, i) =>
+              [
+                4 + (i * 392) / (values.length - 1),
+                92 - (86 * (v - min)) / (max - min || 1),
+              ].join(','),
+            )
+            .join(' ')}
+        />
+      </svg>
+      <figcaption className="text-sm text-[var(--muted)]">
+        {label} · {min} – {max}
+      </figcaption>
+    </figure>
+  );
+}
+
+function PrensaPage() {
+  const { loadedAt, briefing } = Route.useLoaderData();
+  const { cityName, systemName, brandName, siteUrl, links } =
+    getInstanceConfig();
+  const report = briefing?.closedReport;
+  const stories = briefing?.insights.items ?? [];
+  const breadcrumbs = createRootBreadcrumbs({
+    label: 'Sala de prensa',
+    href: appRoutes.prensa(),
+  });
+  const citation =
+    buildPressCitation({
+      brandName,
+      cityName,
+      systemName,
+      year: loadedAt.slice(0, 4),
+      accessedDateLabel: formatDateTimeLabel(loadedAt),
+      url: siteUrl + appRoutes.prensa(),
+    }) +
+    '. Fuente primaria: GBFS de ' +
+    systemName +
+    '.';
+  useEffect(() => {
+    function migrate() {
+      const target = tools.find(
+        ([id]) =>
+          ['archivo', 'acontecimientos', 'rankings'].includes(id) &&
+          location.hash === '#' + id,
+      );
+      if (target) location.replace(target[2] + location.search);
+    }
+    migrate();
+    window.addEventListener('hashchange', migrate);
+    return () => window.removeEventListener('hashchange', migrate);
+  }, []);
+  const figures = report
+    ? [
+        [
+          'Estaciones activas',
+          report.headline.activeStations,
+          'Con actividad registrada en el mes',
+        ],
+        ...(report.districts
+          ? [['Barrios', report.districts, 'Con estaciones en el informe']]
+          : []),
+        [
+          'Ocupación media',
+          (100 * report.headline.avgOccupancy).toFixed(1).replace('.', ',') +
+            ' %',
+          'Proporción media de anclajes ocupados',
+        ],
+        [
+          'Días observados',
+          report.coverage.coveredDays,
+          'Días con muestras de la red',
+        ],
+      ]
+    : [];
+  const heading = 'text-2xl font-black tracking-tight sm:text-3xl';
   return (
     <PageShell>
-      <PublicPageViewTracker pageType="press" template="press_room" pageSlug="prensa" />
+      <PublicPageViewTracker
+        pageType="press"
+        template="press_room"
+        pageSlug="prensa"
+      />
       <script
         type="application/ld+json"
-        suppressHydrationWarning
-        dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }}
+        dangerouslySetInnerHTML={{
+          __html: toJsonLdScript({
+            '@context': 'https://schema.org',
+            ...buildBreadcrumbStructuredData(breadcrumbs),
+            itemListElement: breadcrumbs.map(({ label, href }, i) => ({
+              '@type': 'ListItem',
+              position: i + 1,
+              name: label,
+              item: siteUrl + href,
+            })),
+          }),
+        }}
       />
-
       <InteriorHeader
-        title={`Datos de ${instance.systemName} ${instance.cityName} para medios`}
+        breadcrumbs={breadcrumbs.map((x) => ({
+          label: x.label,
+          href: x.href ?? undefined,
+        }))}
+        title={'Datos e historias sobre la movilidad de ' + cityName}
         description={
           <p>
-            {instance.brandName} es un observatorio independiente que reutiliza el feed público
-            GBFS de {instance.systemName} {instance.cityName}. Las cifras son una foto fechada:
-            indica la fecha y hora de consulta porque la disponibilidad cambia cada pocos minutos.
+            {brandName} analiza la bicicleta pública de {cityName} con datos
+            abiertos. Consulta informes y descarga gráficos para tus
+            publicaciones.
           </p>
-        }
-        breadcrumbs={breadcrumbs.map((item, index) => ({
-          label: item.label,
-          href:
-            index === breadcrumbs.length - 1
-              ? undefined
-              : item.href ?? undefined,
-        }))}
-        meta={
-          <>
-            <span className="ui-chip">Archivo {archiveYear}</span>
-            {latestExtraction ? (
-              <span className="ui-chip">
-                Extracción:{' '}
-                <time dateTime={latestExtraction}>
-                  {formatDateTimeLabel(latestExtraction)}
-                </time>
-              </span>
-            ) : null}
-          </>
         }
         actions={
           <>
-            <a href="#cifras" className="ui-inline-action">
-              Cifras fechadas
+            <a
+              className="ui-primary-button"
+              onClick={() => pressAction('press_contact_click')}
+              href={links.contactUrl || appRoutes.contacto()}
+            >
+              Contactar con prensa
             </a>
-            <a href="#archivo" className="ui-inline-action">
-              Archivo y comparador
+            {getInstanceConfig().id === 'zaragoza' && (
+              <a
+                className="ui-inline-action"
+                download
+                href={appRoutes.pressKit()}
+                onClick={() => pressAction('press_kit_download')}
+              >
+                Descargar kit de prensa
+              </a>
+            )}
+            <a className="ui-inline-action" href="#citar">
+              Cómo citar
             </a>
-            <a href="#descubrimientos" className="ui-inline-action">
-              Descubrimientos
-            </a>
-            <a href="#informe" className="ui-inline-action">
-              Informe cerrado
-            </a>
-            <a href="#contacto" className="ui-primary-button">
-              Contacto de prensa
+            <a
+              className="ui-inline-action"
+              onClick={() => pressAction('press_methodology_click')}
+              href={appRoutes.methodology()}
+            >
+              Metodología
             </a>
           </>
         }
       />
-
-      <PressHistory
-        picked={fecha ?? ''}
-        setPicked={(date) => {
-          void navigate({
-            search: date ? { fecha: date } : {},
-            resetScroll: false,
-            replace: true,
-          });
-        }}
-        loadedAt={loadedAt}
-        siteUrl={siteUrl}
-      />
-
-      <PressBriefingSections
-        siteUrl={siteUrl}
-        brandName={instance.brandName}
-        systemName={instance.systemName}
-        cityName={instance.cityName}
-        accessedLabel={accessedLabel}
-        loadedAt={loadedAt}
-        socialImagePath={instance.ogImagePath}
-      />
-
-      <PressCitationSection
-        brandName={instance.brandName}
-        systemName={instance.systemName}
-        cityName={instance.cityName}
-        siteUrl={siteUrl}
-        loadedAt={loadedAt}
-      />
-
-      <PressContactSection
-        brandName={instance.brandName}
-        systemName={instance.systemName}
-        cityName={instance.cityName}
-        contactUrl={instance.links.contactUrl}
-        ownerUrl={instance.links.ownerUrl}
-        socialImageUrl={`${siteUrl}${instance.ogImagePath}`}
-      />
-
-      <RelatedContent title="Más en el observatorio" links={relatedLinks} />
+      <section id="cifras" className="space-y-4">
+        <h2 className={heading}>{cityName} en cifras</h2>
+        {report ? (
+          <>
+            <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {figures.map(([label, value, description]) => (
+                <div
+                  key={label}
+                  className="border-t border-[var(--border)] py-3"
+                >
+                  <dt>{label}</dt>
+                  <dd className="text-3xl font-black">{value}</dd>
+                  <dd className="text-sm text-[var(--muted)]">{description}</dd>
+                </div>
+              ))}
+            </dl>
+            <a className="underline" href={report.href}>
+              {report.monthLabel}
+            </a>{' '}
+            <PressCopyButton
+              source="press"
+              ctaId="press_figures_copy"
+              label="Copiar cifras"
+              text={
+                cityName +
+                ' · ' +
+                report.monthLabel +
+                '. ' +
+                figures.map(([k, v]) => k + ': ' + v).join('. ') +
+                '. Fuente: ' +
+                brandName +
+                ' · ' +
+                siteUrl +
+                report.href
+              }
+            />
+          </>
+        ) : (
+          <a className="underline" href={appRoutes.reports()}>
+            Consultar cifras en los informes disponibles
+          </a>
+        )}
+      </section>
+      <section className="space-y-5" id="descubrimientos">
+        <h2 className={heading}>Temas para reportajes</h2>
+        <div className="grid gap-6 md:grid-cols-3">
+          {stories.map((s, n) => (
+            <article
+              key={s.id}
+              className={
+                n === 0
+                  ? 'rounded-2xl bg-[var(--surface)] p-5 md:col-span-3'
+                  : 'border-t border-[var(--border)] py-3'
+              }
+            >
+              <p className="text-sm text-[var(--muted)]">
+                {s.typeLabel} · {s.periodLabel}
+              </p>
+              <h3
+                className={
+                  n === 0 ? 'my-3 text-2xl font-bold' : 'my-3 text-lg font-bold'
+                }
+              >
+                {s.title}
+              </h3>
+              <p>{s.summary}</p>
+              {n === 0 && s.chart && (
+                <div className="max-w-md">
+                  <Trend
+                    values={s.chart.points.map((p) => p.value)}
+                    label={s.chart.title}
+                  />
+                </div>
+              )}
+              <a
+                className="ui-inline-action"
+                href={s.href}
+                onClick={() => pressAction('press_story_click')}
+              >
+                Leer análisis →
+              </a>
+            </article>
+          ))}
+        </div>
+        <a className="underline" href={appRoutes.insights()}>
+          Ver todos los descubrimientos →
+        </a>
+      </section>
+      <section className="ui-section-card space-y-4" id="informe">
+        <h2 className={heading}>Último informe mensual</h2>
+        {report && (
+          <>
+            <h3 className="text-xl font-bold">
+              {report.monthLabel} · {report.balance.headline}
+            </h3>
+            <p>{report.summary}</p>
+            <div className="grid gap-4 md:grid-cols-2">
+              <ul className="list-disc space-y-2 pl-5">
+                {report.highlights?.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
+              <Trend
+                values={report.series ?? []}
+                label="Índice diario de actividad estimada"
+              />
+            </div>
+            <p>
+              {report.coverage.coveredDays}/{report.coverage.expectedDays} días
+              · Actualizado el {formatDateTimeLabel(report.generatedAt)}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <a
+                className="ui-primary-button"
+                href={report.href}
+                onClick={() => pressAction('press_report_open')}
+              >
+                Leer informe
+              </a>
+              {Object.entries(report.exports).map(([format, url]) => (
+                <a
+                  key={format}
+                  className="ui-inline-action"
+                  href={url}
+                  download
+                  onClick={() => pressAction('press_report_download')}
+                >
+                  {format.toUpperCase()}
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+        <a className="underline" href={appRoutes.reports()}>
+          Consultar todos los informes
+        </a>
+      </section>
+      <section id="descargas">
+        <h2 className={heading}>Gráficos para publicar</h2>
+        {report?.charts?.length ? (
+          <PressGallery
+            charts={report.charts}
+            source={
+              'Fuente: ' +
+              brandName +
+              ' · GBFS ' +
+              systemName +
+              ' · ' +
+              siteUrl +
+              report.href +
+              ' · ' +
+              report.generatedAt.slice(0, 10)
+            }
+          />
+        ) : (
+          <a className="ui-inline-action" href={appRoutes.reports()}>
+            Consultar gráficos en los informes
+          </a>
+        )}
+        <p className="text-sm">
+          Indica fuente y fecha.{' '}
+          <a className="underline" href={appRoutes.avisoLegal()}>
+            Condiciones de uso
+          </a>
+        </p>
+      </section>
+      <section>
+        <h2 className={heading}>¿Estás preparando un reportaje?</h2>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {tools.map(([id, label, href]) => (
+            <a
+              key={id}
+              id={id}
+              href={href}
+              className="border-t border-[var(--border)] py-3 hover:underline"
+              onClick={() => {
+                if (id === 'archivo') pressAction('press_archive_click');
+                if (id === 'metodologia')
+                  pressAction('press_methodology_click');
+              }}
+            >
+              <strong>
+                {
+                  {
+                    archivo: 'Archivo histórico',
+                    acontecimientos: 'Eventos',
+                    comparar: 'Comparador',
+                    rankings: 'Rankings',
+                    datos: 'API y descargas',
+                    metodologia: 'Metodología',
+                  }[id]
+                }{' '}
+                →
+              </strong>
+              <br />
+              {label}
+            </a>
+          ))}
+        </div>
+      </section>
+      <NewsContact citation={citation} />
     </PageShell>
   );
 }

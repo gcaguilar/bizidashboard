@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetInstanceConfig } from '@/lib/instance-config';
 import { Route, isValidPressDate } from '@/app/prensa';
 
+vi.mock('@/server-functions/press-briefing',()=>({getPressBriefing:async()=>{throw new Error('offline')}}));
+
 function headOf() {
   return (
     Route.options as unknown as {
@@ -35,7 +37,7 @@ describe('press route SEO and inputs', () => {
     resetInstanceConfig();
 
     const head = headOf();
-    expect(head.title).toBe('Prensa y datos de Valenbisi Valencia | Observatorio Valencia');
+    expect(head.title).toBe('Sala de prensa | Observatorio Valencia Valencia');
     expect(head.meta.find((entry) => entry.name === 'description')?.content).not.toContain(
       'Zaragoza'
     );
@@ -80,7 +82,7 @@ describe('press route SEO and inputs', () => {
 });
 
 describe('press route loader', () => {
-  it('only returns the consultation timestamp and never awaits data sources', async () => {
+  it('returns the consultation timestamp even if the briefing fails', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-31T12:00:00.000Z'));
 
@@ -91,7 +93,7 @@ describe('press route loader', () => {
     ).loader;
 
     const result = await loader();
-    expect(result).toEqual({ loadedAt: '2026-12-31T12:00:00.000Z' });
+    expect(result).toMatchObject({ loadedAt: '2026-12-31T12:00:00.000Z' });
   });
 
   it('does not declare loader dependencies that would refetch the route on date changes', () => {
