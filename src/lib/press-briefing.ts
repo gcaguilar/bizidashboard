@@ -1,3 +1,4 @@
+import { selectStories } from './press-selection';
 import type { DataState } from '@/lib/data-state';
 import type { CoverageEvaluation } from '@/lib/metric-registry-coverage';
 import type { Insight } from '@/lib/insights/types';
@@ -133,7 +134,7 @@ export function selectLatestClosedReportMonth(
 
 export function buildPressInsightItems(
   input: PressInsightsIndexInput | null,
-  maxItems: number = PRESS_MAX_CITABLE_INSIGHTS
+  maxItems: number = PRESS_MAX_CITABLE_INSIGHTS, report?: MonthlyReport
 ): PressInsightsBriefing {
   if (!input) {
     return {
@@ -154,13 +155,7 @@ export function buildPressInsightItems(
   }
 
   const [year, month] = input.monthKey.split('-');
-  const items = input.insights
-    .filter(
-      (insight) =>
-        insight.status === 'published' &&
-        insight.indexable &&
-        insight.slug.trim().length > 0
-    )
+  const items = selectStories(input.insights, input.generatedAt, report)
     .slice(0, Math.max(0, maxItems))
     .map((insight) => ({
       id: insight.id,
@@ -204,7 +199,7 @@ export function buildClosedReportSummary(
     dataState === 'error' ||
     !report?.hasReport ||
     !isValidMonthKey(report.monthKey) ||
-    !report.coverage?.isClosed ||
+    !report.coverage?.isComplete || !report.coverage.isClosed ||
     report.coverage.coveredDays <= 0 ||
     report.coverage.sampleCount <= 0
   ) {
@@ -239,7 +234,7 @@ export function buildClosedReportSummary(
 }
 
 export function buildPressBriefing(input: PressBriefingInput): PressBriefing {
-  const insights = buildPressInsightItems(input.insightsIndex);
+  const insights = buildPressInsightItems(input.insightsIndex, PRESS_MAX_CITABLE_INSIGHTS, input.closedReportData?.report ?? undefined);
 
   let closedReport: PressClosedReportSummary | null = null;
   let closedReportState: PressClosedReportState = 'empty';

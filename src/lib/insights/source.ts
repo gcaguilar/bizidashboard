@@ -9,7 +9,7 @@ import {
 } from '@/lib/months';
 import { slugifyDistrictName } from '@/lib/seo-districts';
 import { dayKeyInTimeZone, lastDayOfMonth } from './math';
-import { normalizeDailyRows } from './rules/context';
+import { coherentMonthRows } from './rules/context';
 import type {
   InsightDailyRow,
   InsightEpisodeSummary,
@@ -203,7 +203,7 @@ export async function loadInsightsDatasetFromSource(
     const fallbackRows = dailySystem.value.filter((row) =>
       row.day.startsWith(`${monthKey}-`)
     );
-    return normalizeDailyRows([...hourlyRows, ...fallbackRows]);
+    return coherentMonthRows(hourlyRows, fallbackRows);
   };
 
   return {

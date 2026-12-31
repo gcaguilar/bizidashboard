@@ -149,7 +149,7 @@ describe('press briefing helpers', () => {
         insight({ id: 'a', slug: 'uno' }),
         insight({ id: 'b', slug: 'oculto', indexable: false }),
         insight({ id: 'c', slug: 'borrador', status: 'draft' }),
-        insight({ id: 'd', slug: 'dos', title: 'Segundo hallazgo' }),
+        insight({ id: 'd', slug: 'dos', entityId: '102', title: 'Segundo hallazgo' }),
         insight({ id: 'e', slug: 'tres' }),
         insight({ id: 'f', slug: 'cuatro' }),
         insight({ id: 'g', slug: 'cinco' }),
@@ -159,12 +159,10 @@ describe('press briefing helpers', () => {
     const result = buildPressInsightItems(input);
     expect(result.status).toBe('ok');
     expect(result.monthKey).toBe('2026-11');
-    expect(result.items).toHaveLength(4);
+    expect(result.items).toHaveLength(2);
     expect(result.items.map((item) => item.href)).toEqual([
       '/descubre/2026/11/uno',
       '/descubre/2026/11/dos',
-      '/descubre/2026/11/tres',
-      '/descubre/2026/11/cuatro',
     ]);
     expect(result.items[0]).toMatchObject({
       title: 'Mejora en Plaza España',

@@ -108,10 +108,16 @@ function monthRowsFor(dataset: InsightsDataset, monthKey: string): InsightDailyR
   const dailySystem = dataset.dailySystem.filter((row) =>
     row.day.startsWith(`${monthKey}-`)
   );
-  // Si `monthDaily` está vacío (retención horaria, mes sin horario o fuente
-  // caída) se cae a `DailySystemStat`; si coexisten, se fusionan por día sin
-  // perder campos opcionales como `balanceIndex`.
-  return normalizeDailyRows([...explicit, ...dailySystem]);
+  return coherentMonthRows(explicit, dailySystem);
+}
+
+// Daily ranges and sums of hourly ranges are not interchangeable.
+export function coherentMonthRows(hourly: InsightDailyRow[], daily: InsightDailyRow[]) {
+  const primary = normalizeDailyRows(hourly);
+  const fallback = normalizeDailyRows(daily);
+  if (!primary.length) return fallback;
+  const balance = new Map(fallback.map(row => [row.day, row.balanceIndex]));
+  return primary.map(row => ({ ...row, balanceIndex: row.balanceIndex ?? balance.get(row.day) }));
 }
 
 function resolveInsightsTimeZone(): string {

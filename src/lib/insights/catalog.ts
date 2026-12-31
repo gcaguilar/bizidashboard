@@ -49,7 +49,7 @@ import type {
 
 export const MAX_INSIGHTS_PER_TYPE = 8;
 export const MAX_INSIGHTS_TOTAL = 48;
-export const INSIGHTS_CATALOG_CACHE_VERSION = 'v1';
+export const INSIGHTS_CATALOG_CACHE_VERSION = 'v2';
 const CLOSED_MONTH_CACHE_TTL_SECONDS = 24 * 60 * 60;
 const LIVE_MONTH_CACHE_TTL_SECONDS = 30 * 60;
 const REPEAT_EXEMPT_TYPES = new Set<InsightType>([
