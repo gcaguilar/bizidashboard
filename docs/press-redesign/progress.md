@@ -1,2 +1,3 @@
 1. Auditoría realizada sobre 8159e34. Referencia del informe verificada, separación de agregaciones y validación editorial.
 2. Archivo, selector de acontecimientos, rankings y especiales separados. QA con PostgreSQL efímero.
+3. Nueva portada SSR. Chromium a 390 px con informe público de noviembre importado en PostgreSQL local: contacto visible, 2 acciones de copia.

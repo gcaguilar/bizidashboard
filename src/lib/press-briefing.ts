@@ -28,6 +28,7 @@ export type PressBriefingInsight = {
   href: string;
   title: string;
   summary: string;
+  chart?: Insight['chart'];
   typeLabel: string;
   periodLabel: string;
   valueLabel: string;
@@ -49,10 +50,16 @@ export type PressClosedReportSummary = {
   monthLabel: string;
   generatedAt: string;
   dataState: DataState;
-  coverageState: Pick<CoverageEvaluation, 'state' | 'label' | 'description'> | null;
+  coverageState: Pick<
+    CoverageEvaluation,
+    'state' | 'label' | 'description'
+  > | null;
   coverage: PeriodCoverage;
   headline: MonthlyReportHeadline;
   comparison: MonthlyReportComparison;
+  highlights?: string[];
+  districts?: number;
+  series?: number[];
   balance: ReportBalance;
   summary: string;
   href: string;
@@ -63,7 +70,8 @@ export type PressClosedReportSummary = {
   };
 };
 
-export type PressClosedReportState = 'loading' | 'available' | 'empty' | 'error';
+export type PressClosedReportState =
+  'loading' | 'available' | 'empty' | 'error';
 
 export type PressBriefing = {
   generatedAt: string;
@@ -84,7 +92,10 @@ export type PressReportMonthInput = {
   report: MonthlyReport;
   monthRow?: unknown | null;
   dataState: DataState;
-  coverageState?: Pick<CoverageEvaluation, 'state' | 'label' | 'description'> | null;
+  coverageState?: Pick<
+    CoverageEvaluation,
+    'state' | 'label' | 'description'
+  > | null;
 };
 
 export type PressBriefingInput = {
@@ -99,7 +110,7 @@ export const PRESS_MAX_CITABLE_INSIGHTS = 4;
 /** Año del archivo de prensa a partir de `?fecha=YYYY-MM-DD` o del día UTC actual. */
 export function pressYearForDate(
   fecha?: string | null,
-  nowIso: string = new Date().toISOString()
+  nowIso: string = new Date().toISOString(),
 ): number {
   if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
     const year = Number(fecha.slice(0, 4));
@@ -108,7 +119,9 @@ export function pressYearForDate(
     }
   }
   const year = Number(nowIso.slice(0, 4));
-  return Number.isInteger(year) && year >= 1900 ? year : new Date().getUTCFullYear();
+  return Number.isInteger(year) && year >= 1900
+    ? year
+    : new Date().getUTCFullYear();
 }
 
 /**
@@ -117,7 +130,7 @@ export function pressYearForDate(
  */
 export function selectLatestClosedReportMonth(
   months: readonly string[],
-  nowIso: string
+  nowIso: string,
 ): string | null {
   const currentMonth = nowIso.slice(0, 7);
   return (
@@ -126,7 +139,7 @@ export function selectLatestClosedReportMonth(
         (month) =>
           isValidMonthKey(month) &&
           month < currentMonth &&
-          isReportMonthSealable(month, nowIso)
+          isReportMonthSealable(month, nowIso),
       )
       .sort((left, right) => right.localeCompare(left))[0] ?? null
   );
@@ -134,7 +147,8 @@ export function selectLatestClosedReportMonth(
 
 export function buildPressInsightItems(
   input: PressInsightsIndexInput | null,
-  maxItems: number = PRESS_MAX_CITABLE_INSIGHTS, report?: MonthlyReport
+  maxItems: number = PRESS_MAX_CITABLE_INSIGHTS,
+  report?: MonthlyReport,
 ): PressInsightsBriefing {
   if (!input) {
     return {
@@ -164,6 +178,7 @@ export function buildPressInsightItems(
         year && month
           ? appRoutes.insight(year, month, insight.slug)
           : appRoutes.insights(),
+      chart: insight.chart,
       title: insight.title,
       summary: insight.summary,
       typeLabel: getInsightTypeLabel('es', insight.type),
@@ -188,7 +203,7 @@ export function buildPressInsightItems(
 }
 
 export function buildClosedReportSummary(
-  input: PressReportMonthInput | null
+  input: PressReportMonthInput | null,
 ): PressClosedReportSummary | null {
   if (!input) {
     return null;
@@ -199,7 +214,8 @@ export function buildClosedReportSummary(
     dataState === 'error' ||
     !report?.hasReport ||
     !isValidMonthKey(report.monthKey) ||
-    !report.coverage?.isComplete || !report.coverage.isClosed ||
+    !report.coverage?.isComplete ||
+    !report.coverage.isClosed ||
     report.coverage.coveredDays <= 0 ||
     report.coverage.sampleCount <= 0
   ) {
@@ -222,6 +238,14 @@ export function buildClosedReportSummary(
     coverage: report.coverage,
     headline: report.headline,
     comparison: report.comparison,
+    highlights:
+      report.highlights?.slice(0, 3).map((h) => h.title + ' · ' + h.detail) ??
+      [],
+    districts: report.districts?.all?.length ?? 0,
+    series:
+      report.trends?.daily
+        ?.filter((d) => d.sampleCount > 0)
+        .map((d) => d.demandScore) ?? [],
     balance: report.balance,
     summary: report.summary,
     href: appRoutes.reportMonth(month),
@@ -234,7 +258,11 @@ export function buildClosedReportSummary(
 }
 
 export function buildPressBriefing(input: PressBriefingInput): PressBriefing {
-  const insights = buildPressInsightItems(input.insightsIndex, PRESS_MAX_CITABLE_INSIGHTS, input.closedReportData?.report ?? undefined);
+  const insights = buildPressInsightItems(
+    input.insightsIndex,
+    PRESS_MAX_CITABLE_INSIGHTS,
+    input.closedReportData?.report ?? undefined,
+  );
 
   let closedReport: PressClosedReportSummary | null = null;
   let closedReportState: PressClosedReportState = 'empty';
@@ -244,7 +272,7 @@ export function buildPressBriefing(input: PressBriefingInput): PressBriefing {
   } else {
     const closedMonth = selectLatestClosedReportMonth(
       input.reportsIndex.months,
-      input.nowIso
+      input.nowIso,
     );
 
     if (closedMonth) {
@@ -271,11 +299,10 @@ export function buildPressBriefing(input: PressBriefingInput): PressBriefing {
   };
 }
 
-
 /** Estado inicial mientras la consulta de briefing (solo caché) está en curso o falla. */
 export function buildPressBriefingPlaceholder(
   status: 'loading' | 'error',
-  nowIso: string
+  nowIso: string,
 ): PressBriefing {
   return {
     generatedAt: nowIso,
