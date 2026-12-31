@@ -79,6 +79,9 @@ export const appRoutes = {
   cityStationsAlias: (city: string) => `/${encodeSegment(city)}/estaciones`,
   beta: () => '/beta',
   about: () => '/about',
+  archive: () => '/archivo',
+  rankings: () => '/estadisticas/rankings',
+  special: () => '/informes/especiales',
   prensa: () => '/prensa',
   contacto: () => '/contacto',
   privacidad: () => '/privacidad',
@@ -293,6 +296,15 @@ export function getIndexablePublicRouteRegistry(
         changeFrequency: 'monthly',
         priority: 0.5,
       },
+    },
+    {
+      id: 'archive', href: appRoutes.archive(), label: 'Archivo histórico', sitemap: { changeFrequency: 'monthly', priority: 0.5 },
+    },
+    {
+      id: 'rankings', href: appRoutes.rankings(), label: 'Rankings', sitemap: { changeFrequency: 'monthly', priority: 0.5 },
+    },
+    {
+      id: 'special', href: appRoutes.special(), label: 'Informes especiales', sitemap: { changeFrequency: 'monthly', priority: 0.5 },
     },
     {
       id: 'prensa',

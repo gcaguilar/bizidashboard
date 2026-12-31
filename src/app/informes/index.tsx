@@ -242,6 +242,7 @@ function ReportsIndexPage() {
 
       <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: toJsonLdScript(structuredData) }} />
 
+      <a className="ui-inline-action" href={appRoutes.special()}>Informes especiales</a>
       <InteriorHeader
         title={t('report.index.hero.title', { system, city })}
         description={<>{t('report.index.hero.intro')}</>}

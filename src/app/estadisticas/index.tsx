@@ -150,7 +150,7 @@ export function StatsHubContent({
   const analyzeCards: HubCard[] = [
     {
       key: 'ranking',
-      href: appRoutes.statsEstaciones(),
+      href: appRoutes.rankings(),
       title: t('statsHub.analyze.ranking.title'),
       description: t('statsHub.analyze.ranking.description'),
       ctaEvent: {

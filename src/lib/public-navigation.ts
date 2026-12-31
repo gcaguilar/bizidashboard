@@ -99,6 +99,7 @@ export const PUBLIC_NAV_GROUPS: PublicNavGroup[] = [
     labelKey: 'nav.group.analyze',
     items: [
       { id: 'reports', label: 'Informes', href: appRoutes.reports(), ctaId: 'analysis_reports' },
+      { id: 'archive', label: 'Archivo histórico', href: appRoutes.archive(), ctaId: 'analysis_archive' },
       { id: 'compare', label: 'Comparador', href: appRoutes.compare(), ctaId: 'compare' },
       { id: 'redistribucion', label: 'Redistribución', href: appRoutes.statsRedistribucion(), ctaId: 'redistribucion_landing' },
       { id: 'status', label: 'Estado', href: appRoutes.status(), ctaId: 'status' },
