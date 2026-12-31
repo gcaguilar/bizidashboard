@@ -16,9 +16,12 @@ SEO, navegación | seo-head, public-navigation, routes | sitemap, i18n | ambas |
 Analítica | TrackedLink, PublicPageViewTracker | analytics/client | ambas | respetar consentimiento
 
 Chromium contra producción, muestra única, 800 ms tras load. Alto px, controles DOM (a/button/input/select/textarea), botones con texto copiar, solicitudes, load ms. Cabecera y enlaces de navegación primero. Sin JS el briefing y la consulta no se hidratan.
-390 True 200 108 [14054, 390, 548, 18, 7631.599999999977
-390 False 200 101 [4760, 390, 72, 4, 5934.29999999993
-768 True 200 108 [10070, 768, 548, 18, 8551.900000000023
-768 False 200 101 [3527, 768, 72, 4, 6980.900000000023
-1440 True 200 108 [9810, 1440, 548, 18, 7337.099999999977
-1440 False 200 101 [2747, 1440, 72, 4, 8269.800000000047
+
+| Ancho | JS | Altura | Controles | Copias | Solicitudes | load (ms) |
+|---:|:---:|---:|---:|---:|---:|---:|
+| 390 | True | 14054 | 548 | 18 | 108 | 7632 |
+| 390 | False | 4760 | 72 | 4 | 101 | 5934 |
+| 768 | True | 10070 | 548 | 18 | 108 | 8552 |
+| 768 | False | 3527 | 72 | 4 | 101 | 6981 |
+| 1440 | True | 9810 | 548 | 18 | 108 | 7337 |
+| 1440 | False | 2747 | 72 | 4 | 101 | 8270 |
