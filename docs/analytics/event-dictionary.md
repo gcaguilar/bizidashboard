@@ -2,7 +2,9 @@
 
 Fuente: `ANALYTICS_EVENT_CATALOG` en [`src/lib/analytics/events.ts`](../../src/lib/analytics/events.ts). Este documento se deriva de esa constante; si cambia el catálogo, actualiza esta tabla en el mismo cambio.
 
-Hay **45 eventos**. Todos los nombres son `snake_case` estables, pertenecen a una de las siete categorías (`discovery`, `navigation`, `exploration`, `content`, `actions`, `workflows`, `quality`) y apuntan a uno de los seis dashboards (`product_overview`, `search_discovery`, `feature_adoption`, `navigation_engagement`, `ux_friction`, `conversion_workflows`).
+Enforced by: Vitest · keeps one dictionary row per event
+
+Todos los nombres son `snake_case` estables, pertenecen a una de las siete categorías (`discovery`, `navigation`, `exploration`, `content`, `actions`, `workflows`, `quality`) y apuntan a uno de los seis dashboards (`product_overview`, `search_discovery`, `feature_adoption`, `navigation_engagement`, `ux_friction`, `conversion_workflows`).
 
 > La clasificación de privacidad de todo el catálogo es `anonymous_aggregate`: datos agregados y seudónimos, nunca una identidad de persona. Los identificadores `distinct_id`/`$device_id` del SDK son seudónimos generados por PostHog, no datos personales recogidos por Bizi (ver [privacy-audit.md](./privacy-audit.md)).
 
@@ -10,6 +12,7 @@ Hay **45 eventos**. Todos los nombres son `snake_case` estables, pertenecen a un
 
 | Nombre | Descripción | Categoría | Componentes | Propiedades permitidas | Requeridas | Pregunta de producto | Dashboard | Privacidad |
 |---|---|---|---|---|---|---|---|---|
+| `home_section_view` | Una sección principal de la portada entra en pantalla. | navigation | `HomeVisibilityTracker` | `surface`, `route_key`, `section` | `surface`, `route_key`, `section` | ¿Qué secciones de la portada llegan a ver los visitantes? | navigation_engagement | anonymous_aggregate |
 | `public_page_view` | Vista personalizada de una página pública, con tipo y plantilla. | navigation | `PublicPageViewTracker` | `surface`, `route_key`, `page_type`, `template` | `surface`, `route_key` | ¿Qué tipos de páginas públicas se visitan? | navigation_engagement | anonymous_aggregate |
 | `dashboard_page_view` | Vista personalizada de una sección del dashboard, con el modo cuando aplica. | navigation | `DashboardPageViewTracker` | `surface`, `route_key`, `page_type`, `template`, `mode` | `surface`, `route_key` | ¿Qué secciones del dashboard se usan? | navigation_engagement | anonymous_aggregate |
 | `navigation_click` | Navegación interna funcional entre secciones o herramientas. | navigation | `TrackedLink`, `TrackedAnchor` | `surface`, `route_key`, `source`, `destination`, `module`, `source_role`, `destination_role`, `transition_kind` | `surface`, `route_key`, `source`, `destination` | ¿Qué áreas del producto se usan y en qué orden? | navigation_engagement | anonymous_aggregate |

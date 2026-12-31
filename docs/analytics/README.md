@@ -7,7 +7,7 @@ La documentación está dividida en:
 | Documento | Contenido |
 |---|---|
 | [README.md](./README.md) | Arquitectura, configuración del SDK, consentimiento, privacidad y cómo emitir eventos. |
-| [event-dictionary.md](./event-dictionary.md) | Diccionario completo de los 45 eventos del catálogo. |
+| [event-dictionary.md](./event-dictionary.md) | Diccionario completo de los eventos del catálogo. |
 | [dashboards.md](./dashboards.md) | Especificaciones de los seis dashboards (Web Analytics frente a Product Analytics). |
 | [privacy-audit.md](./privacy-audit.md) | Inventario de datos, propiedades automáticas del SDK y resultado de la revisión de configuración. |
 | [maintenance.md](./maintenance.md) | Cómo añadir eventos, convenciones y trampas habituales. |

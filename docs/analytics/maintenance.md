@@ -58,6 +58,8 @@ trackEvent(buildNewEventEvent({
 
 Registra el componente y el evento en [instrumentation-map.md](./instrumentation-map.md), marcándolo como instrumentado solo cuando el código esté realmente integrado.
 
+Enforced by: Vitest · lists every event in instrumentation-map.md
+
 ### 5. Documentación
 
 Actualiza:
@@ -65,6 +67,8 @@ Actualiza:
 - [event-dictionary.md](./event-dictionary.md) — nueva fila de la tabla y, si hace falta, el vocabulario de propiedades.
 - [dashboards.md](./dashboards.md) —Dashboard afectado, con el nombre exacto del evento y sus propiedades.
 - [privacy-audit.md](./privacy-audit.md) — solo si el evento introduce una categoría de dato nueva (no debería).
+
+Enforced by: Vitest · lists every event in dashboards.md
 
 ## Convenciones de nombres
 

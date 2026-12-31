@@ -12,7 +12,7 @@ Bizi publica dos tipos de señales en el mismo proyecto de PostHog. **No deben m
 
 | | Web Analytics | Product Analytics |
 |---|---|---|
-| Eventos | `$pageview`, `$pageleave` (generados por el SDK) | Los 45 eventos del catálogo (`public_page_view`, `search_submit`, `workflow_complete`, …) |
+| Eventos | `$pageview`, `$pageleave` (generados por el SDK) | Los eventos del catálogo (`public_page_view`, `search_submit`, `workflow_complete`, …) |
 | Unidades | visitantes y sesiones seudónimos (`distinct_id`, `$session_id`) | eventos y sesiones en las que ocurre el evento |
 | Qué responde | «¿cuánta gente vino y desde dónde?» | «¿qué hizo dentro del producto?» |
 | Propiedades | `$current_url` / `$pathname` normalizados (sin query ni IDs de ruta), `$referrer` sin query | propiedades del catálogo: `surface`, `route_key`, `source`, buckets, enum… |
@@ -92,6 +92,7 @@ Pregunta: ¿cómo se recorre el producto?
 |---|---|---|---|
 | Páginas vistas (producto) | `public_page_view`, `dashboard_page_view` | `surface`, `route_key`, `page_type`, `template`, `mode` | `count(public_page_view OR dashboard_page_view)` agrupado por `route_key` |
 | Rutas de navegación | `navigation_click` | `source_role`, `destination_role`, `transition_kind`, `source`, `destination` | `count(navigation_click)` agrupado por `transition_kind` y por `destination` |
+| Secciones visibles en portada | `home_section_view` | `surface`, `route_key`, `section` | `count(home_section_view)` agrupado por `section` |
 | Migas de pan | `breadcrumb_click` | `source`, `destination`, `section` | `count(breadcrumb_click)` agrupado por `destination` |
 | Contenido relacionado | `entity_related_view` | `entity_type`, `action`, `source` | `count(entity_related_view)` |
 | Paneles abiertos | `panel_open` | `panel`, `module`, `destination` | `count(panel_open)` agrupado por `panel` |

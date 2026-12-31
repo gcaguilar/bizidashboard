@@ -9,6 +9,7 @@ Leyenda: **Instrumentado** = el builder del catálogo se usa en el punto real de
 | Funcionalidad | Componente(s) | Eventos | Estado |
 |---|---|---|---|
 | Vista de página pública | `PublicPageViewTracker` | `public_page_view`, `$pageview` (SDK) | Instrumentado |
+| Secciones visibles en portada | `HomeVisibilityTracker` | `home_section_view` | Instrumentado |
 | Búsqueda (sugerencias, explorar, ayuda, cabecera) | `PublicSearchForm`, `HeaderSearch`, `ExplorePage`, `HelpCenterClient` | `search_submit`, `search_results_view`, `search_no_results`, `search_result_select`, `search_clear` | Instrumentado |
 | Migas de pan | `SiteBreadcrumbs` | `breadcrumb_click` | Instrumentado |
 | Navegación y CTA internos | `TrackedLink`, `TrackedAnchor`, `FeedbackCta` | `navigation_click`, `cta_click` | Instrumentado |
