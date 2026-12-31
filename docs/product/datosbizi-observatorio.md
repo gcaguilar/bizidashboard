@@ -15,6 +15,8 @@ BiciRadar es el producto de consulta individual y proximidad. Es donde una perso
 
 ## Contrato de rutas públicas
 
+Enforced by: Vitest · preserves public route declarations
+
 Las siguientes rutas son públicas y no se pueden eliminar, renombrar ni hacer que fallen. Los cambios de presentación deben preservar sus URLs, parámetros relevantes, enlaces existentes, SEO y marcadores.
 
 - Inicio: `/`.
