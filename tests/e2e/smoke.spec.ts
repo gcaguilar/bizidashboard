@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('home page loads hero text, bike count chip, and station cards', async ({ page }) => {
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { level: 1, name: /Entiende cómo está Bizi Zaragoza/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Zaragoza en bicicleta.', exact: true })).toBeVisible();
 
   await expect(page.getByText('Bicis disponibles', { exact: true }).first()).toBeVisible();
 
@@ -36,8 +36,17 @@ test('estaciones directory loads filter buttons then station cards', async ({ pa
   await expect(stationCard).toContainText('huecos');
 });
 
-test('estacion detail for station 101 shows info, favorite button, and breadcrumb', async ({ page }) => {
-  await page.goto('/estadisticas/estaciones/101');
+test('estacion detail for the first seeded station shows info, favorite button, and breadcrumb', async ({
+  page,
+  request,
+}) => {
+  const stationsResponse = await request.get('/api/stations');
+  expect(stationsResponse.ok()).toBe(true);
+  const payload = (await stationsResponse.json()) as { stations?: Array<{ id: string }> };
+  const stationId = payload.stations?.[0]?.id;
+  expect(stationId).toBeTruthy();
+
+  await page.goto(`/estadisticas/estaciones/${encodeURIComponent(stationId!)}`);
 
   await expect(page.getByText('Ficha pública de estación')).toBeVisible({ timeout: 10_000 });
 

@@ -263,6 +263,17 @@ Dependabot is configured for the current stack and groups npm updates by TanStac
 
 Additional QA gates are available as scripts (`qa:validate:site-env`, `qa:audit`, `qa:audit:check`, `security:audit`) and can be executed locally or in dedicated workflows.
 
+Para probar localmente con el último snapshot real de estaciones, sin usar red en CI:
+
+```bash
+# Descarga https://datosbizi.com/api/stations?format=csv y restaura la BD de QA
+bun run qa:seed:live
+# URL configurable para apuntar a otra instancia o a un CSV local servido por HTTP
+QA_STATIONS_CSV_URL=http://127.0.0.1:3000/api/stations?format=csv bun run qa:seed:live
+```
+
+`bun run qa:seed` sigue siendo la semilla sintética y determinista que usan CI y `qa:ci:local`; no hace peticiones de red. `qa:seed:live` restaura las estaciones y el último snapshot del CSV real y deriva el histórico de QA a partir de ellas.
+
 For production vitals checks, `qa:vitals:prod` captures FCP/LCP/CLS plus INP and TTFB, and `qa:vitals:check` enforces thresholds.
 
 ---

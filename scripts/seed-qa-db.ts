@@ -1,12 +1,22 @@
 import { AlertType, DayType, type PrismaClient } from '@/generated/prisma/client';
 import { createPostgresPrismaClient } from '../src/lib/prisma-client';
+import { fetchQaStationsCsv, type QaCsvStation } from './qa-stations-csv';
 
 const POLL_INTERVAL_MINUTES = 5;
 const POLLS_LAST_24_HOURS = (24 * 60) / POLL_INTERVAL_MINUTES;
 const HISTORY_DAYS = 45;
 const CREATE_BATCH_SIZE = 1000;
 
-const STATIONS = [
+type SeedStation = {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  capacity: number;
+  usageBias: number;
+};
+
+const FALLBACK_STATIONS: SeedStation[] = [
   {
     id: '101',
     name: 'Plaza de Espana',
@@ -31,7 +41,7 @@ const STATIONS = [
     capacity: 18,
     usageBias: 0.56,
   },
-] as const;
+];
 
 function assertDatabaseUrl(): void {
   if (!process.env.DATABASE_URL) {
@@ -64,7 +74,11 @@ function startOfUtcDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
-function buildStatusRows(latestPollAt: Date) {
+function buildStatusRows(
+  latestPollAt: Date,
+  stations: SeedStation[],
+  csvStations: QaCsvStation[] | null
+) {
   const rows: Array<{
     stationId: string;
     bikesAvailable: number;
@@ -72,13 +86,18 @@ function buildStatusRows(latestPollAt: Date) {
     recordedAt: Date;
   }> = [];
 
-  for (let pollIndex = POLLS_LAST_24_HOURS - 1; pollIndex >= 0; pollIndex -= 1) {
+  const realKeys = new Set(
+    (csvStations ?? []).map((station) => `${station.id}:${station.recordedAt.getTime()}`)
+  );
+  const lastSyntheticPoll = csvStations ? 1 : 0;
+
+  for (let pollIndex = POLLS_LAST_24_HOURS - 1; pollIndex >= lastSyntheticPoll; pollIndex -= 1) {
     const recordedAt = addMinutes(
       latestPollAt,
       -(pollIndex * POLL_INTERVAL_MINUTES)
     );
 
-    STATIONS.forEach((station, stationIndex) => {
+    stations.forEach((station, stationIndex) => {
       const phase = pollIndex + stationIndex * 9;
       const bikesAvailable = clamp(
         Math.round(
@@ -88,6 +107,9 @@ function buildStatusRows(latestPollAt: Date) {
         station.capacity - 1
       );
 
+      if (realKeys.has(`${station.id}:${recordedAt.getTime()}`)) {
+        return;
+      }
       rows.push({
         stationId: station.id,
         bikesAvailable,
@@ -97,10 +119,19 @@ function buildStatusRows(latestPollAt: Date) {
     });
   }
 
+  for (const station of csvStations ?? []) {
+    rows.push({
+      stationId: station.id,
+      bikesAvailable: station.bikesAvailable,
+      anchorsFree: station.anchorsFree,
+      recordedAt: station.recordedAt,
+    });
+  }
+
   return rows;
 }
 
-function buildHourlyRows(latestPollAt: Date) {
+function buildHourlyRows(latestPollAt: Date, stations: SeedStation[]) {
   const rows: Array<{
     stationId: string;
     bucketStart: Date;
@@ -120,7 +151,7 @@ function buildHourlyRows(latestPollAt: Date) {
     for (let hour = 0; hour < 24; hour += 1) {
       const bucketStart = addMinutes(addDays(startDay, dayOffset), hour * 60);
 
-      STATIONS.forEach((station, stationIndex) => {
+      stations.forEach((station, stationIndex) => {
         const hourWave = Math.sin((hour / 24) * Math.PI * 2);
         const commuteWave = Math.cos(((hour + 3) / 24) * Math.PI * 2) * 0.08;
         const trend = Math.cos((dayOffset + stationIndex) / 6) * 0.04;
@@ -163,7 +194,7 @@ function buildHourlyRows(latestPollAt: Date) {
   return rows;
 }
 
-function buildDailyRows(latestPollAt: Date) {
+function buildDailyRows(latestPollAt: Date, stations: SeedStation[]) {
   const rows: Array<{
     stationId: string;
     bucketDate: Date;
@@ -182,7 +213,7 @@ function buildDailyRows(latestPollAt: Date) {
   for (let dayOffset = 0; dayOffset < HISTORY_DAYS; dayOffset += 1) {
     const bucketDate = addDays(startDay, dayOffset);
 
-    STATIONS.forEach((station, stationIndex) => {
+    stations.forEach((station, stationIndex) => {
       const trend = Math.cos((dayOffset + stationIndex) / 5) * 0.05;
       const occupancyAvg = clamp(station.usageBias + trend, 0.18, 0.84);
       const bikesAvg = Number((station.capacity * occupancyAvg).toFixed(2));
@@ -218,11 +249,11 @@ function buildDailyRows(latestPollAt: Date) {
   return rows;
 }
 
-function buildRankingRows(latestPollAt: Date) {
+function buildRankingRows(latestPollAt: Date, stations: SeedStation[]) {
   const windowStart = addDays(latestPollAt, -7);
   const windowEnd = latestPollAt;
 
-  return STATIONS.map((station, stationIndex) => ({
+  return stations.map((station, stationIndex) => ({
     stationId: station.id,
     turnoverScore: Number((12 + stationIndex * 1.7 + station.usageBias * 10).toFixed(2)),
     emptyHours: stationIndex,
@@ -233,7 +264,7 @@ function buildRankingRows(latestPollAt: Date) {
   }));
 }
 
-function buildPatternRows() {
+function buildPatternRows(stations: SeedStation[]) {
   const rows: Array<{
     stationId: string;
     dayType: DayType;
@@ -244,7 +275,7 @@ function buildPatternRows() {
     sampleCount: number;
   }> = [];
 
-  STATIONS.forEach((station, stationIndex) => {
+  stations.forEach((station, stationIndex) => {
     [DayType.WEEKDAY, DayType.WEEKEND].forEach((dayType) => {
       for (let hour = 0; hour < 24; hour += 1) {
         const modifier = dayType === DayType.WEEKEND ? -0.04 : 0.04;
@@ -270,7 +301,7 @@ function buildPatternRows() {
   return rows;
 }
 
-function buildHeatmapRows() {
+function buildHeatmapRows(stations: SeedStation[]) {
   const rows: Array<{
     stationId: string;
     dayOfWeek: number;
@@ -281,7 +312,7 @@ function buildHeatmapRows() {
     sampleCount: number;
   }> = [];
 
-  STATIONS.forEach((station) => {
+  stations.forEach((station) => {
     for (let dayOfWeek = 0; dayOfWeek < 7; dayOfWeek += 1) {
       for (let hour = 0; hour < 24; hour += 1) {
         const weekendModifier = dayOfWeek === 0 || dayOfWeek === 6 ? -0.05 : 0.03;
@@ -309,10 +340,12 @@ function buildHeatmapRows() {
   return rows;
 }
 
-function buildAlertRows(latestPollAt: Date) {
+function buildAlertRows(latestPollAt: Date, stations: SeedStation[]) {
+  const first = stations[1] ?? stations[0]!;
+  const second = stations[2] ?? first;
   return [
     {
-      stationId: '102',
+      stationId: first.id,
       alertType: AlertType.LOW_BIKES,
       severity: 2,
       metricValue: 1.5,
@@ -321,7 +354,7 @@ function buildAlertRows(latestPollAt: Date) {
       isActive: true,
     },
     {
-      stationId: '103',
+      stationId: second.id,
       alertType: AlertType.LOW_ANCHORS,
       severity: 1,
       metricValue: 2.5,
@@ -363,22 +396,37 @@ async function main() {
   const prisma = await createPostgresPrismaClient();
 
   try {
-    const latestPollAt = roundToFiveMinutes(new Date());
+    const useLiveCsv = process.argv.includes('--live-csv');
+    const csvData = useLiveCsv ? await fetchQaStationsCsv() : null;
+    const stations: SeedStation[] = csvData
+      ? csvData.stations.map((station) => ({
+          id: station.id,
+          name: station.name,
+          lat: station.lat,
+          lon: station.lon,
+          capacity: station.capacity,
+          usageBias: clamp((station.bikesAvailable + 0.5) / station.capacity, 0.15, 0.85),
+        }))
+      : FALLBACK_STATIONS;
+    const csvStations = csvData?.stations ?? null;
+    const latestPollAt = csvStations
+      ? new Date(Math.max(...csvStations.map((station) => station.recordedAt.getTime())))
+      : roundToFiveMinutes(new Date());
     const seededAt = new Date();
-    const statusRows = buildStatusRows(latestPollAt);
-    const hourlyRows = buildHourlyRows(latestPollAt);
-    const dailyRows = buildDailyRows(latestPollAt);
-    const rankingRows = buildRankingRows(latestPollAt);
-    const patternRows = buildPatternRows();
-    const heatmapRows = buildHeatmapRows();
-    const alertRows = buildAlertRows(latestPollAt);
+    const statusRows = buildStatusRows(latestPollAt, stations, csvStations);
+    const hourlyRows = buildHourlyRows(latestPollAt, stations);
+    const dailyRows = buildDailyRows(latestPollAt, stations);
+    const rankingRows = buildRankingRows(latestPollAt, stations);
+    const patternRows = buildPatternRows(stations);
+    const heatmapRows = buildHeatmapRows(stations);
+    const alertRows = buildAlertRows(latestPollAt, stations);
 
     console.log('[seed-qa-db] Resetting QA schema');
     await resetDatabase(prisma);
 
     console.log('[seed-qa-db] Creating stations');
     await prisma.station.createMany({
-      data: STATIONS.map((station) => ({
+      data: stations.map((station) => ({
         id: station.id,
         name: station.name,
         lat: station.lat,
@@ -438,8 +486,9 @@ async function main() {
         {
           generatedAt: new Date().toISOString(),
           latestPollAt: latestPollAt.toISOString(),
+          source: csvData ? csvData.url : 'synthetic',
           counts: {
-            stations: STATIONS.length,
+            stations: stations.length,
             station_status_rows: statusRows.length,
             hourly_rows: hourlyRows.length,
             daily_rows: dailyRows.length,
